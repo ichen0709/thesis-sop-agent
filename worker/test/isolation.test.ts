@@ -68,16 +68,138 @@ describe("Interactions 專屬欄位只能在 gemini-client.ts", () => {
   });
 });
 
-describe("階段 1 不碰網路", () => {
-  it("原始碼裡沒有 fetch、XMLHttpRequest、WebSocket 的呼叫", () => {
-    const hits = sourceFiles(SRC).flatMap((f) => {
-      const code = readFileSync(f, "utf-8")
-        .split("\n")
-        .filter((line) => !line.trim().startsWith("//") && !line.trim().startsWith("*"))
-        .join("\n");
-      return /\bfetch\s*\(|XMLHttpRequest|WebSocket|\bnavigator\.sendBeacon/.test(code) ? [path.relative(WORKER, f)] : [];
-    });
+// 本節在階段 3 由「階段 1 不碰網路」改寫（經使用者同意）：階段 3 起 Worker 需要處理函式與靜態檔 binding，
+// 所以 fetch 改成「精確到檔案與次數」的白名單；意圖不變：正式程式不得直接對外連線。
+// gemini-client.ts 的對外連線留到階段 4，屆時另行提出，現在不預先放行。
+
+/** 去掉整行註解與行尾的「 // 註解」，只留程式碼。 */
+export function codeOnly(text: string): string {
+  return text
+    .split("\n")
+    .filter((line) => {
+      const t = line.trim();
+      return !t.startsWith("//") && !t.startsWith("*") && !t.startsWith("/*");
+    })
+    .map((line) => line.replace(/\s\/\/\s.*$/, ""))
+    .join("\n");
+}
+
+export interface FetchCounts {
+  /** fetch 這個字出現幾次（含 .fetch、["fetch"]、fetch.bind 等各種寫法；fetchJwks 這種不算）。 */
+  word: number;
+  /** fetch( 的呼叫或定義出現幾次。 */
+  call: number;
+  /** fetch.bind(globalThis) 出現幾次。 */
+  bind: number;
+}
+
+export function countFetch(text: string): FetchCounts {
+  const code = codeOnly(text);
+  return {
+    word: (code.match(/\bfetch\b/g) ?? []).length,
+    call: (code.match(/\bfetch\s*\(/g) ?? []).length,
+    bind: (code.match(/\bfetch\.bind\(globalThis\)/g) ?? []).length,
+  };
+}
+
+// 白名單：檔名 → 允許的次數。沒列出的檔案一律是 0。多一處就失敗。
+export const FETCH_WHITELIST: Readonly<Record<string, FetchCounts>> = {
+  "env.ts": { word: 1, call: 1, bind: 0 }, // 只有 Fetcher 的型別宣告
+  "handler.ts": { word: 1, call: 1, bind: 0 }, // 恰好一處 env.ASSETS.fetch(
+  "index.ts": { word: 2, call: 1, bind: 1 }, // 處理函式的定義，加上 fetch.bind(globalThis) 這個參考
+};
+const NONE: FetchCounts = { word: 0, call: 0, bind: 0 };
+
+export function fetchViolations(files: Record<string, string>): string[] {
+  const out: string[] = [];
+  for (const [name, text] of Object.entries(files)) {
+    const want = FETCH_WHITELIST[name] ?? NONE;
+    const got = countFetch(text);
+    if (got.word !== want.word || got.call !== want.call || got.bind !== want.bind) {
+      out.push(`${name}: 預期 ${JSON.stringify(want)}，實際 ${JSON.stringify(got)}`);
+    }
+  }
+  return out;
+}
+
+const OTHER_NETWORK = /XMLHttpRequest|WebSocket|\bnavigator\.sendBeacon|\bEventSource\b/;
+const GOOGLE_API_DOMAIN = /googleapis\.com|generativelanguage/i;
+
+describe("正式程式不直接對外連線", () => {
+  const files = Object.fromEntries(
+    sourceFiles(SRC).map((f) => [path.basename(f), readFileSync(f, "utf-8")] as const),
+  );
+
+  it("fetch 只出現在白名單的檔案與次數（env.ts 型別宣告、handler.ts 一處 ASSETS.fetch、index.ts 處理函式與 bind 參考）", () => {
+    expect(fetchViolations(files)).toEqual([]);
+  });
+
+  it("白名單裡的檔案確實存在（名單沒有過期）", () => {
+    for (const name of Object.keys(FETCH_WHITELIST)) expect(Object.keys(files), name).toContain(name);
+  });
+
+  it("handler.ts 的那一處是 env.ASSETS.fetch(", () => {
+    expect(codeOnly(files["handler.ts"]!).match(/env\.ASSETS\.fetch\(/g)).toHaveLength(1);
+  });
+
+  it("沒有 XMLHttpRequest、WebSocket、sendBeacon、EventSource", () => {
+    const hits = Object.entries(files).filter(([, text]) => OTHER_NETWORK.test(codeOnly(text))).map(([name]) => name);
     expect(hits).toEqual([]);
+  });
+
+  it("src/ 找不到 Google 的 API 網域（連註解都沒有）", () => {
+    const hits = Object.entries(files).filter(([, text]) => GOOGLE_API_DOMAIN.test(text)).map(([name]) => name);
+    expect(hits).toEqual([]);
+  });
+
+  describe("掃描器本身有效：抓得到違規", () => {
+    it("各種 fetch 寫法都會被計入", () => {
+      expect(countFetch("await fetch(url);")).toEqual({ word: 1, call: 1, bind: 0 });
+      expect(countFetch("await globalThis.fetch(url);")).toEqual({ word: 1, call: 1, bind: 0 });
+      expect(countFetch('await globalThis["fetch"](url);').word).toBe(1); // 用字串索引也躲不掉
+      expect(countFetch("const f = fetch.bind(globalThis);")).toEqual({ word: 1, call: 0, bind: 1 });
+      expect(countFetch("const f = fetch;").word).toBe(1);
+    });
+
+    it("註解與 fetchJwks 這種不同的名字不算", () => {
+      expect(countFetch("// fetch(url) 只是說明\n * fetch(x)\nconst a = fetchJwks();")).toEqual(NONE);
+      expect(countFetch("const a = 1; // 這裡提到 fetch(")).toEqual(NONE);
+    });
+
+    it("白名單的檔案多出一處就失敗", () => {
+      const ok = { "handler.ts": "return env.ASSETS.fetch(request);" };
+      expect(fetchViolations(ok)).toEqual([]);
+      const twice = { "handler.ts": "a = env.ASSETS.fetch(request);\nb = env.ASSETS.fetch(other);" };
+      expect(fetchViolations(twice)).toHaveLength(1);
+      const wrongForm = { "handler.ts": 'return env.ASSETS["fetch"](request);' };
+      expect(fetchViolations(wrongForm)).toHaveLength(1); // 次數對但形式不對（沒有 fetch( 的呼叫）
+    });
+
+    it("白名單以外的檔案出現 fetch( 就失敗", () => {
+      expect(fetchViolations({ "access.ts": "await fetch(url);" })).toHaveLength(1);
+      expect(fetchViolations({ "gemini-client.ts": "await fetch(url, init);" })).toHaveLength(1); // 階段 4 前不預先放行
+    });
+
+    it("index.ts 少或多一個都失敗", () => {
+      const exact = { "index.ts": "export default { fetch(request) {} };\nconst a = fetch.bind(globalThis);" };
+      expect(fetchViolations(exact)).toEqual([]);
+      expect(fetchViolations({ "index.ts": "export default { fetch(request) {} };" })).toHaveLength(1);
+      expect(fetchViolations({ "index.ts": exact["index.ts"] + "\nawait fetch(u);" })).toHaveLength(1);
+    });
+
+    it("env.ts 多出一處就失敗", () => {
+      const typeOnly = { "env.ts": "interface F { fetch(request: Request): Promise<Response>; }" };
+      expect(fetchViolations(typeOnly)).toEqual([]);
+      expect(fetchViolations({ "env.ts": typeOnly["env.ts"] + "\nawait fetch(u);" })).toHaveLength(1);
+    });
+
+    it("其他網路物件與 Google 網域也抓得到", () => {
+      for (const bad of ["new XMLHttpRequest()", "new WebSocket(u)", "navigator.sendBeacon(u)", "new EventSource(u)"]) {
+        expect(OTHER_NETWORK.test(bad), bad).toBe(true);
+      }
+      expect(GOOGLE_API_DOMAIN.test("https://generativelanguage.googleapis.com/v1beta")).toBe(true);
+      expect(GOOGLE_API_DOMAIN.test("https://aistudio.google.com/docs")).toBe(false); // 文件網址不算 API 網域
+    });
   });
 
   it("沒有安裝 Google 的 SDK", () => {

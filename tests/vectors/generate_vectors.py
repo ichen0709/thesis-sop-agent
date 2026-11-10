@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from vector_adapters import ADAPTERS, dumps, texts  # noqa: E402
 from library_cases import build_cases as build_library_cases  # noqa: E402
+from ask_cases import build_cases as build_ask_cases  # noqa: E402
 
 OUT = Path(__file__).resolve().parent
 ORAL_BODY = (ROOT / "tests" / "fixtures" / "doc_oral.txt").read_text(encoding="utf-8")
@@ -445,6 +446,8 @@ FILES = {
     "selector": SELECTOR,
     "stages": STAGES,
     "library": build_library_cases(),
+    "ask": build_ask_cases(),
+    "security_headers": [case("response_headers_of_the_local_version")],
 }
 
 

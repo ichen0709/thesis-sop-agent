@@ -234,3 +234,4 @@ node_modules/
 worker/.wrangler/
 worker/dist/
 worker/src/generated/
+worker/demo/generated/

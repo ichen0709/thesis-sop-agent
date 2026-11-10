@@ -229,3 +229,12 @@ def test_app_js_scrolls_to_the_start_of_the_new_entry_not_the_bottom():
     assert "scrollHeight" not in code and "scrollTop" not in code
     assert 'block: "end"' not in code
     assert "scrollTo(" not in code and "scrollBy(" not in code
+
+
+def test_privacy_hint_element_exists_and_is_hidden_by_default():
+    """個資提示（Worker 版新增）：HTML 裡一開始就是 hidden，只有伺服器提供文字時 app.js 才會顯示。"""
+    m = re.search(r'<p\b[^>]*\bid="privacy-hint"[^>]*>', INDEX)
+    assert m, "index.html 要有 privacy-hint 元素"
+    assert re.search(r"\bhidden\b", m.group(0))
+    assert "privacy_hint" in APP_JS
+    assert "innerHTML" not in APP_JS

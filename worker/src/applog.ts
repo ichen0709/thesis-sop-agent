@@ -22,6 +22,7 @@ export const ERROR_TYPES = [
   "max_tokens",
   "rate_limited",
   "access_denied",
+  "access_unavailable",
   "config_missing",
 ] as const;
 

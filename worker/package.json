@@ -5,12 +5,15 @@
   "type": "module",
   "description": "研究生離校 SOP 問答 agent 的 Cloudflare Worker 版（階段 1：純邏輯）",
   "scripts": {
-    "test": "vitest run",
     "build:library": "tsx scripts/build-library.ts",
-    "typecheck": "tsc --noEmit",
+    "dev": "npm run build:library && wrangler dev --ip 127.0.0.1 --port 8787 --var \"ALLOWED_HOSTS:localhost:8787,127.0.0.1:8787\" --var ACCESS_LOCAL_BYPASS:local-dev-only",
+    "dev:demo": "tsx scripts/build-library.ts --library ../tests/fixtures/library_xss --out demo/generated && wrangler dev -c wrangler.demo.jsonc --ip 127.0.0.1 --port 8787 --var \"ALLOWED_HOSTS:localhost:8787,127.0.0.1:8787\" --var ACCESS_LOCAL_BYPASS:local-dev-only",
+    "typecheck": "npm run build:library && tsc --noEmit",
+    "test": "vitest run",
     "check": "npm run typecheck && npm run test"
   },
   "dependencies": {
+    "jose": "6.2.13",
     "zod": "4.6.7"
   },
   "devDependencies": {

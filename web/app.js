@@ -168,6 +168,12 @@ async function init() {
   setText($("question-label"), meta.text.question_label);
   questionBox.placeholder = meta.text.question_label;
   setText($("hint"), meta.text.hint);
+  // 個資提示：只有伺服器有提供時才顯示（本機版沒有這個欄位，就完全不顯示）
+  const privacyHint = $("privacy-hint");
+  if (typeof meta.text.privacy_hint === "string" && meta.text.privacy_hint !== "") {
+    setText(privacyHint, meta.text.privacy_hint);
+    privacyHint.hidden = false;
+  }
   setText($("disclaimer"), meta.disclaimer);
   setText($("send"), meta.text.send);
   setText($("waiting-text"), meta.text.waiting);

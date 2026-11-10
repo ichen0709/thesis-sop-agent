@@ -21,3 +21,34 @@ export type ModelResult =
   | { kind: "unexpected_step" }
   /** 回應不是預期的結構。上層走「查不到卡」，紀錄 bad_format。 */
   | { kind: "malformed" };
+
+/** 模型呼叫失敗（HTTP 錯誤、逾時、安全過濾…）。code 是紀錄用的固定代號，不含任何供應商的訊息。 */
+export type ModelFailureCode =
+  | "timeout"
+  | "api_auth"
+  | "api_rate_limited"
+  | "api_quota_exceeded"
+  | "api_error"
+  | "safety_blocked";
+
+export interface ModelFailure {
+  kind: "error";
+  code: ModelFailureCode;
+}
+
+export type ModelOutcome = ModelResult | ModelFailure;
+
+export interface ModelRequest {
+  /** 規則文字（系統提示）。 */
+  system_prompt: string;
+  /** 文件區塊、階段與問題（問題與文件都只是資料）。 */
+  prompt: string;
+}
+
+/**
+ * 問答流程需要的模型介面。正式程式只認這個介面；
+ * 測試把假的實作「注入」進來，正式程式碼裡沒有任何切換成假模型的開關或環境變數。
+ */
+export interface ModelClient {
+  call(request: ModelRequest): Promise<ModelOutcome>;
+}

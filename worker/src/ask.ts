@@ -1,0 +1,152 @@
+// 問答流程（對應本機版 ask.py）：驗證輸入 → 選文件 → 組 prompt → 呼叫模型 → 解析 → 出處驗證 → 決定卡片。
+//
+// 學生永遠看不到技術原因：任何失敗都轉成「查不到卡」「範圍外卡」或「無法回答」訊息，
+// 技術原因只用固定代號記進紀錄（時間、錯誤類型、失敗的步驟）。
+// 模型由外面注入（ModelClient）；這裡不知道也不關心它是真的還是測試用的。
+
+import type { AppLog, ErrorType, Step } from "./applog";
+import { type AnswerCard, type ContactBlock, type MessageCard, buildAnswerCard, cleanText, messageCard } from "./cards";
+import { MIN_QUOTE_CHARS } from "./env";
+import type { ModelClient } from "./model";
+import { SYSTEM_PROMPT, StageError, buildPrompt, validateStage } from "./prompt";
+import { pyLen, pyStrip } from "./pystr";
+import { SchemaError, parseModelResponse } from "./schema";
+import { type Library, selectDocuments, selectionById } from "./selector";
+import {
+  TERM_NOT_A_SEMESTER,
+  sanitizeTerms,
+  verify,
+} from "./verify";
+
+export type InputErrorCode = "empty_question" | "question_too_long" | "bad_stage";
+
+export class InputError extends Error {
+  constructor(readonly code: InputErrorCode) {
+    super(code);
+    this.name = "InputError";
+  }
+}
+
+// 防護 3 開始：問題當資料（輸入驗證與階段白名單）
+/** 回傳清理後的 (問題, 階段)。不合格丟 InputError，不呼叫模型。 */
+export function validateInput(
+  data: Record<string, unknown>,
+  maxQuestionChars: number,
+  stageNames: readonly string[],
+): { question: string; stage: string | null } {
+  const raw = data["question"];
+  if (typeof raw !== "string") throw new InputError("empty_question");
+  const question = pyStrip(cleanText(raw));
+  if (question === "") throw new InputError("empty_question");
+  if (pyLen(question) > maxQuestionChars) throw new InputError("question_too_long"); // 以 Unicode 字元數計算
+
+  const rawStage = data["stage"];
+  if (rawStage !== undefined && rawStage !== null && typeof rawStage !== "string") throw new InputError("bad_stage");
+  let stage: string | null;
+  try {
+    stage = validateStage((rawStage as string | null | undefined) ?? null, stageNames);
+  } catch (e) {
+    if (e instanceof StageError) throw new InputError("bad_stage");
+    throw e;
+  }
+  return { question, stage };
+}
+// 防護 3 結束
+
+export type Card = AnswerCard | MessageCard;
+
+export interface AskDeps {
+  library: Library;
+  contact: ContactBlock | null;
+  model: ModelClient | null;
+  log: AppLog;
+}
+
+/**
+ * 問答流程。question、stage 必須是 validateInput 的回傳值。
+ * 例外不會傳出去：學生只會看到「無法回答」，紀錄只有 internal_error 與當時的步驟。
+ */
+export async function ask(deps: AskDeps, question: string, stage: string | null): Promise<Card> {
+  let step: Step = "select_docs";
+  const note = (error: ErrorType, at: Step = step) => deps.log.record(error, at);
+  const unavailable = () => messageCard("unavailable", deps.contact);
+  const noInfo = () => messageCard("no_info", deps.contact);
+
+  try {
+    const selection = selectDocuments(deps.library, stage, 0);
+    if (selection.status === "library_empty") {
+      note("library_empty");
+      return unavailable();
+    }
+    if (selection.status === "over_budget") {
+      // 挑段落尚未實作，所以暫時無法回答
+      note("over_budget");
+      return unavailable();
+    }
+    if (selection.status === "no_docs_for_stage") return noInfo(); // 正常結果，不算錯誤，不記錄
+
+    step = "call_model";
+    if (deps.model === null) {
+      note("config_missing");
+      return unavailable();
+    }
+    const outcome = await deps.model.call({
+      system_prompt: SYSTEM_PROMPT,
+      prompt: buildPrompt(question, stage, selection.docs),
+    });
+
+    if (outcome.kind === "error") {
+      note(outcome.code);
+      return outcome.code === "safety_blocked" ? messageCard("out_of_scope", deps.contact) : unavailable();
+    }
+    if (outcome.kind === "failed") {
+      note("api_error");
+      return unavailable();
+    }
+    if (outcome.kind === "truncated") {
+      note("max_tokens");
+      return noInfo();
+    }
+    step = "parse";
+    if (outcome.kind !== "ok") {
+      // empty、malformed、unexpected_step：回應不是我們預期的樣子
+      note("bad_format");
+      return noInfo();
+    }
+
+    // 防護 4 開始：輸出檢查（格式與出處驗證，沒過就改成查不到卡）
+    let response;
+    try {
+      response = parseModelResponse(outcome.text);
+    } catch (e) {
+      if (!(e instanceof SchemaError)) throw e;
+      note("bad_format");
+      return noInfo();
+    }
+
+    step = "verify";
+    const docs = selectionById(selection);
+    const verified = verify(response, docs, MIN_QUOTE_CHARS);
+    if (!verified.ok) {
+      note("verify_failed");
+      return noInfo();
+    }
+    if (response.status === "answered") {
+      // 「適用」欄的 term 沒過就只省略「適用」那一段；紀錄只有固定代號，不記 term 內容
+      const sanitized = sanitizeTerms(response, docs);
+      response = sanitized.response;
+      for (const reason of sanitized.reasons) {
+        note(reason === TERM_NOT_A_SEMESTER ? "term_not_a_semester" : "term_not_in_document");
+      }
+    }
+    // 防護 4 結束
+
+    if (response.status === "not_in_documents") return noInfo();
+    if (response.status === "out_of_scope") return messageCard("out_of_scope", deps.contact);
+    return buildAnswerCard(response, verified.shown_quotes, docs, stage !== null);
+  } catch {
+    // 未預期的例外：只記固定代號與步驟，不記例外訊息（可能含路徑或內容）
+    note("internal_error");
+    return unavailable();
+  }
+}

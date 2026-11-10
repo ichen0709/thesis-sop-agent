@@ -13,6 +13,6 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts", "vitest.config.ts"],
-  "exclude": ["src/generated"]
+  "include": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts", "demo/demo-model.ts", "vitest.config.ts"],
+  "exclude": ["src/generated", "demo/generated", "demo/entry.ts"]
 }

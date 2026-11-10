@@ -10,18 +10,25 @@ tests/vectors/*.json 的每個案例有 input 與 expected。
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import tempfile
 from pathlib import Path
 from typing import Any
 
+from fastapi.testclient import TestClient
+
 from sop_agent import cards
+from sop_agent.applog import ErrorType
 from sop_agent.ask import Stages, StagesError, load_stages, unknown_library_stages
+from sop_agent.config import load_config
 from sop_agent.contact import load_contact
 from sop_agent.library import Library, LibraryDoc, LibraryError, load_library
 from sop_agent.prompt import SYSTEM_PROMPT, build_prompt, neutralize, validate_stage
 from sop_agent.schema import ModelResponse, SchemaError, SourceDoc, parse_model_response
+from sop_agent.runner import RunnerError
 from sop_agent.selector import select_documents
+from sop_agent.server import _add_security_headers, create_app
 from sop_agent.verify import (
     check_term,
     find_original_span,
@@ -178,6 +185,64 @@ def run_library(i: dict[str, Any]) -> dict[str, Any]:
         }
 
 
+class _RecordingRunner:
+    """依向量裡的 model 欄位回傳結果，並記下收到的 prompt（對應 Worker 版注入的模型）。"""
+
+    def __init__(self, model: dict[str, Any]):
+        self.model = model
+        self.prompts: list[str] = []
+
+    def run(self, prompt: str, system_prompt: str) -> str:
+        self.prompts.append(prompt)
+        if self.model["kind"] == "error":
+            raise RunnerError(ErrorType(self.model["code"]))
+        return json.dumps({"type": "result", "is_error": False, "structured_output": self.model["text"]}, ensure_ascii=False)
+
+
+def run_ask(i: dict[str, Any]) -> dict[str, Any]:
+    """用本機版真正的 FastAPI 應用處理一個請求，回傳狀態碼、JSON 與送給模型的 prompt。"""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        lib_dir = root / "library"
+        lib_dir.mkdir()
+        for f in i["files"]:
+            target = lib_dir / f["rel"]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(f["text"].encode("utf-8"))
+        config = dataclasses.replace(
+            load_config(), library_dir=lib_dir, data_dir=root / "data", log_path=root / "logs" / "app.log"
+        )
+        runner = _RecordingRunner(i["model"])
+        app = create_app(
+            config,
+            runner=runner,
+            library=load_library(lib_dir),
+            stages=Stages(names=tuple(i["known_stages"])),
+            contact=_load_contact_text(i["contact_text"]),
+            web_dir=root / "no-web",
+        )
+        client = TestClient(app, base_url="http://127.0.0.1:8000")
+        content = bytes.fromhex(i["body_hex"]) if "body_hex" in i else i["body_text"].encode("utf-8")
+        response = client.post("/api/ask", content=content, headers={"content-type": "application/json"})
+        return {
+            "status": response.status_code,
+            "json": response.json(),
+            "prompt": runner.prompts[0] if runner.prompts else None,
+        }
+
+
+def run_security_headers(_: dict[str, Any]) -> dict[str, str]:
+    """本機版實際送出的安全標頭（用它自己的函式算出來）。"""
+
+    class _Response:
+        headers: dict[str, str] = {}
+
+    response = _Response()
+    response.headers = {}
+    _add_security_headers(response)
+    return dict(response.headers)
+
+
 def texts() -> dict[str, Any]:
     """所有給學生看的固定文字（常數），兩個版本必須一致。"""
     return {
@@ -218,6 +283,8 @@ ADAPTERS = {
     "selector": run_selector,
     "stages": run_stages,
     "library": run_library,
+    "ask": run_ask,
+    "security_headers": run_security_headers,
 }
 
 

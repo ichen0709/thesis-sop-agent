@@ -126,8 +126,8 @@
 |---|---|---|
 | 0 準備 | tag、branch、`.gitignore`、金鑰與 deny 規則、`CLAUDE.md` | 完成 |
 | 1 骨架與純邏輯 | `worker/` 骨架；移植標準化與驗證、prompt、schema、cards、contact、stages、selector、紀錄；Gemini 回應的 zod 與假樣本；與 pytest 共用的測試向量；本文件 | 完成（已 commit：84ef2e8） |
-| 2 文件庫打包 | 建置腳本、`generated/`、manifest；只打包可公開文件的檢查 | 完成，待驗證 |
-| 3 Worker 服務層（假模型） | fetch 處理、靜態檔、防護 1 到 5、次數限制、`AskService`、示範入口 | 未開始 |
+| 2 文件庫打包 | 建置腳本、`generated/`、manifest；只打包可公開文件的檢查 | 完成（已 commit：8a2620e） |
+| 3 Worker 服務層（假模型） | fetch 處理、靜態檔、防護 1 到 5、次數限制、`AskService`、示範入口 | 完成，待驗證 |
 | 4 Gemini 串接（不消耗額度） | 請求組裝、HTTP 錯誤對應、哨兵金鑰測試 | 未開始 |
 | 5 消耗免費額度的手動驗證 | 先 `countTokens` 量實際 token，再做穩定度實測；前置條件：使用者提供 AI Studio 的 RPM／TPM／RPD 並填好 `.dev.vars` | 未開始 |
 | 6 文件更新 | requirements、architecture、README、CLAUDE.md、資料處理聲明 | 未開始 |
@@ -177,3 +177,26 @@
   如果 dry-run 需要登入，測試會跳過並標成「待使用者決定」。
 - **開發相依：** `yaml`（解析檔頭）、`tsx`（執行腳本）、`wrangler`（打包檢查），版本固定、lockfile 進 git，只選發布超過兩週的版本。
   `npm audit`：0 個弱點。
+
+## 13. 階段 3 的實作決定（Worker 服務層，假模型只在測試與示範）
+
+- **檢查順序（所有路徑，靜態檔也一樣）：** Host → Origin → Access 設定 → Access JWT → 路由。`/api/ask` 另有：次數限制 → 本文大小 → JSON → 輸入驗證 → 問答。
+  每個回應（含 403、404、靜態檔）都加安全標頭；字串與本機版逐字相同（共用向量 `security_headers.json`）。
+  `assets.run_worker_first: true`，標頭一律在 Worker 程式裡加（官方說 `_headers` 檔不套用在 Worker 產生的回應）。
+- **Access：** 官方說 Worker 帶靜態檔時不傳 `ctx.access`，所以自己驗證 `Cf-Access-Jwt-Assertion`（jose 6.2.13）：只接受 RS256；
+  `iss` 等於團隊網域；`aud` 含有我們的 `ACCESS_AUD`（`aud` 是陣列時任何一項相符即可）；`exp`、`iss`、`aud` 必須存在；`clockTolerance` 為 0 秒。
+  公鑰自己抓並快取（10 分鐘；沒見過的 kid 才重抓，30 秒內最多一次），只存在每個 isolate 的記憶體。
+  設定缺漏（沒有團隊網域或 `ACCESS_AUD`、網域格式不對）一律 403，記 `config_missing`；token 有問題 403 `access_denied`；公鑰抓不到 503 `access_unavailable`。
+- **本機免 Access（`ACCESS_LOCAL_BYPASS`）：** 變數值等於約定字串、`ALLOWED_HOSTS` 每一項都是 localhost 或 127.0.0.1、請求網址的主機也是本機，三者同時成立才生效；
+  清單混入其他主機就不生效並記 `config_missing`。只有 `dev` 與 `dev:demo` 兩個指令會帶它（用 `--var`，連同只含 localhost 的 `ALLOWED_HOSTS`、`--ip 127.0.0.1`、`--port 8787`）；
+  `wrangler.jsonc` 與 `.dev.vars.example` 不得含它的值（有測試）。
+- **次數限制：** Workers Rate Limiting binding，每位使用者每分鐘 3 次、全站每分鐘 8 次（近似值：以資料中心為單位各自計算、背景同步）。
+  使用者 key 是信箱的 SHA-256；被限制時回 200 加 `unavailable` 卡（文字「提問太頻繁，請等約一分鐘再試」，附聯絡方式），記 `rate_limited`。
+  binding 缺漏時寧可擋住（`config_missing`）。免費方案是否可用：官方查不到，階段 7 部署時確認；不能用時再議（傾向 Durable Object 加 Access 名單）。
+- **假模型只能靠注入：** 處理函式只認 `ModelClient` 介面；`src/` 與 `wrangler.jsonc` 沒有任何 fake／mock／stub／demo 或切換模型來源的變數（有測試掃描）。
+  階段 3 的正式進入點模型是 `null`，不呼叫任何 API。示範用的假模型在 `worker/demo/`，只有 `npm run dev:demo` 會用，正式打包輸出裡掃不到（有測試）。
+- **紀錄：** 只有 `{time, error, step}`；從不直接呼叫 console（輸出經注入的函式）；測試確認問題、信箱、IP、Host／Origin 的值、token、文件標題、回答、引用片段、例外訊息都不會出現。
+- **前端：** 個資提示（`privacy_hint`）只在伺服器提供時才顯示，本機版（沒有這個欄位）完全不顯示。
+- **本機 `wrangler dev` 的已知差異：** 它的代理會把「主機等於本機代理」的 Origin 標頭改寫成內部網址（包含協定），所以本機看不到協定不符的情況，也會對無法解析的 Host 直接回純文字 500；
+  這兩項由單元測試涵蓋，正式環境不經過這個代理。
+- **`/index.html`：** 靜態檔 binding 會回 307 導向 `/`（本機版是直接回 200）。

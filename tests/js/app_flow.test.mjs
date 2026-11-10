@@ -400,3 +400,48 @@ test("連不上伺服器且 meta 沒有聯絡資料：只顯示「無法回答�
   const card = walk(app.el["history"]).find((n) => n.className === "card unavailable");
   assert.equal(card.textContent, META.unavailable_text);
 });
+
+// ---- 個資提示（Worker 版新增；本機版的 /api/meta 沒有這個欄位，就必須完全不顯示） ----
+const PRIVACY = "請勿輸入姓名、學號、電話等個人資料。問題會送到 Google Gemini（免費額度）處理，可能被用於改進產品或由人工審閱。";
+
+// 和 boot 相同，只是照 index.html 的寫法，讓 privacy-hint 一開始就是 hidden
+async function bootPrivacy(text) {
+  const doc = makeDocument();
+  doc.byId["privacy-hint"].hidden = true;
+  globalThis.document = doc;
+  globalThis.fetch = async (url) => {
+    if (url === "/api/meta") return jsonResponse({ ...META, text });
+    throw new Error("不該呼叫的網址 " + url);
+  };
+  await import(loadApp());
+  await settle();
+  return doc.byId;
+}
+
+test("個資提示：伺服器有提供就顯示，而且只當文字", async () => {
+  const el = await bootPrivacy({ ...META.text, privacy_hint: PRIVACY });
+  assert.equal(el["privacy-hint"].hidden, false);
+  assert.equal(el["privacy-hint"].textContent, PRIVACY);
+});
+
+test("個資提示：沒有這個欄位（本機版）時完全不顯示", async () => {
+  const el = await bootPrivacy({ ...META.text });
+  assert.equal(el["privacy-hint"].hidden, true);
+  assert.equal(el["privacy-hint"].textContent, "");
+  assert.equal(el["hint"].textContent, "每次提問是獨立的，請把完整情況寫在問題裡"); // 原本的提示照舊
+});
+
+test("個資提示：空字串或不是字串時也不顯示", async () => {
+  for (const bad of ["", null, 123, { a: 1 }, ["x"]]) {
+    const el = await bootPrivacy({ ...META.text, privacy_hint: bad });
+    assert.equal(el["privacy-hint"].hidden, true, JSON.stringify(bad));
+    assert.equal(el["privacy-hint"].textContent, "", JSON.stringify(bad));
+  }
+});
+
+test("個資提示：含 HTML 的字串只會變成文字", async () => {
+  const evil = '<script>alert(1)</script><img src=x onerror=alert(1)>';
+  const el = await bootPrivacy({ ...META.text, privacy_hint: evil });
+  assert.equal(el["privacy-hint"].textContent, evil);
+  assert.equal(el["privacy-hint"].children.length, 0); // 沒有產生任何子元素
+});
