@@ -1,0 +1,548 @@
+[
+  {
+    "name": "valid",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": {
+        "title": "系所聯絡方式",
+        "hint": "（請依你的班別或所屬單位選擇）",
+        "lines": [
+          "電話 03-111-0001：甲班、乙班（Class B）",
+          "電話 03-111-0002：丙班（Int'l students）",
+          "電子郵件 a@example.test：甲單位",
+          "電子郵件 b@example.test：乙單位",
+          "地點：測試樓 101 室"
+        ],
+        "checked": "聯絡資訊取自系所官網，查閱日期 2026-01-02"
+      },
+      "notes": []
+    }
+  },
+  {
+    "name": "valid_with_office_hours",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"週一至週五 9:00-17:00\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": {
+        "title": "系所聯絡方式",
+        "hint": "（請依你的班別或所屬單位選擇）",
+        "lines": [
+          "電話 03-111-0001：甲班、乙班（Class B）",
+          "電話 03-111-0002：丙班（Int'l students）",
+          "電子郵件 a@example.test：甲單位",
+          "電子郵件 b@example.test：乙單位",
+          "地點：測試樓 101 室",
+          "辦公時間：週一至週五 9:00-17:00"
+        ],
+        "checked": "聯絡資訊取自系所官網，查閱日期 2026-01-02"
+      },
+      "notes": []
+    }
+  },
+  {
+    "name": "valid_without_location",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": {
+        "title": "系所聯絡方式",
+        "hint": "（請依你的班別或所屬單位選擇）",
+        "lines": [
+          "電話 03-111-0001：甲班、乙班（Class B）",
+          "電話 03-111-0002：丙班（Int'l students）",
+          "電子郵件 a@example.test：甲單位",
+          "電子郵件 b@example.test：乙單位"
+        ],
+        "checked": "聯絡資訊取自系所官網，查閱日期 2026-01-02"
+      },
+      "notes": []
+    }
+  },
+  {
+    "name": "valid_location_null",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": null, \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": {
+        "title": "系所聯絡方式",
+        "hint": "（請依你的班別或所屬單位選擇）",
+        "lines": [
+          "電話 03-111-0001：甲班、乙班（Class B）",
+          "電話 03-111-0002：丙班（Int'l students）",
+          "電子郵件 a@example.test：甲單位",
+          "電子郵件 b@example.test：乙單位"
+        ],
+        "checked": "聯絡資訊取自系所官網，查閱日期 2026-01-02"
+      },
+      "notes": []
+    }
+  },
+  {
+    "name": "valid_with_bom",
+    "input": {
+      "text": "﻿{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": {
+        "title": "系所聯絡方式",
+        "hint": "（請依你的班別或所屬單位選擇）",
+        "lines": [
+          "電話 03-111-0001：甲班、乙班（Class B）",
+          "電話 03-111-0002：丙班（Int'l students）",
+          "電子郵件 a@example.test：甲單位",
+          "電子郵件 b@example.test：乙單位",
+          "地點：測試樓 101 室"
+        ],
+        "checked": "聯絡資訊取自系所官網，查閱日期 2026-01-02"
+      },
+      "notes": []
+    }
+  },
+  {
+    "name": "control_characters_cleaned",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"A\\u0000B\\u0007C室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": {
+        "title": "系所聯絡方式",
+        "hint": "（請依你的班別或所屬單位選擇）",
+        "lines": [
+          "電話 03-111-0001：甲班、乙班（Class B）",
+          "電話 03-111-0002：丙班（Int'l students）",
+          "電子郵件 a@example.test：甲單位",
+          "電子郵件 b@example.test：乙單位",
+          "地點：ABC室"
+        ],
+        "checked": "聯絡資訊取自系所官網，查閱日期 2026-01-02"
+      },
+      "notes": []
+    }
+  },
+  {
+    "name": "html_stays_text",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"<script>alert(1)</script>\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": {
+        "title": "系所聯絡方式",
+        "hint": "（請依你的班別或所屬單位選擇）",
+        "lines": [
+          "電話 03-111-0001：甲班、乙班（Class B）",
+          "電話 03-111-0002：丙班（Int'l students）",
+          "電子郵件 a@example.test：甲單位",
+          "電子郵件 b@example.test：乙單位",
+          "地點：<script>alert(1)</script>"
+        ],
+        "checked": "聯絡資訊取自系所官網，查閱日期 2026-01-02"
+      },
+      "notes": []
+    }
+  },
+  {
+    "name": "missing_file",
+    "input": {
+      "text": null
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "找不到 data/contact.json，查不到卡等訊息只會顯示「請洽系辦」。"
+      ]
+    }
+  },
+  {
+    "name": "not_json",
+    "input": {
+      "text": "{不是 json"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 無法讀取或不是合法的 JSON，聯絡方式整份不顯示。"
+      ]
+    }
+  },
+  {
+    "name": "empty_file",
+    "input": {
+      "text": ""
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 無法讀取或不是合法的 JSON，聯絡方式整份不顯示。"
+      ]
+    }
+  },
+  {
+    "name": "array_root",
+    "input": {
+      "text": "[]"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 最外層必須是物件，聯絡方式整份不顯示。"
+      ]
+    }
+  },
+  {
+    "name": "string_root",
+    "input": {
+      "text": "\"字串\""
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 最外層必須是物件，聯絡方式整份不顯示。"
+      ]
+    }
+  },
+  {
+    "name": "phones_not_list",
+    "input": {
+      "text": "{\"phones\": \"03-111-0001\", \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：phones 必須是清單"
+      ]
+    }
+  },
+  {
+    "name": "phone_missing_for",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\"}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：phones[0] 必須剛好有 number 與 for"
+      ]
+    }
+  },
+  {
+    "name": "phone_for_empty",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": []}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：phones[0].for 必須是非空字串的清單"
+      ]
+    }
+  },
+  {
+    "name": "phone_for_blank",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：phones[0].for 必須是非空字串的清單"
+      ]
+    }
+  },
+  {
+    "name": "phone_bad_number",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"abc\", \"for\": [\"甲班\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：phones[0].number 格式不對"
+      ]
+    }
+  },
+  {
+    "name": "phone_extra_key",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\"], \"extra\": 1}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：phones[0] 必須剛好有 number 與 for"
+      ]
+    }
+  },
+  {
+    "name": "email_bad",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"不是信箱\", \"unit\": \"甲\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：emails[0].address 格式不對"
+      ]
+    }
+  },
+  {
+    "name": "email_blank_unit",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：emails[0].unit 必須是非空字串"
+      ]
+    }
+  },
+  {
+    "name": "email_with_space",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a b@example.test\", \"unit\": \"甲\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：emails[0].address 格式不對"
+      ]
+    }
+  },
+  {
+    "name": "no_phones_no_emails",
+    "input": {
+      "text": "{\"phones\": [], \"emails\": [], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：phones 與 emails 至少要有一項"
+      ]
+    }
+  },
+  {
+    "name": "location_number",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": 123, \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：location 必須是字串"
+      ]
+    }
+  },
+  {
+    "name": "office_hours_list",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": [\"一到五\"], \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：office_hours 必須是字串"
+      ]
+    }
+  },
+  {
+    "name": "sources_empty",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：sources 必須是非空的網址清單"
+      ]
+    }
+  },
+  {
+    "name": "sources_ftp",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"ftp://example.test\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：sources[0] 必須是 http 或 https 網址"
+      ]
+    }
+  },
+  {
+    "name": "sources_string",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": \"https://example.test\", \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：sources 必須是非空的網址清單"
+      ]
+    }
+  },
+  {
+    "name": "date_not_real",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-13-40\"}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：checked_on 不是真的日期"
+      ]
+    }
+  },
+  {
+    "name": "date_feb_30",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-02-30\"}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：checked_on 不是真的日期"
+      ]
+    }
+  },
+  {
+    "name": "date_leap_day_ok",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2028-02-29\"}"
+    },
+    "expected": {
+      "block": {
+        "title": "系所聯絡方式",
+        "hint": "（請依你的班別或所屬單位選擇）",
+        "lines": [
+          "電話 03-111-0001：甲班、乙班（Class B）",
+          "電話 03-111-0002：丙班（Int'l students）",
+          "電子郵件 a@example.test：甲單位",
+          "電子郵件 b@example.test：乙單位",
+          "地點：測試樓 101 室"
+        ],
+        "checked": "聯絡資訊取自系所官網，查閱日期 2028-02-29"
+      },
+      "notes": []
+    }
+  },
+  {
+    "name": "date_no_dashes",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"20260102\"}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：checked_on 必須是 YYYY-MM-DD"
+      ]
+    }
+  },
+  {
+    "name": "date_number",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": 20260102}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：checked_on 必須是 YYYY-MM-DD"
+      ]
+    }
+  },
+  {
+    "name": "unknown_field",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\", \"unknown_field\": \"x\"}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：不認得的欄位 unknown_field"
+      ]
+    }
+  },
+  {
+    "name": "text_too_long",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：location 必須是字串"
+      ]
+    }
+  },
+  {
+    "name": "text_exactly_max",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": {
+        "title": "系所聯絡方式",
+        "hint": "（請依你的班別或所屬單位選擇）",
+        "lines": [
+          "電話 03-111-0001：甲班、乙班（Class B）",
+          "電話 03-111-0002：丙班（Int'l students）",
+          "電子郵件 a@example.test：甲單位",
+          "電子郵件 b@example.test：乙單位",
+          "地點：長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長長"
+        ],
+        "checked": "聯絡資訊取自系所官網，查閱日期 2026-01-02"
+      },
+      "notes": []
+    }
+  },
+  {
+    "name": "emoji_counts_as_one_char",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": {
+        "title": "系所聯絡方式",
+        "hint": "（請依你的班別或所屬單位選擇）",
+        "lines": [
+          "電話 03-111-0001：甲班、乙班（Class B）",
+          "電話 03-111-0002：丙班（Int'l students）",
+          "電子郵件 a@example.test：甲單位",
+          "電子郵件 b@example.test：乙單位",
+          "地點：😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+        ],
+        "checked": "聯絡資訊取自系所官網，查閱日期 2026-01-02"
+      },
+      "notes": []
+    }
+  },
+  {
+    "name": "emoji_over_limit",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：location 必須是字串"
+      ]
+    }
+  },
+  {
+    "name": "two_problems",
+    "input": {
+      "text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": 1, \"office_hours\": 2, \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "block": null,
+      "notes": [
+        "data/contact.json 有問題，聯絡方式整份不顯示：location 必須是字串",
+        "data/contact.json 有問題，聯絡方式整份不顯示：office_hours 必須是字串"
+      ]
+    }
+  }
+]

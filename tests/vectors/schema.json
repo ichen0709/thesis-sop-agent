@@ -1,0 +1,519 @@
+[
+  {
+    "name": "minimal_defaults_filled",
+    "input": {
+      "payload": {
+        "status": "not_in_documents"
+      }
+    },
+    "expected": {
+      "valid": true,
+      "dump": {
+        "status": "not_in_documents",
+        "answer": "",
+        "next_steps": [],
+        "forms": [],
+        "deadlines": [],
+        "contacts": [],
+        "citations": []
+      }
+    }
+  },
+  {
+    "name": "full",
+    "input": {
+      "payload": {
+        "status": "answered",
+        "answer": "a",
+        "next_steps": [
+          {
+            "text": "n",
+            "cite": [
+              0
+            ]
+          }
+        ],
+        "forms": [
+          {
+            "text": "f",
+            "cite": [
+              0,
+              1
+            ]
+          }
+        ],
+        "deadlines": [
+          {
+            "text": "d",
+            "cite": [
+              0
+            ],
+            "term": "114 學年度"
+          }
+        ],
+        "contacts": [
+          {
+            "text": "c",
+            "cite": [
+              1
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "doc_id": "x",
+            "version_date": "2025-01-01",
+            "quote": "q"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "valid": true,
+      "dump": {
+        "status": "answered",
+        "answer": "a",
+        "next_steps": [
+          {
+            "text": "n",
+            "cite": [
+              0
+            ]
+          }
+        ],
+        "forms": [
+          {
+            "text": "f",
+            "cite": [
+              0,
+              1
+            ]
+          }
+        ],
+        "deadlines": [
+          {
+            "text": "d",
+            "cite": [
+              0
+            ],
+            "term": "114 學年度"
+          }
+        ],
+        "contacts": [
+          {
+            "text": "c",
+            "cite": [
+              1
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "doc_id": "x",
+            "version_date": "2025-01-01",
+            "quote": "q"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "json_string",
+    "input": {
+      "payload": "{\"status\": \"answered\", \"answer\": \"a\", \"next_steps\": [{\"text\": \"n\", \"cite\": [0]}], \"forms\": [{\"text\": \"f\", \"cite\": [0, 1]}], \"deadlines\": [{\"text\": \"d\", \"cite\": [0], \"term\": \"114 學年度\"}], \"contacts\": [{\"text\": \"c\", \"cite\": [1]}], \"citations\": [{\"doc_id\": \"x\", \"version_date\": \"2025-01-01\", \"quote\": \"q\"}]}"
+    },
+    "expected": {
+      "valid": true,
+      "dump": {
+        "status": "answered",
+        "answer": "a",
+        "next_steps": [
+          {
+            "text": "n",
+            "cite": [
+              0
+            ]
+          }
+        ],
+        "forms": [
+          {
+            "text": "f",
+            "cite": [
+              0,
+              1
+            ]
+          }
+        ],
+        "deadlines": [
+          {
+            "text": "d",
+            "cite": [
+              0
+            ],
+            "term": "114 學年度"
+          }
+        ],
+        "contacts": [
+          {
+            "text": "c",
+            "cite": [
+              1
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "doc_id": "x",
+            "version_date": "2025-01-01",
+            "quote": "q"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "code_fenced_json",
+    "input": {
+      "payload": "```json\n{\"status\": \"answered\", \"answer\": \"a\", \"next_steps\": [{\"text\": \"n\", \"cite\": [0]}], \"forms\": [{\"text\": \"f\", \"cite\": [0, 1]}], \"deadlines\": [{\"text\": \"d\", \"cite\": [0], \"term\": \"114 學年度\"}], \"contacts\": [{\"text\": \"c\", \"cite\": [1]}], \"citations\": [{\"doc_id\": \"x\", \"version_date\": \"2025-01-01\", \"quote\": \"q\"}]}\n```"
+    },
+    "expected": {
+      "valid": true,
+      "dump": {
+        "status": "answered",
+        "answer": "a",
+        "next_steps": [
+          {
+            "text": "n",
+            "cite": [
+              0
+            ]
+          }
+        ],
+        "forms": [
+          {
+            "text": "f",
+            "cite": [
+              0,
+              1
+            ]
+          }
+        ],
+        "deadlines": [
+          {
+            "text": "d",
+            "cite": [
+              0
+            ],
+            "term": "114 學年度"
+          }
+        ],
+        "contacts": [
+          {
+            "text": "c",
+            "cite": [
+              1
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "doc_id": "x",
+            "version_date": "2025-01-01",
+            "quote": "q"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "bare_code_fence",
+    "input": {
+      "payload": "```\n{\"status\": \"out_of_scope\"}\n```"
+    },
+    "expected": {
+      "valid": true,
+      "dump": {
+        "status": "out_of_scope",
+        "answer": "",
+        "next_steps": [],
+        "forms": [],
+        "deadlines": [],
+        "contacts": [],
+        "citations": []
+      }
+    }
+  },
+  {
+    "name": "deadline_term_null",
+    "input": {
+      "payload": {
+        "status": "answered",
+        "deadlines": [
+          {
+            "text": "d",
+            "cite": [
+              0
+            ],
+            "term": null
+          }
+        ]
+      }
+    },
+    "expected": {
+      "valid": true,
+      "dump": {
+        "status": "answered",
+        "answer": "",
+        "next_steps": [],
+        "forms": [],
+        "deadlines": [
+          {
+            "text": "d",
+            "cite": [
+              0
+            ],
+            "term": null
+          }
+        ],
+        "contacts": [],
+        "citations": []
+      }
+    }
+  },
+  {
+    "name": "deadline_term_missing",
+    "input": {
+      "payload": {
+        "status": "answered",
+        "deadlines": [
+          {
+            "text": "d",
+            "cite": [
+              0
+            ]
+          }
+        ]
+      }
+    },
+    "expected": {
+      "valid": true,
+      "dump": {
+        "status": "answered",
+        "answer": "",
+        "next_steps": [],
+        "forms": [],
+        "deadlines": [
+          {
+            "text": "d",
+            "cite": [
+              0
+            ],
+            "term": null
+          }
+        ],
+        "contacts": [],
+        "citations": []
+      }
+    }
+  },
+  {
+    "name": "not_json",
+    "input": {
+      "payload": "這不是 JSON"
+    },
+    "expected": {
+      "valid": false
+    }
+  },
+  {
+    "name": "empty_string",
+    "input": {
+      "payload": ""
+    },
+    "expected": {
+      "valid": false
+    }
+  },
+  {
+    "name": "array_payload",
+    "input": {
+      "payload": [
+        1,
+        2
+      ]
+    },
+    "expected": {
+      "valid": false
+    }
+  },
+  {
+    "name": "json_array_string",
+    "input": {
+      "payload": "[1, 2]"
+    },
+    "expected": {
+      "valid": false
+    }
+  },
+  {
+    "name": "string_number_string",
+    "input": {
+      "payload": "123"
+    },
+    "expected": {
+      "valid": false
+    }
+  },
+  {
+    "name": "extra_top_level_field",
+    "input": {
+      "payload": {
+        "status": "answered",
+        "extra": 1
+      }
+    },
+    "expected": {
+      "valid": false
+    }
+  },
+  {
+    "name": "extra_item_field",
+    "input": {
+      "payload": {
+        "status": "answered",
+        "next_steps": [
+          {
+            "text": "n",
+            "cite": [
+              0
+            ],
+            "x": 1
+          }
+        ]
+      }
+    },
+    "expected": {
+      "valid": false
+    }
+  },
+  {
+    "name": "bad_status",
+    "input": {
+      "payload": {
+        "status": "maybe"
+      }
+    },
+    "expected": {
+      "valid": false
+    }
+  },
+  {
+    "name": "missing_status",
+    "input": {
+      "payload": {
+        "answer": "a"
+      }
+    },
+    "expected": {
+      "valid": false
+    }
+  },
+  {
+    "name": "cite_not_int",
+    "input": {
+      "payload": {
+        "status": "answered",
+        "next_steps": [
+          {
+            "text": "n",
+            "cite": [
+              "a"
+            ]
+          }
+        ]
+      }
+    },
+    "expected": {
+      "valid": false
+    }
+  },
+  {
+    "name": "cite_bool",
+    "input": {
+      "payload": {
+        "status": "answered",
+        "next_steps": [
+          {
+            "text": "n",
+            "cite": [
+              true
+            ]
+          }
+        ]
+      }
+    },
+    "expected": {
+      "valid": false
+    }
+  },
+  {
+    "name": "text_not_string",
+    "input": {
+      "payload": {
+        "status": "answered",
+        "next_steps": [
+          {
+            "text": 1,
+            "cite": [
+              0
+            ]
+          }
+        ]
+      }
+    },
+    "expected": {
+      "valid": false
+    }
+  },
+  {
+    "name": "answer_null",
+    "input": {
+      "payload": {
+        "status": "answered",
+        "answer": null
+      }
+    },
+    "expected": {
+      "valid": false
+    }
+  },
+  {
+    "name": "citation_missing_quote",
+    "input": {
+      "payload": {
+        "status": "answered",
+        "citations": [
+          {
+            "doc_id": "x",
+            "version_date": "d"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "valid": false
+    }
+  },
+  {
+    "name": "arrays_not_lists",
+    "input": {
+      "payload": {
+        "status": "answered",
+        "forms": "none"
+      }
+    },
+    "expected": {
+      "valid": false
+    }
+  }
+]

@@ -1,0 +1,37 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(**/.dev.vars)",
+      "Read(**/.dev.vars.*)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Edit(**/.dev.vars)",
+      "Edit(**/.dev.vars.*)",
+      "Edit(**/.env)",
+      "Edit(**/.env.*)",
+      "Bash(cat *.dev.vars*)",
+      "Bash(cat *.env*)",
+      "Bash(type *.dev.vars*)",
+      "Bash(type *.env*)",
+      "Bash(head *.dev.vars*)",
+      "Bash(tail *.dev.vars*)",
+      "Bash(less *.dev.vars*)",
+      "Bash(more *.dev.vars*)",
+      "Bash(grep * *.dev.vars*)",
+      "Bash(rg * *.dev.vars*)",
+      "Bash(sed * *.dev.vars*)",
+      "Bash(awk * *.dev.vars*)",
+      "Bash(cp *.dev.vars*)",
+      "Bash(base64 *.dev.vars*)",
+      "Bash(npx wrangler secret put*)",
+      "Bash(npx wrangler secret bulk*)",
+      "Bash(npx wrangler secret delete*)",
+      "PowerShell(Get-Content *.dev.vars*)",
+      "PowerShell(Get-Content *.env*)",
+      "PowerShell(gc *.dev.vars*)",
+      "PowerShell(type *.dev.vars*)",
+      "PowerShell(Select-String * *.dev.vars*)",
+      "PowerShell(Copy-Item *.dev.vars*)"
+    ]
+  }
+}

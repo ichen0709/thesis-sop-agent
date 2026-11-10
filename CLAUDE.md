@@ -26,12 +26,17 @@
 
 ## Git
 
-- 不要 commit `raw_docs/`、`logs/` 和不可公開的文件。
+- 不要 commit `raw_docs/`、`logs/`、`.dev.vars` 和不可公開的文件。
 - commit 前先看 `git status`，確認沒有上面這些檔案。
 
 ## 金鑰
 
-專案本身沒有任何金鑰，不需要也不要建立 `.env` 或金鑰。不要讀取或印出任何金鑰或 token。
+本 branch（`cloudflare-backend`）的 Worker 需要 Google Gemini API 金鑰（`GEMINI_API_KEY`），這是老師的要求。main 的本機版（`claude -p`）仍然不需要任何金鑰。
+
+- 金鑰只放兩處：本機的 `worker/.dev.vars`（已被 git 忽略）和 Cloudflare Worker 的 secret。兩處都由使用者自己填，Claude 不填。
+- 不要讀取或印出任何金鑰或 token，不要建立含金鑰值的檔案，不要要求使用者把金鑰貼進對話。`.dev.vars` 只建空檔；範本 `.dev.vars.example` 只寫變數名稱，不寫值。
+- 金鑰不得出現在 repo、前端、API 回應或紀錄中。測試只用假值。
+- `.claude/settings.json` 已 deny 讀取與編輯 `.dev.vars*`、`.env*`，不要繞過。
 
 ## 文件庫
 

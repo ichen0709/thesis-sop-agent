@@ -1,0 +1,161 @@
+[
+  {
+    "name": "term_in_document",
+    "input": {
+      "term": "114 學年度第 1 學期",
+      "bodies": [
+        "本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies."
+      ]
+    },
+    "expected": "ok"
+  },
+  {
+    "name": "process_name_is_not_a_semester",
+    "input": {
+      "term": "口試申請",
+      "bodies": [
+        "本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies."
+      ]
+    },
+    "expected": "not_a_semester"
+  },
+  {
+    "name": "days_phrase_is_not_a_semester",
+    "input": {
+      "term": "口試日前 14 日內",
+      "bodies": [
+        "本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies."
+      ]
+    },
+    "expected": "not_a_semester"
+  },
+  {
+    "name": "semester_like_but_missing",
+    "input": {
+      "term": "115 學年度第 2 學期",
+      "bodies": [
+        "本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies."
+      ]
+    },
+    "expected": "not_in_document"
+  },
+  {
+    "name": "english_season_in_document",
+    "input": {
+      "term": "Spring 2026",
+      "bodies": [
+        "本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies."
+      ]
+    },
+    "expected": "ok"
+  },
+  {
+    "name": "english_season_uppercase",
+    "input": {
+      "term": "SPRING 2026",
+      "bodies": [
+        "本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies."
+      ]
+    },
+    "expected": "not_in_document"
+  },
+  {
+    "name": "english_season_not_in_document",
+    "input": {
+      "term": "Fall 2026",
+      "bodies": [
+        "本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies."
+      ]
+    },
+    "expected": "not_in_document"
+  },
+  {
+    "name": "springfield_does_not_count",
+    "input": {
+      "term": "Springfield",
+      "bodies": [
+        "本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies."
+      ]
+    },
+    "expected": "not_a_semester"
+  },
+  {
+    "name": "season_followed_by_cjk_is_not_a_word",
+    "input": {
+      "term": "fall秋",
+      "bodies": [
+        "本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies."
+      ]
+    },
+    "expected": "not_a_semester"
+  },
+  {
+    "name": "season_preceded_by_digit",
+    "input": {
+      "term": "2fall",
+      "bodies": [
+        "本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies."
+      ]
+    },
+    "expected": "not_a_semester"
+  },
+  {
+    "name": "season_in_parentheses",
+    "input": {
+      "term": "(Spring) 2026",
+      "bodies": [
+        "本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies."
+      ]
+    },
+    "expected": "not_in_document"
+  },
+  {
+    "name": "academic_year_phrase",
+    "input": {
+      "term": "academic  year 2026",
+      "bodies": [
+        "academic year 2026 applies"
+      ]
+    },
+    "expected": "ok"
+  },
+  {
+    "name": "semester_word",
+    "input": {
+      "term": "Semester 1",
+      "bodies": [
+        "Semester 1 applies"
+      ]
+    },
+    "expected": "ok"
+  },
+  {
+    "name": "fullwidth_digits_normalize",
+    "input": {
+      "term": "１１４學年度第１學期",
+      "bodies": [
+        "本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies."
+      ]
+    },
+    "expected": "ok"
+  },
+  {
+    "name": "only_second_body_has_it",
+    "input": {
+      "term": "114 學年度第 1 學期",
+      "bodies": [
+        "別份文件",
+        "本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies."
+      ]
+    },
+    "expected": "ok"
+  },
+  {
+    "name": "no_bodies",
+    "input": {
+      "term": "114 學年度第 1 學期",
+      "bodies": []
+    },
+    "expected": "not_in_document"
+  }
+]

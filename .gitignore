@@ -225,3 +225,12 @@ __marimo__/
 
 # raw documents (private, from department office)
 raw_docs/
+
+# Cloudflare Worker：本機金鑰（只留範本）、相依套件、建置產物
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+node_modules/
+worker/.wrangler/
+worker/dist/
+worker/src/generated/

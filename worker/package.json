@@ -1,0 +1,20 @@
+{
+  "name": "sop-agent-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "研究生離校 SOP 問答 agent 的 Cloudflare Worker 版（階段 1：純邏輯）",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm run test"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "7.0.2",
+    "vitest": "5.0.5"
+  }
+}

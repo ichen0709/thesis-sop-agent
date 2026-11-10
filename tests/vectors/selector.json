@@ -1,0 +1,438 @@
+[
+  {
+    "name": "no_stage_takes_all",
+    "input": {
+      "docs": [
+        {
+          "id": "a-all",
+          "title": "a-all",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "內文"
+        },
+        {
+          "id": "b-oral",
+          "title": "b-oral",
+          "version_date": "2025-01-01",
+          "stages": [
+            "口試前"
+          ],
+          "body": "內文"
+        },
+        {
+          "id": "c-leave",
+          "title": "c-leave",
+          "version_date": "2025-01-01",
+          "stages": [
+            "離校"
+          ],
+          "body": "內文"
+        },
+        {
+          "id": "d-multi",
+          "title": "d-multi",
+          "version_date": "2025-01-01",
+          "stages": [
+            "口試前",
+            "離校"
+          ],
+          "body": "內文"
+        }
+      ],
+      "stage": null,
+      "max_chars": 0
+    },
+    "expected": {
+      "status": "ok",
+      "ids": [
+        "a-all",
+        "b-oral",
+        "c-leave",
+        "d-multi"
+      ]
+    }
+  },
+  {
+    "name": "empty_stage_takes_all",
+    "input": {
+      "docs": [
+        {
+          "id": "a-all",
+          "title": "a-all",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "內文"
+        },
+        {
+          "id": "b-oral",
+          "title": "b-oral",
+          "version_date": "2025-01-01",
+          "stages": [
+            "口試前"
+          ],
+          "body": "內文"
+        },
+        {
+          "id": "c-leave",
+          "title": "c-leave",
+          "version_date": "2025-01-01",
+          "stages": [
+            "離校"
+          ],
+          "body": "內文"
+        },
+        {
+          "id": "d-multi",
+          "title": "d-multi",
+          "version_date": "2025-01-01",
+          "stages": [
+            "口試前",
+            "離校"
+          ],
+          "body": "內文"
+        }
+      ],
+      "stage": "",
+      "max_chars": 0
+    },
+    "expected": {
+      "status": "ok",
+      "ids": [
+        "a-all",
+        "b-oral",
+        "c-leave",
+        "d-multi"
+      ]
+    }
+  },
+  {
+    "name": "stage_oral",
+    "input": {
+      "docs": [
+        {
+          "id": "a-all",
+          "title": "a-all",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "內文"
+        },
+        {
+          "id": "b-oral",
+          "title": "b-oral",
+          "version_date": "2025-01-01",
+          "stages": [
+            "口試前"
+          ],
+          "body": "內文"
+        },
+        {
+          "id": "c-leave",
+          "title": "c-leave",
+          "version_date": "2025-01-01",
+          "stages": [
+            "離校"
+          ],
+          "body": "內文"
+        },
+        {
+          "id": "d-multi",
+          "title": "d-multi",
+          "version_date": "2025-01-01",
+          "stages": [
+            "口試前",
+            "離校"
+          ],
+          "body": "內文"
+        }
+      ],
+      "stage": "口試前",
+      "max_chars": 0
+    },
+    "expected": {
+      "status": "ok",
+      "ids": [
+        "a-all",
+        "b-oral",
+        "d-multi"
+      ]
+    }
+  },
+  {
+    "name": "stage_leave",
+    "input": {
+      "docs": [
+        {
+          "id": "a-all",
+          "title": "a-all",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "內文"
+        },
+        {
+          "id": "b-oral",
+          "title": "b-oral",
+          "version_date": "2025-01-01",
+          "stages": [
+            "口試前"
+          ],
+          "body": "內文"
+        },
+        {
+          "id": "c-leave",
+          "title": "c-leave",
+          "version_date": "2025-01-01",
+          "stages": [
+            "離校"
+          ],
+          "body": "內文"
+        },
+        {
+          "id": "d-multi",
+          "title": "d-multi",
+          "version_date": "2025-01-01",
+          "stages": [
+            "口試前",
+            "離校"
+          ],
+          "body": "內文"
+        }
+      ],
+      "stage": "離校",
+      "max_chars": 0
+    },
+    "expected": {
+      "status": "ok",
+      "ids": [
+        "a-all",
+        "c-leave",
+        "d-multi"
+      ]
+    }
+  },
+  {
+    "name": "stage_only_all_stage_docs",
+    "input": {
+      "docs": [
+        {
+          "id": "a-all",
+          "title": "a-all",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "內文"
+        },
+        {
+          "id": "b-oral",
+          "title": "b-oral",
+          "version_date": "2025-01-01",
+          "stages": [
+            "口試前"
+          ],
+          "body": "內文"
+        },
+        {
+          "id": "c-leave",
+          "title": "c-leave",
+          "version_date": "2025-01-01",
+          "stages": [
+            "離校"
+          ],
+          "body": "內文"
+        },
+        {
+          "id": "d-multi",
+          "title": "d-multi",
+          "version_date": "2025-01-01",
+          "stages": [
+            "口試前",
+            "離校"
+          ],
+          "body": "內文"
+        }
+      ],
+      "stage": "論文上傳",
+      "max_chars": 0
+    },
+    "expected": {
+      "status": "ok",
+      "ids": [
+        "a-all"
+      ]
+    }
+  },
+  {
+    "name": "stage_with_no_docs",
+    "input": {
+      "docs": [
+        {
+          "id": "b-oral",
+          "title": "b-oral",
+          "version_date": "2025-01-01",
+          "stages": [
+            "口試前"
+          ],
+          "body": "內文"
+        }
+      ],
+      "stage": "離校",
+      "max_chars": 0
+    },
+    "expected": {
+      "status": "no_docs_for_stage",
+      "ids": []
+    }
+  },
+  {
+    "name": "library_empty",
+    "input": {
+      "docs": [],
+      "stage": null,
+      "max_chars": 0
+    },
+    "expected": {
+      "status": "library_empty",
+      "ids": []
+    }
+  },
+  {
+    "name": "library_empty_with_stage",
+    "input": {
+      "docs": [],
+      "stage": "口試前",
+      "max_chars": 0
+    },
+    "expected": {
+      "status": "library_empty",
+      "ids": []
+    }
+  },
+  {
+    "name": "over_budget",
+    "input": {
+      "docs": [
+        {
+          "id": "a",
+          "title": "a",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "一二三四五"
+        },
+        {
+          "id": "b",
+          "title": "b",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "六七八"
+        }
+      ],
+      "stage": null,
+      "max_chars": 7
+    },
+    "expected": {
+      "status": "over_budget",
+      "ids": []
+    }
+  },
+  {
+    "name": "exactly_at_budget",
+    "input": {
+      "docs": [
+        {
+          "id": "a",
+          "title": "a",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "一二三四五"
+        },
+        {
+          "id": "b",
+          "title": "b",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "六七八"
+        }
+      ],
+      "stage": null,
+      "max_chars": 8
+    },
+    "expected": {
+      "status": "ok",
+      "ids": [
+        "a",
+        "b"
+      ]
+    }
+  },
+  {
+    "name": "budget_counts_code_points",
+    "input": {
+      "docs": [
+        {
+          "id": "a",
+          "title": "a",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "😀😀😀"
+        }
+      ],
+      "stage": null,
+      "max_chars": 3
+    },
+    "expected": {
+      "status": "ok",
+      "ids": [
+        "a"
+      ]
+    }
+  },
+  {
+    "name": "budget_over_with_code_points",
+    "input": {
+      "docs": [
+        {
+          "id": "a",
+          "title": "a",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "😀😀😀"
+        }
+      ],
+      "stage": null,
+      "max_chars": 2
+    },
+    "expected": {
+      "status": "over_budget",
+      "ids": []
+    }
+  },
+  {
+    "name": "budget_only_counts_chosen_docs",
+    "input": {
+      "docs": [
+        {
+          "id": "a",
+          "title": "a",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "一二"
+        },
+        {
+          "id": "b",
+          "title": "b",
+          "version_date": "2025-01-01",
+          "stages": [
+            "離校"
+          ],
+          "body": "三四五六七八九十"
+        }
+      ],
+      "stage": "口試前",
+      "max_chars": 3
+    },
+    "expected": {
+      "status": "ok",
+      "ids": [
+        "a"
+      ]
+    }
+  }
+]

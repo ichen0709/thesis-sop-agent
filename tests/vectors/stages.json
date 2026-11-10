@@ -1,0 +1,151 @@
+[
+  {
+    "name": "missing_file",
+    "input": {
+      "text": null
+    },
+    "expected": {
+      "names": [],
+      "placeholder": false
+    }
+  },
+  {
+    "name": "valid",
+    "input": {
+      "text": "{\"placeholder\": true, \"stages\": [\"口試前\", \"口試後\"]}"
+    },
+    "expected": {
+      "names": [
+        "口試前",
+        "口試後"
+      ],
+      "placeholder": true
+    }
+  },
+  {
+    "name": "valid_not_placeholder",
+    "input": {
+      "text": "{\"stages\": [\"離校\"]}"
+    },
+    "expected": {
+      "names": [
+        "離校"
+      ],
+      "placeholder": false
+    }
+  },
+  {
+    "name": "no_stages_key",
+    "input": {
+      "text": "{\"placeholder\": false}"
+    },
+    "expected": {
+      "names": [],
+      "placeholder": false
+    }
+  },
+  {
+    "name": "empty_object",
+    "input": {
+      "text": "{}"
+    },
+    "expected": {
+      "names": [],
+      "placeholder": false
+    }
+  },
+  {
+    "name": "empty_list",
+    "input": {
+      "text": "{\"stages\": []}"
+    },
+    "expected": {
+      "names": [],
+      "placeholder": false
+    }
+  },
+  {
+    "name": "with_bom",
+    "input": {
+      "text": "﻿{\"stages\": [\"離校\"]}"
+    },
+    "expected": {
+      "names": [
+        "離校"
+      ],
+      "placeholder": false
+    }
+  },
+  {
+    "name": "not_json",
+    "input": {
+      "text": "{壞掉"
+    },
+    "expected": {
+      "error": "stages.json 不是合法的 JSON"
+    }
+  },
+  {
+    "name": "array_root",
+    "input": {
+      "text": "[]"
+    },
+    "expected": {
+      "error": "stages.json 最外層必須是物件"
+    }
+  },
+  {
+    "name": "stages_not_list",
+    "input": {
+      "text": "{\"stages\": \"離校\"}"
+    },
+    "expected": {
+      "error": "stages.json 的 stages 必須是不重複的非空字串清單"
+    }
+  },
+  {
+    "name": "duplicate_names",
+    "input": {
+      "text": "{\"stages\": [\"離校\", \"離校\"]}"
+    },
+    "expected": {
+      "error": "stages.json 的 stages 必須是不重複的非空字串清單"
+    }
+  },
+  {
+    "name": "blank_name",
+    "input": {
+      "text": "{\"stages\": [\"離校\", \"\"]}"
+    },
+    "expected": {
+      "error": "stages.json 的 stages 必須是不重複的非空字串清單"
+    }
+  },
+  {
+    "name": "whitespace_name",
+    "input": {
+      "text": "{\"stages\": [\"離校\", \" 　\"]}"
+    },
+    "expected": {
+      "error": "stages.json 的 stages 必須是不重複的非空字串清單"
+    }
+  },
+  {
+    "name": "non_string_name",
+    "input": {
+      "text": "{\"stages\": [\"離校\", 3]}"
+    },
+    "expected": {
+      "error": "stages.json 的 stages 必須是不重複的非空字串清單"
+    }
+  },
+  {
+    "name": "placeholder_not_bool",
+    "input": {
+      "text": "{\"stages\": [\"離校\"], \"placeholder\": \"yes\"}"
+    },
+    "expected": {
+      "error": "stages.json 的 placeholder 必須是 true 或 false"
+    }
+  }
+]

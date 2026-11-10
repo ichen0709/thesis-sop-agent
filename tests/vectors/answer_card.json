@@ -1,0 +1,692 @@
+[
+  {
+    "name": "full_card_with_stage",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "id": "upload",
+          "title": "論文上傳（測試用）",
+          "version_date": "2025-10-01",
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。"
+        },
+        {
+          "id": "term-doc",
+          "title": "學期規定（測試用）",
+          "version_date": "2025-09-01",
+          "body": "本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies."
+        }
+      ],
+      "min_chars": 8,
+      "stage_selected": true,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前 14 日內備妥文件。\r\n",
+        "next_steps": [
+          {
+            "text": "備妥口試申請表",
+            "cite": [
+              0
+            ]
+          },
+          {
+            "text": "送交系辦\u0007",
+            "cite": [
+              0,
+              1
+            ]
+          }
+        ],
+        "forms": [
+          {
+            "text": "口試申請表",
+            "cite": [
+              0
+            ]
+          }
+        ],
+        "deadlines": [
+          {
+            "text": "口試日前 14 日",
+            "term": null,
+            "cite": [
+              0
+            ]
+          },
+          {
+            "text": "論文上傳",
+            "term": "114 學年度第 1 學期",
+            "cite": [
+              2
+            ]
+          },
+          {
+            "text": "另一項",
+            "term": "口試申請",
+            "cite": [
+              0
+            ]
+          }
+        ],
+        "contacts": [
+          {
+            "text": "系辦助理",
+            "cite": [
+              0
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "備妥下列文件，送交系辦"
+          },
+          {
+            "doc_id": "upload",
+            "version_date": "2025-10-01",
+            "quote": "請至系統上傳電子檔並列印授權書"
+          },
+          {
+            "doc_id": "term-doc",
+            "version_date": "2025-09-01",
+            "quote": "本規定適用於 114 學年度第 1 學期"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "kind": "answer",
+      "notice": null,
+      "answer": "請在口試日前 14 日內備妥文件。\n",
+      "sections": [
+        {
+          "title": "下一步",
+          "items": [
+            {
+              "label": null,
+              "text": "備妥口試申請表",
+              "refs": [
+                1
+              ],
+              "missing": false
+            },
+            {
+              "label": null,
+              "text": "送交系辦",
+              "refs": [
+                1,
+                2
+              ],
+              "missing": false
+            }
+          ]
+        },
+        {
+          "title": "相關表單",
+          "items": [
+            {
+              "label": null,
+              "text": "口試申請表",
+              "refs": [
+                1
+              ],
+              "missing": false
+            }
+          ]
+        },
+        {
+          "title": "期限與窗口",
+          "items": [
+            {
+              "label": "期限",
+              "text": "口試日前 14 日（依《口試辦理流程（測試用）》2025-09-01 版）",
+              "refs": [
+                1
+              ],
+              "missing": false
+            },
+            {
+              "label": "期限",
+              "text": "論文上傳（適用：114 學年度第 1 學期；依《學期規定（測試用）》2025-09-01 版）",
+              "refs": [
+                3
+              ],
+              "missing": false
+            },
+            {
+              "label": "期限",
+              "text": "另一項（依《口試辦理流程（測試用）》2025-09-01 版）",
+              "refs": [
+                1
+              ],
+              "missing": false
+            },
+            {
+              "label": "窗口",
+              "text": "系辦助理",
+              "refs": [
+                1
+              ],
+              "missing": false
+            }
+          ]
+        }
+      ],
+      "sources_title": "出處",
+      "sources": [
+        {
+          "n": 1,
+          "label": "口試辦理流程（測試用）（2025-09-01）",
+          "quote": "備妥下列文件，送交系辦"
+        },
+        {
+          "n": 2,
+          "label": "論文上傳（測試用）（2025-10-01）",
+          "quote": "請至系統上傳電子檔並列印授權書"
+        },
+        {
+          "n": 3,
+          "label": "學期規定（測試用）（2025-09-01）",
+          "quote": "本規定適用於 114 學年度第 1 學期"
+        }
+      ]
+    }
+  },
+  {
+    "name": "full_card_without_stage",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "id": "upload",
+          "title": "論文上傳（測試用）",
+          "version_date": "2025-10-01",
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。"
+        },
+        {
+          "id": "term-doc",
+          "title": "學期規定（測試用）",
+          "version_date": "2025-09-01",
+          "body": "本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies."
+        }
+      ],
+      "min_chars": 8,
+      "stage_selected": false,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前 14 日內備妥文件。\r\n",
+        "next_steps": [
+          {
+            "text": "備妥口試申請表",
+            "cite": [
+              0
+            ]
+          },
+          {
+            "text": "送交系辦\u0007",
+            "cite": [
+              0,
+              1
+            ]
+          }
+        ],
+        "forms": [
+          {
+            "text": "口試申請表",
+            "cite": [
+              0
+            ]
+          }
+        ],
+        "deadlines": [
+          {
+            "text": "口試日前 14 日",
+            "term": null,
+            "cite": [
+              0
+            ]
+          },
+          {
+            "text": "論文上傳",
+            "term": "114 學年度第 1 學期",
+            "cite": [
+              2
+            ]
+          },
+          {
+            "text": "另一項",
+            "term": "口試申請",
+            "cite": [
+              0
+            ]
+          }
+        ],
+        "contacts": [
+          {
+            "text": "系辦助理",
+            "cite": [
+              0
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "備妥下列文件，送交系辦"
+          },
+          {
+            "doc_id": "upload",
+            "version_date": "2025-10-01",
+            "quote": "請至系統上傳電子檔並列印授權書"
+          },
+          {
+            "doc_id": "term-doc",
+            "version_date": "2025-09-01",
+            "quote": "本規定適用於 114 學年度第 1 學期"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "kind": "answer",
+      "notice": "你還沒選目前階段，以下回答是依整個流程的文件整理的",
+      "answer": "請在口試日前 14 日內備妥文件。\n",
+      "sections": [
+        {
+          "title": "下一步",
+          "items": [
+            {
+              "label": null,
+              "text": "備妥口試申請表",
+              "refs": [
+                1
+              ],
+              "missing": false
+            },
+            {
+              "label": null,
+              "text": "送交系辦",
+              "refs": [
+                1,
+                2
+              ],
+              "missing": false
+            }
+          ]
+        },
+        {
+          "title": "相關表單",
+          "items": [
+            {
+              "label": null,
+              "text": "口試申請表",
+              "refs": [
+                1
+              ],
+              "missing": false
+            }
+          ]
+        },
+        {
+          "title": "期限與窗口",
+          "items": [
+            {
+              "label": "期限",
+              "text": "口試日前 14 日（依《口試辦理流程（測試用）》2025-09-01 版）",
+              "refs": [
+                1
+              ],
+              "missing": false
+            },
+            {
+              "label": "期限",
+              "text": "論文上傳（適用：114 學年度第 1 學期；依《學期規定（測試用）》2025-09-01 版）",
+              "refs": [
+                3
+              ],
+              "missing": false
+            },
+            {
+              "label": "期限",
+              "text": "另一項（依《口試辦理流程（測試用）》2025-09-01 版）",
+              "refs": [
+                1
+              ],
+              "missing": false
+            },
+            {
+              "label": "窗口",
+              "text": "系辦助理",
+              "refs": [
+                1
+              ],
+              "missing": false
+            }
+          ]
+        }
+      ],
+      "sources_title": "出處",
+      "sources": [
+        {
+          "n": 1,
+          "label": "口試辦理流程（測試用）（2025-09-01）",
+          "quote": "備妥下列文件，送交系辦"
+        },
+        {
+          "n": 2,
+          "label": "論文上傳（測試用）（2025-10-01）",
+          "quote": "請至系統上傳電子檔並列印授權書"
+        },
+        {
+          "n": 3,
+          "label": "學期規定（測試用）（2025-09-01）",
+          "quote": "本規定適用於 114 學年度第 1 學期"
+        }
+      ]
+    }
+  },
+  {
+    "name": "missing_items_show_not_stated",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        }
+      ],
+      "min_chars": 8,
+      "stage_selected": true,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "備妥下列文件，送交系辦"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "kind": "answer",
+      "notice": null,
+      "answer": "請在口試日前備妥文件。",
+      "sections": [
+        {
+          "title": "下一步",
+          "items": [
+            {
+              "label": null,
+              "text": "文件未載明",
+              "refs": [],
+              "missing": true
+            }
+          ]
+        },
+        {
+          "title": "相關表單",
+          "items": [
+            {
+              "label": null,
+              "text": "文件未載明",
+              "refs": [],
+              "missing": true
+            }
+          ]
+        },
+        {
+          "title": "期限與窗口",
+          "items": [
+            {
+              "label": "期限",
+              "text": "文件未載明",
+              "refs": [],
+              "missing": true
+            },
+            {
+              "label": "窗口",
+              "text": "文件未載明",
+              "refs": [],
+              "missing": true
+            }
+          ]
+        }
+      ],
+      "sources_title": "出處",
+      "sources": [
+        {
+          "n": 1,
+          "label": "口試辦理流程（測試用）（2025-09-01）",
+          "quote": "備妥下列文件，送交系辦"
+        }
+      ]
+    }
+  },
+  {
+    "name": "duplicate_citation_labels_deduplicated",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        }
+      ],
+      "min_chars": 8,
+      "stage_selected": true,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "備妥下列文件，送交系辦"
+          },
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "Applicants must submit the form"
+          }
+        ],
+        "deadlines": [
+          {
+            "text": "期限",
+            "term": null,
+            "cite": [
+              0,
+              1
+            ]
+          }
+        ]
+      }
+    },
+    "expected": {
+      "kind": "answer",
+      "notice": null,
+      "answer": "請在口試日前備妥文件。",
+      "sections": [
+        {
+          "title": "下一步",
+          "items": [
+            {
+              "label": null,
+              "text": "文件未載明",
+              "refs": [],
+              "missing": true
+            }
+          ]
+        },
+        {
+          "title": "相關表單",
+          "items": [
+            {
+              "label": null,
+              "text": "文件未載明",
+              "refs": [],
+              "missing": true
+            }
+          ]
+        },
+        {
+          "title": "期限與窗口",
+          "items": [
+            {
+              "label": "期限",
+              "text": "期限（依《口試辦理流程（測試用）》2025-09-01 版）",
+              "refs": [
+                1,
+                2
+              ],
+              "missing": false
+            },
+            {
+              "label": "窗口",
+              "text": "文件未載明",
+              "refs": [],
+              "missing": true
+            }
+          ]
+        }
+      ],
+      "sources_title": "出處",
+      "sources": [
+        {
+          "n": 1,
+          "label": "口試辦理流程（測試用）（2025-09-01）",
+          "quote": "備妥下列文件，送交系辦"
+        },
+        {
+          "n": 2,
+          "label": "口試辦理流程（測試用）（2025-09-01）",
+          "quote": "Applicants must submit the form"
+        }
+      ]
+    }
+  },
+  {
+    "name": "shown_quote_is_document_original",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        }
+      ],
+      "min_chars": 8,
+      "stage_selected": true,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "（１）口試申請表（２）論文初稿"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "kind": "answer",
+      "notice": null,
+      "answer": "請在口試日前備妥文件。",
+      "sections": [
+        {
+          "title": "下一步",
+          "items": [
+            {
+              "label": null,
+              "text": "文件未載明",
+              "refs": [],
+              "missing": true
+            }
+          ]
+        },
+        {
+          "title": "相關表單",
+          "items": [
+            {
+              "label": null,
+              "text": "文件未載明",
+              "refs": [],
+              "missing": true
+            }
+          ]
+        },
+        {
+          "title": "期限與窗口",
+          "items": [
+            {
+              "label": "期限",
+              "text": "文件未載明",
+              "refs": [],
+              "missing": true
+            },
+            {
+              "label": "窗口",
+              "text": "文件未載明",
+              "refs": [],
+              "missing": true
+            }
+          ]
+        }
+      ],
+      "sources_title": "出處",
+      "sources": [
+        {
+          "n": 1,
+          "label": "口試辦理流程（測試用）（2025-09-01）",
+          "quote": "(1) 口試申請表 (2) 論文初稿"
+        }
+      ]
+    }
+  },
+  {
+    "name": "verify_failure_reported",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        }
+      ],
+      "min_chars": 8,
+      "stage_selected": true,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "這段話文件裡根本沒有出現過喔"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "verify_failed": "quote_not_found"
+    }
+  }
+]

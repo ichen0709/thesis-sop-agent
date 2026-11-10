@@ -1,0 +1,129 @@
+[
+  {
+    "name": "mixed_terms",
+    "input": {
+      "docs": [
+        {
+          "id": "term-doc",
+          "title": "學期規定（測試用）",
+          "version_date": "2025-09-01",
+          "body": "本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies."
+        }
+      ],
+      "response": {
+        "status": "answered",
+        "answer": "x",
+        "citations": [
+          {
+            "doc_id": "term-doc",
+            "version_date": "2025-09-01",
+            "quote": "本規定適用於 114 學年度第 1 學期"
+          }
+        ],
+        "deadlines": [
+          {
+            "text": "一",
+            "term": null,
+            "cite": [
+              0
+            ]
+          },
+          {
+            "text": "二",
+            "term": "   ",
+            "cite": [
+              0
+            ]
+          },
+          {
+            "text": "三",
+            "term": "114 學年度第 1 學期",
+            "cite": [
+              0
+            ]
+          },
+          {
+            "text": "四",
+            "term": "口試申請",
+            "cite": [
+              0
+            ]
+          },
+          {
+            "text": "五",
+            "term": "115 學年度",
+            "cite": [
+              0
+            ]
+          },
+          {
+            "text": "六",
+            "term": "Spring 2026",
+            "cite": [
+              0
+            ]
+          },
+          {
+            "text": "七",
+            "term": "１１４學年度第１學期",
+            "cite": [
+              0
+            ]
+          },
+          {
+            "text": "八",
+            "term": "fall學",
+            "cite": [
+              0
+            ]
+          }
+        ]
+      }
+    },
+    "expected": {
+      "deadline_terms": [
+        null,
+        null,
+        "114 學年度第 1 學期",
+        null,
+        null,
+        "Spring 2026",
+        "１１４學年度第１學期",
+        null
+      ],
+      "reasons": [
+        "not_a_semester",
+        "not_in_document",
+        "not_a_semester"
+      ]
+    }
+  },
+  {
+    "name": "no_deadlines",
+    "input": {
+      "docs": [
+        {
+          "id": "term-doc",
+          "title": "學期規定（測試用）",
+          "version_date": "2025-09-01",
+          "body": "本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies."
+        }
+      ],
+      "response": {
+        "status": "answered",
+        "answer": "x",
+        "citations": [
+          {
+            "doc_id": "term-doc",
+            "version_date": "2025-09-01",
+            "quote": "本規定適用於 114 學年度第 1 學期"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "deadline_terms": [],
+      "reasons": []
+    }
+  }
+]

@@ -1,0 +1,51 @@
+[
+  {
+    "name": "plain",
+    "input": {
+      "input": "一般文字"
+    },
+    "expected": "一般文字"
+  },
+  {
+    "name": "crlf_and_cr",
+    "input": {
+      "input": "a\r\nb\rc"
+    },
+    "expected": "a\nb\nc"
+  },
+  {
+    "name": "keep_newline_and_tab",
+    "input": {
+      "input": "a\nb\tc"
+    },
+    "expected": "a\nb\tc"
+  },
+  {
+    "name": "remove_controls",
+    "input": {
+      "input": "a\u0000b\u0007c\u000bd\fe\u001bfghi"
+    },
+    "expected": "abcdefghi"
+  },
+  {
+    "name": "remove_line_and_paragraph_separator",
+    "input": {
+      "input": "a b c"
+    },
+    "expected": "abc"
+  },
+  {
+    "name": "keep_nbsp_and_ideographic_space",
+    "input": {
+      "input": "a b　c"
+    },
+    "expected": "a b　c"
+  },
+  {
+    "name": "apostrophe_and_fullwidth_brackets",
+    "input": {
+      "input": "國際生（Int'l students）"
+    },
+    "expected": "國際生（Int'l students）"
+  }
+]

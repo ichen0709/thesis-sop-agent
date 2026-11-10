@@ -1,5 +1,7 @@
 # 架構文件：研究生離校 SOP 問答 agent
 
+> **注意：** 本 branch（cloudflare-backend）正在改成 Cloudflare Worker 版，老師要求使用後台與 API 金鑰；main 為已驗證的本機版；細節以階段 6 更新後的內容為準。
+
 > 狀態：第一版。需求見 `docs/requirements.md`。沒有被決定的地方一律寫「待決定」。
 > 本文件只描述設計，還沒有任何程式。
 

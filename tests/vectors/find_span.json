@@ -1,0 +1,119 @@
+[
+  {
+    "name": "verbatim",
+    "input": {
+      "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n",
+      "quote": "備妥下列文件，送交系辦",
+      "min_chars": 8
+    },
+    "expected": "備妥下列文件，送交系辦"
+  },
+  {
+    "name": "linebreak_differs",
+    "input": {
+      "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n",
+      "quote": "口試申請應於口試日前14日內，備妥下列文件",
+      "min_chars": 8
+    },
+    "expected": "口試申請應於口試日前 14\n日內，備妥下列文件"
+  },
+  {
+    "name": "fullwidth_quote_halfwidth_body",
+    "input": {
+      "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n",
+      "quote": "（１）口試申請表（２）論文初稿",
+      "min_chars": 8
+    },
+    "expected": "(1) 口試申請表 (2) 論文初稿"
+  },
+  {
+    "name": "first_occurrence",
+    "input": {
+      "body": "申請表申請表申請表\n申請表",
+      "quote": "申請表申請表",
+      "min_chars": 4
+    },
+    "expected": "申請表申請表"
+  },
+  {
+    "name": "min_chars_boundary_pass",
+    "input": {
+      "body": "一二三四五六七八九",
+      "quote": "一二三四五六七八",
+      "min_chars": 8
+    },
+    "expected": "一二三四五六七八"
+  },
+  {
+    "name": "min_chars_boundary_fail",
+    "input": {
+      "body": "一二三四五六七八九",
+      "quote": "一二三四五六七",
+      "min_chars": 8
+    },
+    "expected": null
+  },
+  {
+    "name": "not_found",
+    "input": {
+      "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n",
+      "quote": "這段話文件裡根本沒有出現過喔",
+      "min_chars": 8
+    },
+    "expected": null
+  },
+  {
+    "name": "quote_with_outer_blanks",
+    "input": {
+      "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n",
+      "quote": "  備妥下列文件，送交系辦  ",
+      "min_chars": 8
+    },
+    "expected": "備妥下列文件，送交系辦"
+  },
+  {
+    "name": "supplementary_chars_before_match",
+    "input": {
+      "body": "😀𠀀 表格 填寫說明請見附件。",
+      "quote": "表格填寫說明請見附件",
+      "min_chars": 4
+    },
+    "expected": "表格 填寫說明請見附件"
+  },
+  {
+    "name": "ligature_in_body",
+    "input": {
+      "body": "ﬁle 表格 申請辦法說明",
+      "quote": "file表格申請辦法",
+      "min_chars": 4
+    },
+    "expected": "ﬁle 表格 申請辦法"
+  },
+  {
+    "name": "quote_starts_inside_ligature",
+    "input": {
+      "body": "ﬁle 表格 申請辦法說明",
+      "quote": "ile表格申請辦法",
+      "min_chars": 4
+    },
+    "expected": "ﬁle 表格 申請辦法"
+  },
+  {
+    "name": "zero_width_in_body",
+    "input": {
+      "body": "請於​期限內­繳交申請書",
+      "quote": "請於期限內繳交申請書",
+      "min_chars": 4
+    },
+    "expected": "請於​期限內­繳交申請書"
+  },
+  {
+    "name": "match_at_very_end",
+    "input": {
+      "body": "前文說明。最後一句話在這裡",
+      "quote": "最後一句話在這裡",
+      "min_chars": 4
+    },
+    "expected": "最後一句話在這裡"
+  }
+]

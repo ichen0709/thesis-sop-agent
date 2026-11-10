@@ -1,0 +1,38 @@
+{
+  "_NOTE": "【待第一次真實呼叫的樣本取代】這是手寫的假樣本，不是真實 API 的回應。結構依據官方 Create Interaction 參考頁的範例回應（model_output 步驟、usage 欄位）；thought 步驟的內容是依文件欄位名稱推測的。第一次真實呼叫（階段 5）後，請用真實回應（去掉內容）取代本檔，並重跑 gemini-client 的測試。",
+  "created": "2026-11-10T00:00:00Z",
+  "id": "PLACEHOLDER-not-a-real-interaction-id",
+  "model": "gemini-3.6-flash",
+  "object": "interaction",
+  "status": "completed",
+  "steps": [
+    {
+      "type": "thought",
+      "signature": "PLACEHOLDER-signature",
+      "summary": [
+        {
+          "type": "text",
+          "text": "（假的思考摘要，不採用）"
+        }
+      ]
+    },
+    {
+      "type": "model_output",
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"status\": \"answered\", \"answer\": \"請在口試日前 14 日內備妥文件。\", \"next_steps\": [{\"text\": \"備妥口試申請表與論文初稿\", \"cite\": [0]}], \"forms\": [{\"text\": \"口試申請表\", \"cite\": [0]}], \"deadlines\": [{\"text\": \"口試日前 14 日\", \"term\": null, \"cite\": [0]}], \"contacts\": [], \"citations\": [{\"doc_id\": \"oral-exam\", \"version_date\": \"2025-09-01\", \"quote\": \"口試申請應於口試日前 14 日內，備妥下列文件\"}]}"
+        }
+      ]
+    }
+  ],
+  "updated": "2026-11-10T00:00:00Z",
+  "usage": {
+    "total_cached_tokens": 0,
+    "total_input_tokens": 1500,
+    "total_output_tokens": 300,
+    "total_thought_tokens": 120,
+    "total_tokens": 1920,
+    "total_tool_use_tokens": 0
+  }
+}

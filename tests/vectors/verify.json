@@ -1,0 +1,894 @@
+[
+  {
+    "name": "verbatim_passes",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "id": "upload",
+          "title": "論文上傳（測試用）",
+          "version_date": "2025-10-01",
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。"
+        }
+      ],
+      "min_chars": 8,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "備妥下列文件，送交系辦"
+          }
+        ],
+        "next_steps": [
+          {
+            "text": "備文件",
+            "cite": [
+              0
+            ]
+          }
+        ]
+      }
+    },
+    "expected": {
+      "ok": true,
+      "reason": null,
+      "shown_quotes": [
+        "備妥下列文件，送交系辦"
+      ]
+    }
+  },
+  {
+    "name": "linebreak_difference_passes",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "id": "upload",
+          "title": "論文上傳（測試用）",
+          "version_date": "2025-10-01",
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。"
+        }
+      ],
+      "min_chars": 8,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "口試申請應於口試日前 14日內，備妥下列文件"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "ok": true,
+      "reason": null,
+      "shown_quotes": [
+        "口試申請應於口試日前 14\n日內，備妥下列文件"
+      ]
+    }
+  },
+  {
+    "name": "spacing_difference_passes",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "id": "upload",
+          "title": "論文上傳（測試用）",
+          "version_date": "2025-10-01",
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。"
+        }
+      ],
+      "min_chars": 8,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "口試申請應於 口試日前14 日內，備妥下列文件"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "ok": true,
+      "reason": null,
+      "shown_quotes": [
+        "口試申請應於口試日前 14\n日內，備妥下列文件"
+      ]
+    }
+  },
+  {
+    "name": "english_linebreak_passes",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "id": "upload",
+          "title": "論文上傳（測試用）",
+          "version_date": "2025-10-01",
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。"
+        }
+      ],
+      "min_chars": 8,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "Applicants must submit the form to the department office."
+          }
+        ]
+      }
+    },
+    "expected": {
+      "ok": true,
+      "reason": null,
+      "shown_quotes": [
+        "Applicants must submit the form\nto the department office."
+      ]
+    }
+  },
+  {
+    "name": "fullwidth_quote_shows_document_form",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "id": "upload",
+          "title": "論文上傳（測試用）",
+          "version_date": "2025-10-01",
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。"
+        }
+      ],
+      "min_chars": 8,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "（１）口試申請表（２）論文初稿"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "ok": true,
+      "reason": null,
+      "shown_quotes": [
+        "(1) 口試申請表 (2) 論文初稿"
+      ]
+    }
+  },
+  {
+    "name": "changed_one_character_fails",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "id": "upload",
+          "title": "論文上傳（測試用）",
+          "version_date": "2025-10-01",
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。"
+        }
+      ],
+      "min_chars": 8,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "口試申請應於口試日前15日內，備妥下列文件"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "ok": false,
+      "reason": "quote_not_found",
+      "shown_quotes": []
+    }
+  },
+  {
+    "name": "translated_fails",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "id": "upload",
+          "title": "論文上傳（測試用）",
+          "version_date": "2025-10-01",
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。"
+        }
+      ],
+      "min_chars": 8,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "Applications must be submitted 14 days before the oral exam"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "ok": false,
+      "reason": "quote_not_found",
+      "shown_quotes": []
+    }
+  },
+  {
+    "name": "paraphrased_fails",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "id": "upload",
+          "title": "論文上傳（測試用）",
+          "version_date": "2025-10-01",
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。"
+        }
+      ],
+      "min_chars": 8,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "口試前兩週要把文件交給系辦"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "ok": false,
+      "reason": "quote_not_found",
+      "shown_quotes": []
+    }
+  },
+  {
+    "name": "quote_from_other_document_fails",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "id": "upload",
+          "title": "論文上傳（測試用）",
+          "version_date": "2025-10-01",
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。"
+        }
+      ],
+      "min_chars": 8,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "請至系統上傳電子檔並列印授權書"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "ok": false,
+      "reason": "quote_not_found",
+      "shown_quotes": []
+    }
+  },
+  {
+    "name": "unknown_doc_fails",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "id": "upload",
+          "title": "論文上傳（測試用）",
+          "version_date": "2025-10-01",
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。"
+        }
+      ],
+      "min_chars": 8,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "no-such-doc",
+            "version_date": "2025-09-01",
+            "quote": "備妥下列文件，送交系辦"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "ok": false,
+      "reason": "unknown_doc",
+      "shown_quotes": []
+    }
+  },
+  {
+    "name": "doc_not_in_prompt_fails",
+    "input": {
+      "docs": [
+        {
+          "id": "upload",
+          "title": "論文上傳（測試用）",
+          "version_date": "2025-10-01",
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。"
+        }
+      ],
+      "min_chars": 8,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "備妥下列文件，送交系辦"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "ok": false,
+      "reason": "unknown_doc",
+      "shown_quotes": []
+    }
+  },
+  {
+    "name": "version_mismatch_fails",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "id": "upload",
+          "title": "論文上傳（測試用）",
+          "version_date": "2025-10-01",
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。"
+        }
+      ],
+      "min_chars": 8,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2024-01-01",
+            "quote": "備妥下列文件，送交系辦"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "ok": false,
+      "reason": "version_mismatch",
+      "shown_quotes": []
+    }
+  },
+  {
+    "name": "short_quote_fails",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "id": "upload",
+          "title": "論文上傳（測試用）",
+          "version_date": "2025-10-01",
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。"
+        }
+      ],
+      "min_chars": 8,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "口試申請表"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "ok": false,
+      "reason": "quote_not_found",
+      "shown_quotes": []
+    }
+  },
+  {
+    "name": "one_bad_citation_voids_all",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "id": "upload",
+          "title": "論文上傳（測試用）",
+          "version_date": "2025-10-01",
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。"
+        }
+      ],
+      "min_chars": 8,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "備妥下列文件，送交系辦"
+          },
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "這段話文件裡根本沒有出現過喔"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "ok": false,
+      "reason": "quote_not_found",
+      "shown_quotes": []
+    }
+  },
+  {
+    "name": "cite_out_of_range_fails",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "id": "upload",
+          "title": "論文上傳（測試用）",
+          "version_date": "2025-10-01",
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。"
+        }
+      ],
+      "min_chars": 8,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "備妥下列文件，送交系辦"
+          }
+        ],
+        "next_steps": [
+          {
+            "text": "x",
+            "cite": [
+              3
+            ]
+          }
+        ]
+      }
+    },
+    "expected": {
+      "ok": false,
+      "reason": "cite_out_of_range",
+      "shown_quotes": []
+    }
+  },
+  {
+    "name": "negative_cite_fails",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "id": "upload",
+          "title": "論文上傳（測試用）",
+          "version_date": "2025-10-01",
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。"
+        }
+      ],
+      "min_chars": 8,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "備妥下列文件，送交系辦"
+          }
+        ],
+        "forms": [
+          {
+            "text": "x",
+            "cite": [
+              -1
+            ]
+          }
+        ]
+      }
+    },
+    "expected": {
+      "ok": false,
+      "reason": "cite_out_of_range",
+      "shown_quotes": []
+    }
+  },
+  {
+    "name": "item_without_cite_fails",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "id": "upload",
+          "title": "論文上傳（測試用）",
+          "version_date": "2025-10-01",
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。"
+        }
+      ],
+      "min_chars": 8,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "備妥下列文件，送交系辦"
+          }
+        ],
+        "contacts": [
+          {
+            "text": "x",
+            "cite": []
+          }
+        ]
+      }
+    },
+    "expected": {
+      "ok": false,
+      "reason": "item_without_cite",
+      "shown_quotes": []
+    }
+  },
+  {
+    "name": "no_citation_fails",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "id": "upload",
+          "title": "論文上傳（測試用）",
+          "version_date": "2025-10-01",
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。"
+        }
+      ],
+      "min_chars": 8,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": []
+      }
+    },
+    "expected": {
+      "ok": false,
+      "reason": "no_citation",
+      "shown_quotes": []
+    }
+  },
+  {
+    "name": "empty_answer_fails",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "id": "upload",
+          "title": "論文上傳（測試用）",
+          "version_date": "2025-10-01",
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。"
+        }
+      ],
+      "min_chars": 8,
+      "response": {
+        "status": "answered",
+        "answer": "  　",
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "備妥下列文件，送交系辦"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "ok": false,
+      "reason": "empty_answer",
+      "shown_quotes": []
+    }
+  },
+  {
+    "name": "not_in_documents_passes_without_citation",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        }
+      ],
+      "min_chars": 8,
+      "response": {
+        "status": "not_in_documents"
+      }
+    },
+    "expected": {
+      "ok": true,
+      "reason": null,
+      "shown_quotes": []
+    }
+  },
+  {
+    "name": "out_of_scope_passes_without_citation",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        }
+      ],
+      "min_chars": 8,
+      "response": {
+        "status": "out_of_scope"
+      }
+    },
+    "expected": {
+      "ok": true,
+      "reason": null,
+      "shown_quotes": []
+    }
+  },
+  {
+    "name": "two_documents_pass",
+    "input": {
+      "docs": [
+        {
+          "id": "oral-exam",
+          "title": "口試辦理流程（測試用）",
+          "version_date": "2025-09-01",
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "id": "upload",
+          "title": "論文上傳（測試用）",
+          "version_date": "2025-10-01",
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。"
+        }
+      ],
+      "min_chars": 8,
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "oral-exam",
+            "version_date": "2025-09-01",
+            "quote": "備妥下列文件，送交系辦"
+          },
+          {
+            "doc_id": "upload",
+            "version_date": "2025-10-01",
+            "quote": "請至系統上傳電子檔並列印授權書"
+          }
+        ],
+        "next_steps": [
+          {
+            "text": "備文件",
+            "cite": [
+              0
+            ]
+          },
+          {
+            "text": "上傳",
+            "cite": [
+              1
+            ]
+          }
+        ],
+        "deadlines": [
+          {
+            "text": "口試前 14 日",
+            "term": null,
+            "cite": [
+              0
+            ]
+          }
+        ]
+      }
+    },
+    "expected": {
+      "ok": true,
+      "reason": null,
+      "shown_quotes": [
+        "備妥下列文件，送交系辦",
+        "請至系統上傳電子檔並列印授權書"
+      ]
+    }
+  },
+  {
+    "name": "supplementary_chars_in_document",
+    "input": {
+      "min_chars": 4,
+      "docs": [
+        {
+          "id": "d",
+          "title": "t",
+          "version_date": "2025-01-01",
+          "body": "😀𠀀 表格 填寫說明請見附件。"
+        }
+      ],
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "d",
+            "version_date": "2025-01-01",
+            "quote": "表格填寫說明請見附件"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "ok": true,
+      "reason": null,
+      "shown_quotes": [
+        "表格 填寫說明請見附件"
+      ]
+    }
+  },
+  {
+    "name": "ligature_document",
+    "input": {
+      "min_chars": 4,
+      "docs": [
+        {
+          "id": "d",
+          "title": "t",
+          "version_date": "2025-01-01",
+          "body": "ﬁle 表格 申請辦法說明"
+        }
+      ],
+      "response": {
+        "status": "answered",
+        "answer": "請在口試日前備妥文件。",
+        "citations": [
+          {
+            "doc_id": "d",
+            "version_date": "2025-01-01",
+            "quote": "file表格申請辦法"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "ok": true,
+      "reason": null,
+      "shown_quotes": [
+        "ﬁle 表格 申請辦法"
+      ]
+    }
+  }
+]

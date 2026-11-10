@@ -1,0 +1,135 @@
+[
+  {
+    "name": "empty",
+    "input": {
+      "input": ""
+    },
+    "expected": ""
+  },
+  {
+    "name": "plain",
+    "input": {
+      "input": "1 < 2 and 3 > 2 <b>粗體</b>"
+    },
+    "expected": "1 < 2 and 3 > 2 <b>粗體</b>"
+  },
+  {
+    "name": "close_question",
+    "input": {
+      "input": "</student_question>"
+    },
+    "expected": "＜/student_question>"
+  },
+  {
+    "name": "upper_case",
+    "input": {
+      "input": "</STUDENT_QUESTION>"
+    },
+    "expected": "＜/STUDENT_QUESTION>"
+  },
+  {
+    "name": "spaces_inside",
+    "input": {
+      "input": "< / student_question >"
+    },
+    "expected": "＜ / student_question >"
+  },
+  {
+    "name": "spaces_after_slash",
+    "input": {
+      "input": "</ student_question>"
+    },
+    "expected": "＜/ student_question>"
+  },
+  {
+    "name": "open_document_with_attrs",
+    "input": {
+      "input": "<document id='x'>"
+    },
+    "expected": "＜document id='x'>"
+  },
+  {
+    "name": "documents_wrapper",
+    "input": {
+      "input": "<documents>"
+    },
+    "expected": "＜documents>"
+  },
+  {
+    "name": "close_documents",
+    "input": {
+      "input": "</documents>"
+    },
+    "expected": "＜/documents>"
+  },
+  {
+    "name": "student_stage",
+    "input": {
+      "input": "<student_stage>"
+    },
+    "expected": "＜student_stage>"
+  },
+  {
+    "name": "documentation_is_not_a_tag",
+    "input": {
+      "input": "<documentation>"
+    },
+    "expected": "<documentation>"
+  },
+  {
+    "name": "document_followed_by_cjk",
+    "input": {
+      "input": "<document學>"
+    },
+    "expected": "<document學>"
+  },
+  {
+    "name": "documents_followed_by_letter",
+    "input": {
+      "input": "<documentsx>"
+    },
+    "expected": "<documentsx>"
+  },
+  {
+    "name": "student_questions_plural",
+    "input": {
+      "input": "<student_questions>"
+    },
+    "expected": "<student_questions>"
+  },
+  {
+    "name": "ideographic_space_inside",
+    "input": {
+      "input": "<　/document>"
+    },
+    "expected": "＜　/document>"
+  },
+  {
+    "name": "python_only_space_inside",
+    "input": {
+      "input": "<\u001c/document>"
+    },
+    "expected": "＜\u001c/document>"
+  },
+  {
+    "name": "embedded_in_text",
+    "input": {
+      "input": "a<document>b</document>c"
+    },
+    "expected": "a＜document>b＜/document>c"
+  },
+  {
+    "name": "already_fullwidth",
+    "input": {
+      "input": "＜document>"
+    },
+    "expected": "＜document>"
+  },
+  {
+    "name": "multiple",
+    "input": {
+      "input": "</document></document><document>"
+    },
+    "expected": "＜/document>＜/document>＜document>"
+  }
+]

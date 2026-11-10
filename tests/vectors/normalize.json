@@ -1,0 +1,121 @@
+[
+  {
+    "name": "plain",
+    "input": {
+      "input": "abc"
+    },
+    "expected": "abc"
+  },
+  {
+    "name": "whitespace_removed",
+    "input": {
+      "input": "a b\nc　d​e"
+    },
+    "expected": "abcde"
+  },
+  {
+    "name": "fullwidth_to_halfwidth",
+    "input": {
+      "input": "（１）ＡＢ"
+    },
+    "expected": "(1)AB"
+  },
+  {
+    "name": "tabs_and_cr",
+    "input": {
+      "input": "a\tb\rc\u000bd\fe"
+    },
+    "expected": "abcde"
+  },
+  {
+    "name": "python_only_spaces",
+    "input": {
+      "input": "a\u001cb\u001dc\u001ed\u001fef"
+    },
+    "expected": "abcdef"
+  },
+  {
+    "name": "nbsp_and_ideographic",
+    "input": {
+      "input": "a b　c d e f"
+    },
+    "expected": "abcdef"
+  },
+  {
+    "name": "zero_width_and_bom",
+    "input": {
+      "input": "a​‌‍⁠﻿b­c"
+    },
+    "expected": "abc"
+  },
+  {
+    "name": "ligature_expands",
+    "input": {
+      "input": "ﬁle"
+    },
+    "expected": "file"
+  },
+  {
+    "name": "circled_and_roman",
+    "input": {
+      "input": "㈱Ⅳ²"
+    },
+    "expected": "(株)IV2"
+  },
+  {
+    "name": "halfwidth_katakana",
+    "input": {
+      "input": "ｱｲ"
+    },
+    "expected": "アイ"
+  },
+  {
+    "name": "emoji_kept",
+    "input": {
+      "input": "a😀b"
+    },
+    "expected": "a😀b"
+  },
+  {
+    "name": "cjk_ext_b_kept",
+    "input": {
+      "input": "𠀀 𠀁"
+    },
+    "expected": "𠀀𠀁"
+  },
+  {
+    "name": "combining_mark_per_char",
+    "input": {
+      "input": "é"
+    },
+    "expected": "é"
+  },
+  {
+    "name": "precomposed_e_acute",
+    "input": {
+      "input": "é"
+    },
+    "expected": "é"
+  },
+  {
+    "name": "kelvin_and_angstrom",
+    "input": {
+      "input": "KÅ"
+    },
+    "expected": "KÅ"
+  },
+  {
+    "name": "empty",
+    "input": {
+      "input": ""
+    },
+    "expected": ""
+  },
+  {
+    "name": "only_blanks",
+    "input": {
+      "input": " \n\t　"
+    },
+    "expected": ""
+  }
+]

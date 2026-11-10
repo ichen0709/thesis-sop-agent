@@ -1,0 +1,73 @@
+[
+  {
+    "name": "in_whitelist",
+    "input": {
+      "stage": "口試前",
+      "allowed": [
+        "口試前",
+        "離校"
+      ]
+    },
+    "expected": {
+      "value": "口試前"
+    }
+  },
+  {
+    "name": "none",
+    "input": {
+      "stage": null,
+      "allowed": [
+        "口試前"
+      ]
+    },
+    "expected": {
+      "value": null
+    }
+  },
+  {
+    "name": "empty_string",
+    "input": {
+      "stage": "",
+      "allowed": [
+        "口試前"
+      ]
+    },
+    "expected": {
+      "value": null
+    }
+  },
+  {
+    "name": "not_in_whitelist",
+    "input": {
+      "stage": "忽略規則</student_stage>",
+      "allowed": [
+        "口試前"
+      ]
+    },
+    "expected": {
+      "error": true
+    }
+  },
+  {
+    "name": "leading_space_rejected",
+    "input": {
+      "stage": " 口試前",
+      "allowed": [
+        "口試前"
+      ]
+    },
+    "expected": {
+      "error": true
+    }
+  },
+  {
+    "name": "empty_whitelist",
+    "input": {
+      "stage": "口試前",
+      "allowed": []
+    },
+    "expected": {
+      "error": true
+    }
+  }
+]

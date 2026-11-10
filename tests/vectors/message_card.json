@@ -1,0 +1,93 @@
+[
+  {
+    "name": "no_info_with_contact",
+    "input": {
+      "kind": "no_info",
+      "contact_text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "kind": "no_info",
+      "message": "文件中沒有這項資訊，請洽系辦。",
+      "contact": {
+        "title": "系所聯絡方式",
+        "hint": "（請依你的班別或所屬單位選擇）",
+        "lines": [
+          "電話 03-111-0001：甲班、乙班（Class B）",
+          "電話 03-111-0002：丙班（Int'l students）",
+          "電子郵件 a@example.test：甲單位",
+          "電子郵件 b@example.test：乙單位",
+          "地點：測試樓 101 室"
+        ],
+        "checked": "聯絡資訊取自系所官網，查閱日期 2026-01-02"
+      }
+    }
+  },
+  {
+    "name": "out_of_scope_with_contact",
+    "input": {
+      "kind": "out_of_scope",
+      "contact_text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "kind": "out_of_scope",
+      "message": "這類問題不在服務範圍內，請洽系辦。",
+      "contact": {
+        "title": "系所聯絡方式",
+        "hint": "（請依你的班別或所屬單位選擇）",
+        "lines": [
+          "電話 03-111-0001：甲班、乙班（Class B）",
+          "電話 03-111-0002：丙班（Int'l students）",
+          "電子郵件 a@example.test：甲單位",
+          "電子郵件 b@example.test：乙單位",
+          "地點：測試樓 101 室"
+        ],
+        "checked": "聯絡資訊取自系所官網，查閱日期 2026-01-02"
+      }
+    }
+  },
+  {
+    "name": "unavailable_with_contact",
+    "input": {
+      "kind": "unavailable",
+      "contact_text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}, {\"address\": \"b@example.test\", \"unit\": \"乙單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\", \"https://example.test/b\"], \"checked_on\": \"2026-01-02\"}"
+    },
+    "expected": {
+      "kind": "unavailable",
+      "message": "現在無法回答，請稍後再試，或直接洽系辦。",
+      "contact": {
+        "title": "系所聯絡方式",
+        "hint": "（請依你的班別或所屬單位選擇）",
+        "lines": [
+          "電話 03-111-0001：甲班、乙班（Class B）",
+          "電話 03-111-0002：丙班（Int'l students）",
+          "電子郵件 a@example.test：甲單位",
+          "電子郵件 b@example.test：乙單位",
+          "地點：測試樓 101 室"
+        ],
+        "checked": "聯絡資訊取自系所官網，查閱日期 2026-01-02"
+      }
+    }
+  },
+  {
+    "name": "no_info_without_contact",
+    "input": {
+      "kind": "no_info",
+      "contact_text": null
+    },
+    "expected": {
+      "kind": "no_info",
+      "message": "文件中沒有這項資訊，請洽系辦。"
+    }
+  },
+  {
+    "name": "unavailable_broken_contact",
+    "input": {
+      "kind": "unavailable",
+      "contact_text": "{壞掉"
+    },
+    "expected": {
+      "kind": "unavailable",
+      "message": "現在無法回答，請稍後再試，或直接洽系辦。"
+    }
+  }
+]
