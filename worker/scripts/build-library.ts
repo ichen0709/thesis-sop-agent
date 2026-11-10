@@ -1,0 +1,239 @@
+// 建置腳本：把 library/、data/stages.json、data/contact.json 打包成 Worker 可以匯入的模組。
+//
+// 用法（在 worker/ 資料夾）：npm run build:library [-- --root <專案根目錄>] [-- --library <文件庫>] [-- --out <輸出資料夾>]
+//
+// 這是 library/ 進入 Worker 打包的唯一入口，規則與本機版一致：
+// - public: false 的文件不進包；raw_docs/ 不在輸入裡；library_archive/ 在讀檔前就跳過。
+// - 檔頭有任何問題：一次報完，建置失敗（結束碼 1），並清掉舊的產出，避免殘留過期的包。
+// - contact.json 無效：只警告，不收錄聯絡資料。stages.json 格式錯：建置失敗。
+// - 文件庫是空的：不是錯誤，照常產出空的文件庫（Worker 會回 library_empty）。
+
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseContactText } from "../src/contact";
+import { StagesError, parseStagesText } from "../src/stages";
+import type { Library } from "../src/selector";
+import {
+  ARCHIVE_DIR_NAME,
+  assembleLibrary,
+  buildManifest,
+  classifyFile,
+  lastUpdated,
+  unknownLibraryStages,
+  type RawFile,
+} from "./library";
+
+const WORKER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const DEFAULT_ROOT = path.resolve(WORKER_DIR, "..");
+export const DEFAULT_OUT = path.join(WORKER_DIR, "src", "generated");
+export const GENERATED_FILES = ["library.ts", "data.ts", "manifest.json"] as const;
+const RAW_DOCS_DIR_NAME = "raw_docs";
+
+export type Reader = (absolutePath: string) => Uint8Array;
+
+export interface BuildOptions {
+  /** 專案根目錄（預設是 worker/ 的上一層）。 */
+  root?: string;
+  /** 文件庫資料夾（預設是 <root>/library）。 */
+  library?: string;
+  /** 產出資料夾（預設是 worker/src/generated）。 */
+  out?: string;
+  /** 讀檔函式；測試用它記錄「哪些檔案被讀過」。預設是 fs.readFileSync。 */
+  reader?: Reader;
+}
+
+export interface BuildResult {
+  exitCode: 0 | 1;
+  /** 一般訊息（印在標準輸出）。 */
+  stdout: string[];
+  /** 警告與錯誤（印在標準錯誤）。 */
+  stderr: string[];
+}
+
+const HEADER = "// 自動產生，不要編輯，也不要 commit（已被 git 忽略）。由 scripts/build-library.ts 產生。\n";
+
+function pathParts(p: string): string[] {
+  return p.split(/[\\/]+/).filter(Boolean);
+}
+
+class ListingError extends Error {}
+
+/** 列出文件庫裡可以讀的檔案。不進入 library_archive，不跟隨符號連結。 */
+function listFiles(libraryDir: string): { files: { rel: string; abs: string }[]; wrongCase: string[] } {
+  const files: { rel: string; abs: string }[] = [];
+  const wrongCase: string[] = [];
+
+  const walk = (dir: string, relParts: string[]) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, entry.name);
+      const rel = [...relParts, entry.name].join("/");
+      if (lstatSync(abs).isSymbolicLink()) {
+        throw new ListingError(`文件庫裡有符號連結，不接受：${rel}`);
+      }
+      if (entry.isDirectory()) {
+        if (entry.name === ARCHIVE_DIR_NAME) continue; // 舊版封存：不進入、不讀
+        walk(abs, [...relParts, entry.name]);
+      } else if (entry.isFile()) {
+        const kind = classifyFile(rel);
+        if (kind === "wrong_case_md") wrongCase.push(rel);
+        if (kind === "read") files.push({ rel, abs });
+      }
+    }
+  };
+  walk(libraryDir, []);
+  return { files, wrongCase };
+}
+
+function removeGenerated(out: string): void {
+  for (const name of GENERATED_FILES) rmSync(path.join(out, name), { force: true });
+}
+
+export function runBuild(options: BuildOptions = {}): BuildResult {
+  const root = path.resolve(options.root ?? DEFAULT_ROOT);
+  const libraryDir = path.resolve(options.library ?? path.join(root, "library"));
+  const out = path.resolve(options.out ?? DEFAULT_OUT);
+  const read: Reader = options.reader ?? ((p) => readFileSync(p));
+  const stdout: string[] = [];
+  const stderr: string[] = [];
+
+  const failed = (...lines: string[]): BuildResult => {
+    removeGenerated(out);
+    return { exitCode: 1, stdout, stderr: [...stderr, ...lines] };
+  };
+
+  // 路徑保護：文件庫不可以在 raw_docs 或 library_archive 之下
+  const relToRoot = path.relative(root, libraryDir);
+  const guardParts = relToRoot.startsWith("..") ? pathParts(libraryDir) : pathParts(relToRoot);
+  if (guardParts.includes(RAW_DOCS_DIR_NAME) || guardParts.includes(ARCHIVE_DIR_NAME)) {
+    return failed(`文件庫路徑不可以在 ${RAW_DOCS_DIR_NAME} 或 ${ARCHIVE_DIR_NAME} 之下，建置沒有進行。`);
+  }
+
+  // 階段選單
+  const stagesPath = path.join(root, "data", "stages.json");
+  const readText = (p: string): string | null => (existsSync(p) ? new TextDecoder().decode(read(p)) : null);
+  let stages;
+  try {
+    stages = parseStagesText(readText(stagesPath));
+  } catch (e) {
+    if (e instanceof StagesError) return failed(`階段選單有問題，建置失敗：${e.message}`);
+    throw e;
+  }
+
+  // 聯絡方式：無效只警告，不收錄
+  const contactPath = path.join(root, "data", "contact.json");
+  const contactLoad = parseContactText(readText(contactPath));
+  for (const note of contactLoad.notes) stderr.push(`警告：${note}`);
+
+  // 文件庫
+  let raw: RawFile[] = [];
+  let wrongCase: string[] = [];
+  if (existsSync(libraryDir) && lstatSync(libraryDir).isDirectory()) {
+    try {
+      const listing = listFiles(libraryDir);
+      wrongCase = listing.wrongCase;
+      raw = listing.files.map((f) => ({ rel: f.rel, bytes: read(f.abs) }));
+    } catch (e) {
+      if (e instanceof ListingError) return failed(e.message);
+      throw e;
+    }
+    // 讀取發生後才檢查實際位置：符號連結已在上面擋掉，這裡再確認真的在文件庫之內
+    const realLibrary = realpathSync(libraryDir);
+    for (const f of raw) {
+      const real = realpathSync(path.join(libraryDir, ...f.rel.split("/")));
+      if (path.relative(realLibrary, real).startsWith("..")) return failed(`檔案位置超出文件庫：${f.rel}`);
+    }
+  }
+
+  if (wrongCase.length > 0) {
+    stderr.push(`警告：文件庫裡有副檔名不是小寫 .md 的檔案，沒有被載入（請改成小寫 .md）：${wrongCase.join("、")}`);
+  }
+
+  const assembled = assembleLibrary(raw);
+  if (assembled.problems.length > 0) {
+    return failed("文件庫有問題，建置失敗：", ...assembled.problems.map(([name, problem]) => `  ${name}：${problem}`));
+  }
+  const library: Library = assembled.library;
+
+  const unknown = unknownLibraryStages(library, stages.names);
+  if (unknown.length > 0) {
+    stderr.push(`警告：有文件的 stages 不在階段選單裡，選了階段後這些文件會選不到：${unknown.join("、")}`);
+  }
+  if (library.docs.length === 0) {
+    stderr.push("提醒：文件庫是空的，學生提問時會看到「無法回答」訊息。");
+  }
+
+  // 產出
+  const libraryTs =
+    HEADER +
+    'import type { Library } from "../selector";\n\n' +
+    `export const LIBRARY: Library = ${JSON.stringify(library, null, 2)};\n`;
+  const dataTs =
+    HEADER +
+    'import type { Contact } from "../contact";\nimport type { Stages } from "../stages";\n\n' +
+    `export const STAGES: Stages = ${JSON.stringify(stages, null, 2)};\n\n` +
+    `export const CONTACT: Contact | null = ${JSON.stringify(contactLoad.contact, null, 2)};\n`;
+  const manifest = buildManifest(library, stages, contactLoad.contact !== null);
+  const manifestJson = JSON.stringify(manifest, null, 2) + "\n";
+
+  // 自我檢查：不公開文件的識別片段不得出現在任何產出裡
+  for (const probe of assembled.private_probes) {
+    const needles = [`"id": ${JSON.stringify(probe.id)}`, `"title": ${JSON.stringify(probe.title)}`];
+    if (Array.from(probe.body_head).length >= 12) needles.push(JSON.stringify(probe.body_head).slice(1, -1));
+    for (const text of [libraryTs, dataTs, manifestJson]) {
+      if (needles.some((n) => text.includes(n))) {
+        return failed("自我檢查失敗：不公開文件的內容出現在產出裡，建置失敗（請回報這個問題）。");
+      }
+    }
+  }
+
+  mkdirSync(out, { recursive: true });
+  writeFileSync(path.join(out, "library.ts"), libraryTs, "utf-8");
+  writeFileSync(path.join(out, "data.ts"), dataTs, "utf-8");
+  writeFileSync(path.join(out, "manifest.json"), manifestJson, "utf-8");
+
+  for (const d of library.docs) {
+    const scope = d.stages.length > 0 ? d.stages.join("、") : "所有階段";
+    stdout.push(`  ${d.id}  ${d.version_date}  [${scope}]  ${d.title}`);
+  }
+  stdout.push(`已打包 ${library.docs.length} 份文件（共 ${manifest.total_chars} 字）；略過不公開 ${library.skipped_private} 份。`);
+  stdout.push(`文件庫最後更新日期：${lastUpdated(library) ?? "（無）"}`);
+  stdout.push(`階段選單：${stages.names.length} 個；聯絡方式：${contactLoad.contact ? "已收錄" : "未收錄"}`);
+  stdout.push(`產出：${out}`);
+  return { exitCode: 0, stdout, stderr };
+}
+
+function parseArgs(argv: string[]): BuildOptions {
+  const options: BuildOptions = {};
+  for (let i = 0; i < argv.length; i++) {
+    const flag = argv[i];
+    const value = argv[i + 1];
+    if ((flag === "--root" || flag === "--library" || flag === "--out") && value !== undefined) {
+      options[flag.slice(2) as "root" | "library" | "out"] = value;
+      i++;
+    } else {
+      throw new Error(`不認得的參數：${flag}`);
+    }
+  }
+  return options;
+}
+
+function main(): number {
+  const result = runBuild(parseArgs(process.argv.slice(2)));
+  for (const line of result.stderr) console.error(line);
+  for (const line of result.stdout) console.log(line);
+  return result.exitCode;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = main();
+}

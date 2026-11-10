@@ -16,9 +16,9 @@ from pathlib import Path
 from typing import Any
 
 from sop_agent import cards
-from sop_agent.ask import StagesError, load_stages
+from sop_agent.ask import Stages, StagesError, load_stages, unknown_library_stages
 from sop_agent.contact import load_contact
-from sop_agent.library import Library, LibraryDoc
+from sop_agent.library import Library, LibraryDoc, LibraryError, load_library
 from sop_agent.prompt import SYSTEM_PROMPT, build_prompt, neutralize, validate_stage
 from sop_agent.schema import ModelResponse, SchemaError, SourceDoc, parse_model_response
 from sop_agent.selector import select_documents
@@ -144,6 +144,40 @@ def run_stages(i: dict[str, Any]) -> dict[str, Any]:
         return {"names": list(stages.names), "placeholder": stages.placeholder}
 
 
+def run_library(i: dict[str, Any]) -> dict[str, Any]:
+    """把一批檔案寫進暫存資料夾，用本機版的 load_library 載入。檔案可用 text（UTF-8）或 hex（任意位元組）。"""
+    with tempfile.TemporaryDirectory() as tmp:
+        lib_dir = Path(tmp) / "library"
+        lib_dir.mkdir()
+        for f in i["files"]:
+            target = lib_dir / f["rel"]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(bytes.fromhex(f["hex"]) if "hex" in f else f["text"].encode("utf-8"))
+        try:
+            lib = load_library(lib_dir)
+        except LibraryError as e:
+            return {"problems": [list(p) for p in e.problems]}
+        known = Stages(names=tuple(i.get("known_stages", [])))
+        return {
+            "docs": [
+                {
+                    "id": d.id,
+                    "title": d.title,
+                    "source": d.source,
+                    "version_date": d.version_date,
+                    "stages": list(d.stages),
+                    "body": d.body,
+                    "path": d.path,
+                    "chars": len(d.body),
+                }
+                for d in lib.docs
+            ],
+            "skipped_private": lib.skipped_private,
+            "last_updated": lib.last_updated,
+            "unknown_stages": unknown_library_stages(lib, known),
+        }
+
+
 def texts() -> dict[str, Any]:
     """所有給學生看的固定文字（常數），兩個版本必須一致。"""
     return {
@@ -183,6 +217,7 @@ ADAPTERS = {
     "answer_card": run_answer_card,
     "selector": run_selector,
     "stages": run_stages,
+    "library": run_library,
 }
 
 

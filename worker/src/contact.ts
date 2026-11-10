@@ -57,7 +57,7 @@ function optionalText(value: unknown): string | null {
   return text(value);
 }
 
-function isRealDate(s: string): boolean {
+export function isRealDate(s: string): boolean {
   const y = Number(s.slice(0, 4));
   const m = Number(s.slice(5, 7));
   const d = Number(s.slice(8, 10));

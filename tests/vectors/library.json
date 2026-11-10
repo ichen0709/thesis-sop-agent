@@ -1,0 +1,1931 @@
+[
+  {
+    "name": "fixture_library_ok",
+    "input": {
+      "files": [
+        {
+          "rel": "general-faq.md",
+          "text": "---\nid: general-faq\ntitle: 常見問題（測試用）\nsource: 測試用假資料，非系辦正式文件\nversion_date: 2025-08-15\npublic: true\nstages: []\n---\n有任何問題，請洽系辦。\n"
+        },
+        {
+          "rel": "internal-notes.md",
+          "text": "---\nid: internal-notes\ntitle: 內部備忘（測試用，不公開）\nsource: 測試用假資料\nversion_date: 2025-12-31\npublic: false\n---\n這份文件不可公開，不可以被載入。內部暗號：NOT-FOR-STUDENTS。\n"
+        },
+        {
+          "rel": "library_archive/broken.md",
+          "text": "沒有檔頭的壞檔案。封存資料夾不讀，所以不會報錯。\n"
+        },
+        {
+          "rel": "library_archive/thesis-oral-exam-sop.md",
+          "text": "---\nid: thesis-oral-exam-sop\ntitle: 論文口試辦理流程（舊版，測試用）\nsource: 測試用假資料\nversion_date: 2020-01-01\npublic: true\n---\n這是舊版。如果有被讀到，id 會與現行版重複而報錯。\n"
+        },
+        {
+          "rel": "thesis-oral-exam-sop.md",
+          "text": "---\nid: thesis-oral-exam-sop        # 與檔名相同\ntitle: 論文口試辦理流程（測試用）\nsource: 測試用假資料，非系辦正式文件\nversion_date: 2025-09-01\npublic: true\nstages: [口試前, 口試後]\n---\n口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\n"
+        },
+        {
+          "rel": "thesis-upload-guide.md",
+          "text": "---\nid: thesis-upload-guide\ntitle: 論文上傳說明（測試用）\nsource: 測試用假資料，非系辦正式文件\nversion_date: 2025-10-01\npublic: true\nstages:\n  - 論文上傳\n  - 離校\n---\n論文定稿後，請至系統上傳電子檔並列印授權書。\n"
+        }
+      ],
+      "known_stages": [
+        "口試前",
+        "口試後",
+        "論文上傳",
+        "離校"
+      ]
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "general-faq",
+          "title": "常見問題（測試用）",
+          "source": "測試用假資料，非系辦正式文件",
+          "version_date": "2025-08-15",
+          "stages": [],
+          "body": "有任何問題，請洽系辦。\n",
+          "path": "general-faq.md",
+          "chars": 12
+        },
+        {
+          "id": "thesis-oral-exam-sop",
+          "title": "論文口試辦理流程（測試用）",
+          "source": "測試用假資料，非系辦正式文件",
+          "version_date": "2025-09-01",
+          "stages": [
+            "口試前",
+            "口試後"
+          ],
+          "body": "口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\n",
+          "path": "thesis-oral-exam-sop.md",
+          "chars": 50
+        },
+        {
+          "id": "thesis-upload-guide",
+          "title": "論文上傳說明（測試用）",
+          "source": "測試用假資料，非系辦正式文件",
+          "version_date": "2025-10-01",
+          "stages": [
+            "論文上傳",
+            "離校"
+          ],
+          "body": "論文定稿後，請至系統上傳電子檔並列印授權書。\n",
+          "path": "thesis-upload-guide.md",
+          "chars": 23
+        }
+      ],
+      "skipped_private": 1,
+      "last_updated": "2025-10-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "empty",
+    "input": {
+      "files": [],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [],
+      "skipped_private": 0,
+      "last_updated": null,
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "only_gitkeep",
+    "input": {
+      "files": [
+        {
+          "rel": ".gitkeep",
+          "text": ""
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [],
+      "skipped_private": 0,
+      "last_updated": null,
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "non_md_files_ignored",
+    "input": {
+      "files": [
+        {
+          "rel": "notes.txt",
+          "text": "x"
+        },
+        {
+          "rel": "doc.markdown",
+          "text": "---\n壞的\n"
+        },
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "a-doc",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "a-doc.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "only_private_documents",
+    "input": {
+      "files": [
+        {
+          "rel": "secret.md",
+          "text": "---\nid: secret\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: false\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [],
+      "skipped_private": 1,
+      "last_updated": null,
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "archive_ignored_even_if_broken",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        },
+        {
+          "rel": "library_archive/broken.md",
+          "text": "壞掉，沒有檔頭"
+        },
+        {
+          "rel": "sub/library_archive/deep.md",
+          "text": "也是壞掉"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "doc-a.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "archive_copy_with_same_id_not_a_duplicate",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        },
+        {
+          "rel": "library_archive/doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2020-01-01\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "doc-a.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "subfolders_loaded",
+    "input": {
+      "files": [
+        {
+          "rel": "sub/deep/doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "sub/deep/doc-a.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "utf8_bom",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "﻿---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "doc-a.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "crlf_line_endings",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\r\nid: doc-a\r\ntitle: 標題\r\nsource: 測試\r\nversion_date: 2025-01-01\r\npublic: true\r\n---\r\n第一行\r\n第二行\r\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "第一行\n第二行\n",
+          "path": "doc-a.md",
+          "chars": 8
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "lone_cr_line_endings",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\rid: doc-a\rtitle: 標題\rsource: 測試\rversion_date: 2025-01-01\rpublic: true\r---\r第一行\r第二行\r"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "第一行\n第二行\n",
+          "path": "doc-a.md",
+          "chars": 8
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "bom_and_crlf",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "﻿---\r\nid: doc-a\r\ntitle: 標題\r\nsource: 測試\r\nversion_date: 2025-01-01\r\npublic: true\r\n---\r\n內文\r\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "內文\n",
+          "path": "doc-a.md",
+          "chars": 3
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "minimal_valid",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "doc-a.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "all_fields_stages_flow_list",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\nstages: [口試前, 離校]\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": [
+        "口試前",
+        "離校"
+      ]
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [
+            "口試前",
+            "離校"
+          ],
+          "body": "這是內文。\n",
+          "path": "doc-a.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "stages_empty_flow_list",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\nstages: []\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "doc-a.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "stages_empty_value",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\nstages:\n---\n內文\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "內文\n",
+          "path": "doc-a.md",
+          "chars": 3
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "stages_missing_means_all",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "doc-a.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "stages_block_list",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\nstages:\n  - 口試前\n  - 離校\n---\n內文\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [
+            "口試前",
+            "離校"
+          ],
+          "body": "內文\n",
+          "path": "doc-a.md",
+          "chars": 3
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": [
+        "口試前",
+        "離校"
+      ]
+    }
+  },
+  {
+    "name": "stages_scalar_is_rejected",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\nstages: 口試前\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "stages 必須是清單，例如 [口試前, 離校]"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "stages_nested_is_rejected",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\nstages: [[a], b]\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "stages 必須是清單，例如 [口試前, 離校]"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "stages_blank_item_is_rejected",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\nstages: [口試前, \"\"]\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "stages 必須是清單，例如 [口試前, 離校]"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "stages_not_in_menu_reported",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\nstages: [口試前, 不存在的階段]\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": [
+        "口試前"
+      ]
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [
+            "口試前",
+            "不存在的階段"
+          ],
+          "body": "這是內文。\n",
+          "path": "doc-a.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": [
+        "不存在的階段"
+      ]
+    }
+  },
+  {
+    "name": "unknown_field_rejected",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntitel: 打錯字\n---\n內文\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "不認得的欄位 titel"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "missing_id",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n內文\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "缺少欄位 id"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "missing_title",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n內文\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "缺少欄位 title"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "missing_source",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nversion_date: 2025-01-01\npublic: true\n---\n內文\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "缺少欄位 source"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "missing_version_date",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\npublic: true\n---\n內文\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "缺少欄位 version_date"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "missing_public",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\n---\n內文\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "缺少欄位 public"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "empty_title",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: \nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "欄位 title 是空的或格式不對"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "title_is_a_list",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: [a, b]\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "欄位 title 是空的或格式不對"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "public_is_a_list",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: [true]\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "欄位 public 是空的或格式不對"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "id_does_not_match_filename",
+    "input": {
+      "files": [
+        {
+          "rel": "other-name.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "other-name.md",
+          "id 與檔名不一致"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "id_with_dot_rejected",
+    "input": {
+      "files": [
+        {
+          "rel": "a.b.md",
+          "text": "---\nid: a.b\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "a.b.md",
+          "id 只能用英數字、底線、連字號，且開頭是英數字"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "id_with_leading_hyphen_rejected",
+    "input": {
+      "files": [
+        {
+          "rel": "-a.md",
+          "text": "---\nid: -a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "-a.md",
+          "id 只能用英數字、底線、連字號，且開頭是英數字"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "id_with_underscore_and_digits_ok",
+    "input": {
+      "files": [
+        {
+          "rel": "a_b-1.md",
+          "text": "---\nid: a_b-1\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        },
+        {
+          "rel": "1abc.md",
+          "text": "---\nid: 1abc\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "1abc",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "1abc.md",
+          "chars": 6
+        },
+        {
+          "id": "a_b-1",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "a_b-1.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "duplicate_id_in_two_folders",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        },
+        {
+          "rel": "sub/doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "sub/doc-a.md",
+          "id 重複（也出現在 doc-a.md）"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "duplicate_id_with_private_document",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        },
+        {
+          "rel": "sub/doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: false\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "sub/doc-a.md",
+          "id 重複（也出現在 doc-a.md）"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "version_not_padded",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-1-1\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "version_date 格式錯誤（需要 YYYY-MM-DD 的真實日期）"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "version_without_dashes",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 20250101\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "version_date 格式錯誤（需要 YYYY-MM-DD 的真實日期）"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "version_month_13",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-13-01\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "version_date 格式錯誤（需要 YYYY-MM-DD 的真實日期）"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "version_feb_30",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-02-30\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "version_date 格式錯誤（需要 YYYY-MM-DD 的真實日期）"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "version_fullwidth_digits",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: ２０２５-01-01\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "version_date 格式錯誤（需要 YYYY-MM-DD 的真實日期）"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "version_leap_day_ok",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2028-02-29\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2028-02-29",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "doc-a.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2028-02-29",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "version_not_a_leap_year",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-02-29\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "version_date 格式錯誤（需要 YYYY-MM-DD 的真實日期）"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "public_yes_rejected",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: yes\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "public 只能是 true 或 false"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "public_quoted_false_is_private",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: \"false\"\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [],
+      "skipped_private": 1,
+      "last_updated": null,
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "public_false_not_loaded",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        },
+        {
+          "rel": "secret.md",
+          "text": "---\nid: secret\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: false\n---\n秘密內文\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "doc-a.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 1,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "private_header_still_validated",
+    "input": {
+      "files": [
+        {
+          "rel": "secret.md",
+          "text": "---\nid: secret\nsource: 測試\nversion_date: 2025-01-01\npublic: false\n---\nx\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "secret.md",
+          "缺少欄位 title"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "no_front_matter",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "只有內文，沒有檔頭\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "沒有檔頭"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "front_matter_unclosed",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: x\n內文\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "檔頭沒有結尾的 ---"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "front_matter_not_on_first_line",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "\n---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "檔頭必須從第一行開始"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "front_matter_after_spaces",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "  ---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "檔頭必須從第一行開始"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "opening_fence_with_text",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---abc\nid: doc-a\n---\n內文\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "檔頭沒有結尾的 ---"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "opening_fence_only",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "檔頭沒有結尾的 ---"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "invalid_yaml",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: [unclosed\n---\n內文\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "檔頭不是合法的 YAML"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "colon_in_unquoted_title",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 第一章: 總則\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "檔頭不是合法的 YAML"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "colon_in_quoted_title",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: \"第一章：總則\"\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "第一章：總則",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "doc-a.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "header_is_a_list",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\n- a\n- b\n---\n內文\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "檔頭必須是「欄位: 值」的格式"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "header_is_a_scalar",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\n只是一行字\n---\n內文\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "檔頭必須是「欄位: 值」的格式"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "empty_header",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\n---\n內文\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "缺少欄位 id"
+        ],
+        [
+          "doc-a.md",
+          "缺少欄位 title"
+        ],
+        [
+          "doc-a.md",
+          "缺少欄位 source"
+        ],
+        [
+          "doc-a.md",
+          "缺少欄位 version_date"
+        ],
+        [
+          "doc-a.md",
+          "缺少欄位 public"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "inline_comment_in_header",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true  # 說明文字\n---\n內文\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "內文\n",
+          "path": "doc-a.md",
+          "chars": 3
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "duplicate_keys_last_wins",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntitle: 後面的標題\n---\n內文\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "後面的標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "內文\n",
+          "path": "doc-a.md",
+          "chars": 3
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "body_kept_exactly",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n\n\n開頭有空行\n---\n中間有分隔線\n結尾沒有換行"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "\n\n開頭有空行\n---\n中間有分隔線\n結尾沒有換行",
+          "path": "doc-a.md",
+          "chars": 25
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "empty_body",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "",
+          "path": "doc-a.md",
+          "chars": 0
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "closing_fence_with_trailing_spaces",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---  \n內文\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "內文\n",
+          "path": "doc-a.md",
+          "chars": 3
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "closing_fence_at_end_of_file",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "",
+          "path": "doc-a.md",
+          "chars": 0
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "four_dashes_is_not_a_fence",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\n----\ntitle: x\n---\n內文\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "檔頭不是合法的 YAML"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "invalid_utf8",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "hex": "2d2d2d0a69643a20c3280a2d2d2d0a"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "不是 UTF-8 編碼"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "all_problems_reported_at_once",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 標題\nsource: 測試\nversion_date: 壞日期\npublic: true\n---\n"
+        },
+        {
+          "rel": "b-doc.md",
+          "text": "沒有檔頭"
+        },
+        {
+          "rel": "c-doc.md",
+          "text": "---\nid: x-doc\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: maybe\n---\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "a-doc.md",
+          "version_date 格式錯誤（需要 YYYY-MM-DD 的真實日期）"
+        ],
+        [
+          "b-doc.md",
+          "沒有檔頭"
+        ],
+        [
+          "c-doc.md",
+          "id 與檔名不一致"
+        ],
+        [
+          "c-doc.md",
+          "public 只能是 true 或 false"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "last_updated_ignores_private",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 標題\nsource: 測試\nversion_date: 2025-03-01\npublic: true\n---\n這是內文。\n"
+        },
+        {
+          "rel": "b-doc.md",
+          "text": "---\nid: b-doc\ntitle: 標題\nsource: 測試\nversion_date: 2025-09-15\npublic: true\n---\n這是內文。\n"
+        },
+        {
+          "rel": "c-doc.md",
+          "text": "---\nid: c-doc\ntitle: 標題\nsource: 測試\nversion_date: 2026-01-01\npublic: false\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "a-doc",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-03-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "a-doc.md",
+          "chars": 6
+        },
+        {
+          "id": "b-doc",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-09-15",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "b-doc.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 1,
+      "last_updated": "2025-09-15",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "sorted_by_path_parts",
+    "input": {
+      "files": [
+        {
+          "rel": "z-doc.md",
+          "text": "---\nid: z-doc\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        },
+        {
+          "rel": "m-x.md",
+          "text": "---\nid: m-x\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        },
+        {
+          "rel": "m/c-doc.md",
+          "text": "---\nid: c-doc\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        },
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "a-doc",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "a-doc.md",
+          "chars": 6
+        },
+        {
+          "id": "c-doc",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "m/c-doc.md",
+          "chars": 6
+        },
+        {
+          "id": "m-x",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "m-x.md",
+          "chars": 6
+        },
+        {
+          "id": "z-doc",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "z-doc.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "chars_count_code_points",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n😀𠀀表格\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "😀𠀀表格\n",
+          "path": "doc-a.md",
+          "chars": 5
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "title_and_source_with_unicode",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 論文口試辦理流程（Oral Exam）\nsource: 系辦（2025-09-01 提供）\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "論文口試辦理流程（Oral Exam）",
+          "source": "系辦（2025-09-01 提供）",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "doc-a.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  }
+]

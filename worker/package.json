@@ -6,6 +6,7 @@
   "description": "研究生離校 SOP 問答 agent 的 Cloudflare Worker 版（階段 1：純邏輯）",
   "scripts": {
     "test": "vitest run",
+    "build:library": "tsx scripts/build-library.ts",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm run test"
   },
@@ -14,7 +15,10 @@
   },
   "devDependencies": {
     "@types/node": "24.19.2",
+    "tsx": "4.23.15",
     "typescript": "7.0.2",
-    "vitest": "5.0.5"
+    "vitest": "5.0.5",
+    "wrangler": "4.153.0",
+    "yaml": "2.9.1"
   }
 }

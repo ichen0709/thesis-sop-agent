@@ -35,6 +35,13 @@ export function pyStrip(text: string): string {
   return chars.slice(start, end).join("");
 }
 
+export function pyLstrip(text: string): string {
+  const chars = Array.from(text);
+  let start = 0;
+  while (start < chars.length && isPySpace(chars[start]!)) start++;
+  return chars.slice(start).join("");
+}
+
 /** Python 的 len()：以 Unicode code point 計算，不是 UTF-16 單位。 */
 export function pyLen(text: string): number {
   let n = 0;

@@ -125,8 +125,8 @@
 | 階段 | 內容 | 狀態 |
 |---|---|---|
 | 0 準備 | tag、branch、`.gitignore`、金鑰與 deny 規則、`CLAUDE.md` | 完成 |
-| 1 骨架與純邏輯 | `worker/` 骨架；移植標準化與驗證、prompt、schema、cards、contact、stages、selector、紀錄；Gemini 回應的 zod 與假樣本；與 pytest 共用的測試向量；本文件 | 完成，待驗證 |
-| 2 文件庫打包 | 建置腳本、`generated/`、manifest；只打包可公開文件的檢查 | 未開始 |
+| 1 骨架與純邏輯 | `worker/` 骨架；移植標準化與驗證、prompt、schema、cards、contact、stages、selector、紀錄；Gemini 回應的 zod 與假樣本；與 pytest 共用的測試向量；本文件 | 完成（已 commit：84ef2e8） |
+| 2 文件庫打包 | 建置腳本、`generated/`、manifest；只打包可公開文件的檢查 | 完成，待驗證 |
 | 3 Worker 服務層（假模型） | fetch 處理、靜態檔、防護 1 到 5、次數限制、`AskService`、示範入口 | 未開始 |
 | 4 Gemini 串接（不消耗額度） | 請求組裝、HTTP 錯誤對應、哨兵金鑰測試 | 未開始 |
 | 5 消耗免費額度的手動驗證 | 先 `countTokens` 量實際 token，再做穩定度實測；前置條件：使用者提供 AI Studio 的 RPM／TPM／RPD 並填好 `.dev.vars` | 未開始 |
@@ -154,3 +154,26 @@
 - 聯絡方式、階段選單的解析函式只處理「檔案文字」；讀檔是階段 2 建置腳本的工作。
 - 新增 `rateLimitedCard`（文字不同的 `unavailable` 卡）與 `PRIVACY_HINT`，其餘文字與本機版逐字相同（由共用向量核對）。
 - 紀錄代號移除本機版專屬的 `not_logged_in`、`claude_not_found`、`nonzero_exit`、`busy`，步驟 `run_claude` 改名為 `call_model`。
+
+## 12. 階段 2 的實作決定（文件庫打包）
+
+- **入口：** `npm run build:library`（`worker/scripts/build-library.ts`）是 `library/` 進入 Worker 打包的唯一入口。
+  純邏輯在 `worker/scripts/library.ts`（沒有檔案系統呼叫），所以可以直接用共用向量檢查。
+- **輸入：** `library/`、`data/stages.json`、`data/contact.json`。**輸出：** `worker/src/generated/`（被 git 忽略）：
+  `library.ts`、`data.ts`、`manifest.json`。`manifest.json` 不會被打包進 Worker；產出沒有時間戳，建兩次逐位元組相同。
+- **規則與本機版一致：** `public: false` 不進包；`raw_docs/` 不在輸入裡；`library_archive/` 在讀檔前就跳過；
+  檔頭有任何問題就一次報完並讓建置失敗（同時清掉舊產出，避免殘留過期的包）；`contact.json` 無效只警告並省略聯絡資料；
+  `stages.json` 格式錯則建置失敗；空文件庫不是錯誤（Worker 之後會回 `library_empty`）。
+- **比本機版更嚴：** 文件庫裡的符號連結一律拒絕；文件庫路徑落在 `raw_docs` 或 `library_archive` 之下時拒絕；
+  建置結束前自我檢查，不公開文件的 id、標題、內文開頭不得出現在任何產出裡。
+- **副檔名：** 只載入小寫 `.md`。`.MD`、`.Md` 之類不會被載入，但建置時會印警告並列出檔名（警告不使建置失敗）；
+  封存資料夾裡的不警告。
+- **manifest：** 每份文件的 id、版本日期、階段、路徑、字數（code point，與 `max_prompt_chars` 同一種算法）與 UTF-8 位元組數，
+  另有總字數、最後更新日期、略過的不公開份數（只記份數，不記檔名）、階段選單與聯絡資料是否收錄。階段 5 用它對照 `countTokens`。
+- **與本機版的對照：** `tests/vectors/library.json`（73 個案例）由本機版 `load_library` 的實際輸出產生，
+  pytest 與 Vitest 讀同一份；涵蓋檔頭規則、BOM、CRLF、封存、重複 id、排序、字數。
+- **打包後檢查：** `worker/test/bundle-dry-run.test.ts` 對含 `raw_docs/` 假文件的專案跑 `wrangler deploy --dry-run --outdir`，
+  確認打包輸出找不到秘密字（同時比對原文與 `\uXXXX` 跳脫寫法）。這個測試不登入 Cloudflare、不建立憑證；
+  如果 dry-run 需要登入，測試會跳過並標成「待使用者決定」。
+- **開發相依：** `yaml`（解析檔頭）、`tsx`（執行腳本）、`wrangler`（打包檢查），版本固定、lockfile 進 git，只選發布超過兩週的版本。
+  `npm audit`：0 個弱點。
