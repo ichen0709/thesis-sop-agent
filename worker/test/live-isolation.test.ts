@@ -63,6 +63,21 @@ describe("live-check.ts 不會被 Vitest 執行", () => {
     expect(text.slice(0, text.indexOf("if (isEntry)"))).not.toMatch(/main\(\)\.then|process\.on\(/);
   });
 
+  it("live-check.ts 不呼叫 process.exit()：只設定 process.exitCode，讓事件迴圈自然結束（避免 Windows 的 libuv 斷言）", () => {
+    const text = code(read("scripts/live-check.ts"));
+    expect(text).not.toMatch(/process\.exit\s*\(/);
+    expect(text.match(/process\.exitCode\s*=/g)?.length).toBe(2); // 正常結束碼、意外錯誤
+    expect(text).not.toMatch(/setTimeout|setInterval|unref|AbortSignal\.timeout/); // 進入點不自己建立計時器
+  });
+
+  it("live-lib.ts 的計時器只由 SignalScope 建立（不用 AbortSignal.timeout），而且只在 runStep 的 finally 裡 dispose", () => {
+    const text = code(read("scripts/live-lib.ts"));
+    expect(text).not.toMatch(/AbortSignal\.timeout/);
+    expect(text.match(/timers\.setTimeout\(/g)?.length).toBe(1);
+    expect(text.match(/globalThis\.setTimeout\(/g)?.length).toBe(1); // 只有預設計時器的實作
+    expect(text).toMatch(/finally\s*\{\s*scope\.dispose\(\);\s*\}/);
+  });
+
   it("live-check.ts 不直接 console 輸出，也沒有把環境變數或金鑰拿去輸出", () => {
     const text = code(read("scripts/live-check.ts"));
     expect(text).not.toMatch(/console\./);
@@ -73,7 +88,7 @@ describe("live-check.ts 不會被 Vitest 執行", () => {
 });
 
 describe("離線測試不碰網路、不碰 .dev.vars", () => {
-  const liveTests = ["test/live-lib.test.ts", "test/live-isolation.test.ts", "test/deny-rules.test.ts"];
+  const liveTests = ["test/live-lib.test.ts", "test/live-isolation.test.ts", "test/deny-rules.test.ts", "test/live-exit.test.ts"];
 
   it("階段 5 的測試檔沒有 fetch、沒有網路模組、沒有讀 .dev.vars 的程式", () => {
     for (const file of liveTests) {

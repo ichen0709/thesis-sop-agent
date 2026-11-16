@@ -91,8 +91,47 @@ export interface LiveDeps {
   out: (text: string) => void;
   /** 使用者有沒有加 --yes。 */
   yes: boolean;
-  /** 測試可以覆寫逾時的做法；預設用 AbortSignal.timeout。 */
+  /** 測試可以覆寫逾時的做法；預設用下面的 SignalScope（自己建立、結束時一定清除計時器）。 */
   makeSignal?: (ms: number) => AbortSignal;
+  /** 測試可以換成會記帳的計時器，確認結束時沒有遺留。 */
+  timers?: Timers;
+}
+
+// ---- 逾時：自己建立計時器，結束時一定清除（不用 AbortSignal.timeout，才知道有沒有遺留） ----
+
+export interface Timers {
+  setTimeout(callback: () => void, ms: number): unknown;
+  clearTimeout(handle: unknown): void;
+}
+
+const GLOBAL_TIMERS: Timers = {
+  setTimeout: (callback, ms) => globalThis.setTimeout(callback, ms),
+  clearTimeout: (handle) => globalThis.clearTimeout(handle as ReturnType<typeof globalThis.setTimeout>),
+};
+
+export interface SignalScope {
+  makeSignal(ms: number): AbortSignal;
+  /** 清除所有還沒觸發的計時器。runStep 結束時一定會呼叫。 */
+  dispose(): void;
+}
+
+export function createSignalScope(timers: Timers = GLOBAL_TIMERS): SignalScope {
+  const active = new Set<unknown>();
+  return {
+    makeSignal(ms) {
+      const controller = new AbortController();
+      const handle = timers.setTimeout(() => {
+        active.delete(handle);
+        controller.abort(new DOMException("逾時", "TimeoutError"));
+      }, ms);
+      active.add(handle);
+      return controller.signal;
+    },
+    dispose() {
+      for (const handle of active) timers.clearTimeout(handle);
+      active.clear();
+    },
+  };
 }
 
 /** 結束碼：0 成功、1 失敗、2 沒有執行（缺金鑰、沒加 --yes、不認得的步驟）。 */
@@ -197,42 +236,53 @@ function isTimeoutLike(error: unknown, signal: AbortSignal): boolean {
   return name === "TimeoutError" || name === "AbortError";
 }
 
+/** 讀回應本文，最多 limit 位元組。不論怎麼結束（讀完、超過上限、出錯），都會取消沒讀完的串流。 */
 async function readLimited(response: Response, limit: number): Promise<string> {
   if (response.body === null) return "";
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > limit) {
-      await reader.cancel().catch(() => undefined);
-      break;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limit) break;
+      chunks.push(value);
     }
-    chunks.push(value);
+  } finally {
+    // 不能 await：tee 出來的分支要等「另一個分支也取消」才會完成，這裡等的話會卡死
+    void reader.cancel().catch(() => undefined);
   }
-  const bytes = new Uint8Array(Math.min(total, limit));
+  const bytes = new Uint8Array(chunks.reduce((sum, c) => sum + c.byteLength, 0));
   let offset = 0;
   for (const c of chunks) {
-    if (offset + c.byteLength > bytes.length) break;
     bytes.set(c, offset);
     offset += c.byteLength;
   }
-  return new TextDecoder().decode(bytes.subarray(0, offset));
+  return new TextDecoder().decode(bytes);
+}
+
+/** 沒人讀的本文要取消，連線才會放掉。已經鎖住（有人正在讀）的不動。 */
+function discardBody(response: Response | undefined): void {
+  const body = response?.body;
+  // 同樣不 await（理由見 readLimited）；已經讀完或取消的串流，cancel 是空操作
+  if (body && !body.locked) void body.cancel().catch(() => undefined);
 }
 
 async function callOnce(deps: LiveDeps, apiKey: string, method: "GET" | "POST", url: string, body?: unknown): Promise<CallResult> {
-  const makeSignal = deps.makeSignal ?? ((ms: number) => AbortSignal.timeout(ms));
-  const signal = makeSignal(SHORT_TIMEOUT_MS);
+  const signal = (deps.makeSignal ?? createSignalScope().makeSignal)(SHORT_TIMEOUT_MS);
+  let response: Response | undefined;
   try {
     const init: LiveInit = { method, headers: buildRequestHeaders(apiKey), signal, redirect: "error" };
     if (body !== undefined) init.body = JSON.stringify(body);
-    const response = await deps.send(url, init);
+    response = await deps.send(url, init);
     const text = await readLimited(response, ERROR_BODY_LIMIT);
     return { kind: "http", status: response.status, text };
   } catch (error) {
     return { kind: "net", reason: isTimeoutLike(error, signal) ? "timeout" : "network_error" };
+  } finally {
+    discardBody(response);
   }
 }
 
@@ -406,9 +456,11 @@ async function step3(deps: LiveDeps, r: Reporter, apiKey: string, safeWrite: (re
 
   // 包一層 send：把原始回應存起來，其餘完全交給正式的 createGeminiModel 處理
   let captured: { status: number; text: string } | null = null;
+  let original: Response | undefined;
   const recording: Send = async (url, init) => {
     safeWrite("raw/step3-request.json", init.body);
     const response = await deps.send(url, init);
+    original = response;
     try {
       const text = await readLimited(response.clone(), SAMPLE_BODY_LIMIT);
       captured = { status: response.status, text };
@@ -419,7 +471,12 @@ async function step3(deps: LiveDeps, r: Reporter, apiKey: string, safeWrite: (re
   };
 
   const client = createGeminiModel({ apiKey, model, send: recording, timeoutMs: REQUEST_TIMEOUT_MS, makeSignal: deps.makeSignal });
-  const outcome = await client.call(request);
+  let outcome;
+  try {
+    outcome = await client.call(request);
+  } finally {
+    discardBody(original);
+  }
 
   const wrapper = captured as { status: number; text: string } | null;
   if (wrapper !== null) {
@@ -475,7 +532,18 @@ async function step3(deps: LiveDeps, r: Reporter, apiKey: string, safeWrite: (re
 
 export const STEPS = ["step1", "step2", "step3"] as const;
 
-export async function runStep(step: string | undefined, deps: LiveDeps): Promise<ExitCode> {
+export async function runStep(step: string | undefined, input: LiveDeps): Promise<ExitCode> {
+  // 逾時用的計時器由這裡建立，不論怎麼結束都會清除，所以不會有東西讓程式無法自然結束
+  const scope = createSignalScope(input.timers);
+  const deps: LiveDeps = { ...input, makeSignal: input.makeSignal ?? scope.makeSignal };
+  try {
+    return await dispatch(step, deps);
+  } finally {
+    scope.dispose();
+  }
+}
+
+async function dispatch(step: string | undefined, deps: LiveDeps): Promise<ExitCode> {
   const rawKey = deps.env["GEMINI_API_KEY"];
   const apiKey = validApiKey(rawKey) ? rawKey : undefined;
   const reporter = createReporter(deps.out, apiKey);

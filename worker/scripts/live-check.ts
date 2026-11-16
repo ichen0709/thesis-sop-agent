@@ -52,17 +52,21 @@ async function main(): Promise<number> {
   });
 }
 
-// 只有「直接執行這個檔案」才會跑；被匯入時什麼都不做
+// 只有「直接執行這個檔案」才會跑；被匯入時什麼都不做。
+// 結束方式：只設定 process.exitCode，讓事件迴圈自然結束，不呼叫 process.exit()。
+// 原因：在 Windows 上，連線與計時器還沒關就 process.exit()，Node 結束時可能出現 libuv 斷言
+// （Assertion failed: !(handle->flags & UV_HANDLE_CLOSING), src\win\async.c）。
+// runStep 結束前已經清掉自己建立的計時器、取消沒讀完的回應本文，所以事件迴圈很快就會空。
 const isEntry = process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isEntry) {
   const bail = () => {
     process.stdout.write("[失敗] reason=unexpected_error（為避免外洩，不顯示內容）\n");
-    process.exit(1);
+    process.exitCode = 1;
   };
   process.on("uncaughtException", bail);
   process.on("unhandledRejection", bail);
   main().then(
-    (code) => process.exit(code),
+    (code) => void (process.exitCode = code),
     bail,
   );
 }

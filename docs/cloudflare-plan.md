@@ -274,6 +274,19 @@ npx.cmd tsx --env-file=.dev.vars scripts/live-check.ts step3 --yes
 **隔離規則（有測試）：** `live-check.ts` 不被 Vitest 執行也不被任何測試匯入；離線測試只用假的 `send`，不碰網路也不讀 `.dev.vars`；
 `src/` 不匯入 `scripts/`；`package.json` 沒有任何指令提到它，也沒有 pre／post／install／prepare 這類生命週期指令；`tsc --noEmit` 只編譯不執行。
 
+**結束方式（修正 Windows 的 libuv 斷言）：** 第一次執行第 1 步時，程式結束時出現
+`Assertion failed: !(handle->flags & UV_HANDLE_CLOSING), file src\win\async.c, line 94`。原因（依機制推斷，沒能在本機重現，
+待下一次真實執行確認）：`live-check.ts` 在請求完成後直接呼叫 `process.exit()`，這時 Node 內建 `fetch` 的連線與
+`AbortSignal.timeout` 的計時器控制代碼還沒關，在 Windows 上強制結束會撞到 libuv 的內部檢查。
+修正（不用延遲或 `setTimeout` 碰運氣）：
+
+- `live-check.ts` 只設定 `process.exitCode`，不呼叫 `process.exit()`，讓事件迴圈自然結束。
+- 逾時不再用 `AbortSignal.timeout`，改由 `createSignalScope` 自己建立計時器，`runStep` 的 `finally` 一定清除。
+- 回應本文不論讀完、超過上限或出錯，都取消沒讀完的串流（不 `await` 取消：tee 出來的分支要等另一分支也取消才會完成，等了會卡死）。
+- 副作用：自然結束時，Node 內建 `fetch` 的 keep-alive 連線會閒置到逾時才關，所以輸出之後可能還要等約 3 秒才回到提示字元。這是預期的，不是卡住。
+- 離線測試（`test/live-exit.test.ts`）：用會記帳的計時器與會記帳的回應本文，確認每個步驟的每種結果結束時沒有遺留的計時器或未結束的串流，
+  結束碼 0（成功）、1（失敗）、2（沒金鑰、沒加 `--yes`、步驟不對）正確；`test/live-isolation.test.ts` 確認進入點沒有 `process.exit()`。
+
 **原始樣本與去識別：**
 
 - 原始請求與回應存在 `worker/.live-samples/raw/`（整個 `worker/.live-samples/` 被 git 忽略）。`.claude/settings.json` 新增 deny 規則，
