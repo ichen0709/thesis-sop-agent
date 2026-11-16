@@ -159,7 +159,7 @@
 ## 10. 尚未確認（不要當成已知）
 
 - 免費層的 RPM／TPM／RPD 數字（使用者提供）。
-- Interactions API 的實際回應格式：階段 1 的假樣本依官方範例手寫，**待第一次真實呼叫的樣本取代**。
+- Interactions API 的實際回應格式：**成功回應已由階段 5 第 3 步的真實樣本核對（見第 16 節）**；錯誤本文的格式仍未取得真實樣本（見第 16 節）。
 - 結構化輸出與 `thinking_level` 是否能並用、schema 是否被接受（文件沒有明講，階段 5 實測）。
 - Interactions API 在文件中同時被標為 GA 與 Beta。
 - `countTokens` 是否免費、是否計入每日次數（文件沒寫）。
@@ -322,3 +322,36 @@ npx.cmd tsx --env-file=.dev.vars scripts/live-check.ts step3 --yes
 
 失敗時的輸出：沒有金鑰是 `[金鑰] state=missing`（結束碼 2，不送請求）；金鑰無效是 `result=failed http=400／403 mapped=… google_code=…`
 （Google 實際回哪一個，官方沒寫）；網路被擋是 `network=network_error`；逾時是 `network=timeout`；額度是 `http=429` 加 `google_code=rate_limit_exceeded` 或 `quota_exceeded`。
+
+## 16. 階段 5 第 3 步的結果與樣本替換
+
+**結果（使用者實測，模型 `gemini-3.5-flash-lite`）：** HTTP 200；`schema_ok`、`verify_ok` 皆為 true；`answer_status` 為 `answered`，引用 1 筆；
+輸入 637 token、輸出 291 token、思考 0 token（合計 928）。這證明 `response_format`（JSON schema）加 `thinking_level: low` 加 `store: false` 同時送是被接受的。
+
+**樣本替換：** 去識別後的真實回應存成 `worker/test/fixtures/gemini-interaction.sample.json`，原來的 `gemini-interaction.PLACEHOLDER…` 假樣本已刪除。
+去識別是 `live-lib.ts` 的 `deidentify` 產生的結果，樣本檔與 `.live-samples/clean/step3-interaction.json` 逐位元組相同（沒有手改）：
+`created`、`updated`、`signature`、`modality` 的字串換成 `<string:字數>`，其餘欄位、型別、列舉值與用量數字都是原樣；模型輸出文字保留（問題與文件都是虛構的）。
+測試改成「repo 裡不得再有名稱含 `PLACEHOLDER` 的成功回應樣本」。
+
+**與手寫假樣本的差異（以真實樣本為準）：**
+
+| 項目 | 手寫假樣本（推測） | 真實樣本 | 對 `parseInteractionResponse` 的影響 |
+|---|---|---|---|
+| `id` | 有 | **沒有**（`store: false` 時不回傳） | 無。`id` 本來就是選填。 |
+| `thought` 步驟 | `signature` 加 `summary[{type, text}]` | **只有 `type` 與 `signature`**，沒有 `summary` | 無。我們只取 `model_output` 的文字，不讀 `thought`。 |
+| 步驟類型 | `thought`、`model_output` | 相同（沒有 `user_input` 回聲） | 無。 |
+| `status` | `completed` | `completed` | 無。 |
+| `usage` 欄位 | `total_cached_tokens`、`total_input_tokens`、`total_output_tokens`、`total_thought_tokens`、`total_tokens`、`total_tool_use_tokens` | 這六個都在，**另多** `initial_input_tokens`、`input_tokens_by_modality[{modality, tokens}]` | 無。我們只讀 `total_input_tokens`、`total_output_tokens`、`total_thought_tokens`；多的欄位被忽略（`looseObject`）。 |
+| `service_tier` | 無 | `standard` | 無。未知欄位忽略。 |
+| `model` | `gemini-3.6-flash` | `gemini-3.5-flash-lite` | 無。 |
+| 思考 token | 120（推測） | **0**，但仍有一個 `thought` 步驟（只有簽章） | 無。`thought_tokens` 為 0 是合法值，不是缺漏。 |
+| 模型輸出文字 | 單行 JSON | 有換行與縮排的 JSON 字串 | 無。`parseModelResponse` 本來就接受任何合法 JSON；測試確認含換行的文字可通過 zod。 |
+| 其他欄位 | `_NOTE`、`created`、`updated`、`object` | `created`、`updated`、`object` | 無。 |
+
+結論：所有差異都落在我們不讀的欄位，`parseInteractionResponse` 與其 zod 不需要修改；只有測試裡寫死的數字（用量 637／291／0）與「樣本檔名含 PLACEHOLDER」的檢查需要更新。
+
+**錯誤本文的樣本仍是假的：** 這次沒有取得真實的錯誤本文（沒有做第 3b 步，步驟 3 也沒有出錯）。`worker/test/fixtures/gemini-error.PLACEHOLDER.待第一次真實呼叫的樣本取代.json`
+維持原樣，名稱與 `_NOTE` 都標明是假的。因此「錯誤代碼的位置與大小寫」（`error.code` 是 snake_case 字串、`error.status` 是大寫列舉）仍是依官方文件的假設，
+尚未用真實錯誤驗證。下次若自然遇到錯誤（步驟 3 失敗時會自動存成 `clean/step3-error.json`），再用同樣流程替換。
+
+**仍未確認：** 真實的錯誤本文格式；安全過濾在 `failed` 狀態時是否以 `errors` 陣列呈現；`countTokens` 與 Interactions 的 `input` 格式是否一致（步驟 2 用 `contents` 近似）；穩定度（約 100 次實測，下一輪）。

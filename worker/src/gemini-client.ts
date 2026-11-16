@@ -12,7 +12,8 @@
 // 回應格式的依據：官方 Create Interaction 參考頁的範例回應與錯誤格式
 // （https://aistudio.google.com/api-reference/interactions-api/create-interaction.md、
 //  https://aistudio.google.com/docs/api-errors.md）。
-// 還沒有用真實呼叫的樣本核對過；test/fixtures 裡的樣本是手寫的，待第一次真實呼叫的樣本取代。
+// 成功回應已用階段 5 第 3 步的真實樣本核對（test/fixtures/gemini-interaction.sample.json，去識別後）；
+// 錯誤本文的樣本仍是手寫的（gemini-error.PLACEHOLDER…），待取得真實的錯誤樣本後取代。
 
 import { z } from "zod";
 import type { ModelClient, ModelFailureCode, ModelOutcome, ModelRequest, ModelResult, ModelUsage } from "./model";

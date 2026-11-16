@@ -117,7 +117,7 @@ describe("請求（攔截實際送出的內容）", () => {
     const { outcome } = await intercept();
     expect(outcome.kind).toBe("ok");
     if (outcome.kind === "ok") {
-      expect(outcome.usage).toEqual({ input_tokens: 1500, output_tokens: 300, thought_tokens: 120 });
+      expect(outcome.usage).toEqual({ input_tokens: 637, output_tokens: 291, thought_tokens: 0 });
       expect(JSON.parse(outcome.text).status).toBe("answered");
     }
   });

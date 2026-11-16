@@ -35,7 +35,7 @@ export function json(body: unknown, status = 200, headers: Record<string, string
 
 const FIXTURES = new URL("./fixtures/", import.meta.url);
 
-/** 讀 test/fixtures 裡檔名以 prefix 開頭的樣本（假樣本，待第一次真實呼叫的樣本取代）。 */
+/** 讀 test/fixtures 裡檔名以 prefix 開頭的樣本（成功回應是真實樣本；錯誤本文仍是假樣本，檔名含 PLACEHOLDER）。 */
 export function fixture(prefix: string): Record<string, any> {
   const name = readdirSync(FIXTURES).find((n) => n.startsWith(prefix));
   if (name === undefined) throw new Error("找不到樣本 " + prefix);

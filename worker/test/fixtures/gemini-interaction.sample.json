@@ -1,0 +1,38 @@
+{
+  "status": "completed",
+  "usage": {
+    "total_tokens": 928,
+    "total_input_tokens": 637,
+    "input_tokens_by_modality": [
+      {
+        "modality": "<string:4>",
+        "tokens": 637
+      }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 291,
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 0,
+    "initial_input_tokens": 637
+  },
+  "created": "<string:20>",
+  "updated": "<string:20>",
+  "service_tier": "standard",
+  "steps": [
+    {
+      "signature": "<string:132>",
+      "type": "thought"
+    },
+    {
+      "content": [
+        {
+          "text": "{\n  \"status\": \"answered\",\n  \"answer\": \"口試申請應於口試日前 14 日內，備妥相關文件送交系辦。\",\n  \"next_steps\": [\n    {\n      \"text\": \"備妥口試申請表與論文初稿，於口試日前 14 日內送交系辦。\",\n      \"cite\": [\n        0\n      ]\n    }\n  ],\n  \"forms\": [\n    {\n      \"text\": \"口試申請表\",\n      \"cite\": [\n        0\n      ]\n    }\n  ],\n  \"deadlines\": [\n    {\n      \"text\": \"口試申請應於口試日前 14 日內\",\n      \"cite\": [\n        0\n      ],\n      \"term\": null\n    }\n  ],\n  \"contacts\": [],\n  \"citations\": [\n    {\n      \"doc_id\": \"live-fake-sop\",\n      \"version_date\": \"2025-09-01\",\n      \"quote\": \"口試申請應於口試日前 14 日內，備妥下列文件，送交系辦：(1) 口試申請表 (2) 論文初稿。\"\n    }\n  ]\n}",
+          "type": "text"
+        }
+      ],
+      "type": "model_output"
+    }
+  ],
+  "object": "interaction",
+  "model": "gemini-3.5-flash-lite"
+}

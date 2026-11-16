@@ -1,42 +1,87 @@
 // gemini-client.ts 的測試：回應的 zod 解析，與回應用的 JSON schema。
-// 階段 1 不呼叫任何真實 API；所有輸入都是手寫的假資料。
+// 成功回應的樣本是階段 5 第 3 步取得的真實回應（去識別後）；錯誤本文的樣本仍是手寫的假樣本。
 
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { buildResponseSchema, parseInteractionResponse } from "../src/gemini-client";
 import { parseModelResponse } from "../src/schema";
 
 const FIXTURE_DIR = new URL("./fixtures/", import.meta.url);
-const PLACEHOLDER_NAME = readdirSync(FIXTURE_DIR).find((n) => n.startsWith("gemini-interaction."))!;
-const sample = (): Record<string, any> => JSON.parse(readFileSync(new URL(PLACEHOLDER_NAME, FIXTURE_DIR), "utf-8"));
+const SAMPLE_NAME = readdirSync(FIXTURE_DIR).find((n) => n.startsWith("gemini-interaction."))!;
+const sample = (): Record<string, any> => JSON.parse(readFileSync(new URL(SAMPLE_NAME, FIXTURE_DIR), "utf-8"));
+
+function walkNames(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    if (name === "node_modules" || name === ".live-samples" || name === ".git" || name === ".wrangler") continue;
+    const full = path.join(dir, name);
+    if (statSync(full).isDirectory()) walkNames(full, out);
+    else out.push(name);
+  }
+  return out;
+}
 
 function withSteps(steps: unknown[], status = "completed") {
   return { id: "x", status, steps };
 }
 const text = (t: string) => ({ type: "model_output", content: [{ type: "text", text: t }] });
 
-describe("假樣本（待第一次真實呼叫的樣本取代）", () => {
-  it("檔名與內容都標明是待取代的假樣本", () => {
-    expect(PLACEHOLDER_NAME).toContain("PLACEHOLDER");
-    expect(PLACEHOLDER_NAME).toContain("待第一次真實呼叫的樣本取代");
-    expect(sample()["_NOTE"]).toContain("待第一次真實呼叫的樣本取代");
-    expect(sample()["id"]).toContain("PLACEHOLDER");
+describe("真實樣本（階段 5 第 3 步取得，已去識別）", () => {
+  it("檔名不含 PLACEHOLDER；repo 裡不得再有名稱含 PLACEHOLDER 的成功回應樣本", () => {
+    expect(SAMPLE_NAME).toBe("gemini-interaction.sample.json");
+    const root = fileURLToPath(new URL("../../", import.meta.url));
+    const offenders = walkNames(root).filter((n) => n.includes("PLACEHOLDER") && /interaction/i.test(n));
+    expect(offenders).toEqual([]);
   });
 
-  it("能解析成 ok，文字只取 model_output（不取 thought）", () => {
+  it("錯誤本文的樣本仍是假的（這次沒有取得真實錯誤樣本），所以名稱還保留 PLACEHOLDER", () => {
+    const names = readdirSync(FIXTURE_DIR).filter((n) => n.startsWith("gemini-error."));
+    expect(names).toHaveLength(1);
+    expect(names[0]).toContain("PLACEHOLDER");
+    expect(JSON.parse(readFileSync(new URL(names[0]!, FIXTURE_DIR), "utf-8"))["_NOTE"]).toContain("待第一次真實呼叫的樣本取代");
+  });
+
+  it("結構與假樣本的推測不同之處，都以真實樣本為準：沒有 id、thought 步驟只有簽章、usage 多了兩個欄位", () => {
+    const s = sample();
+    expect(s["_NOTE"]).toBeUndefined();
+    expect(s["status"]).toBe("completed");
+    expect(s["object"]).toBe("interaction");
+    expect(s["model"]).toBe("gemini-3.5-flash-lite");
+    expect(s["service_tier"]).toBe("standard");
+    expect("id" in s).toBe(false); // store:false 時回應沒有 id
+    expect(s["steps"].map((x: { type: string }) => x.type)).toEqual(["thought", "model_output"]);
+    expect(Object.keys(s["steps"][0]).sort()).toEqual(["signature", "type"]); // 沒有 summary
+    expect(Object.keys(s["usage"]).sort()).toEqual([
+      "initial_input_tokens", "input_tokens_by_modality", "total_cached_tokens", "total_input_tokens",
+      "total_output_tokens", "total_thought_tokens", "total_tokens", "total_tool_use_tokens",
+    ]);
+    expect(s["usage"]["total_tokens"]).toBe(928);
+  });
+
+  it("去識別的痕跡：id 類字串都換成 <string:字數>，不含任何金鑰樣式", () => {
+    const raw = readFileSync(new URL(SAMPLE_NAME, FIXTURE_DIR), "utf-8");
+    expect(sample()["created"]).toMatch(/^<string:\d+>$/);
+    expect(sample()["steps"][0]["signature"]).toMatch(/^<string:\d+>$/);
+    expect(raw).not.toMatch(/AIza[0-9A-Za-z_-]{10,}/);
+  });
+
+  it("能解析成 ok，文字只取 model_output（不取 thought），用量取 total_* 三個欄位", () => {
     const result = parseInteractionResponse(sample());
     expect(result.kind).toBe("ok");
     if (result.kind !== "ok") return;
-    expect(result.text).not.toContain("假的思考摘要");
-    expect(result.usage).toEqual({ input_tokens: 1500, output_tokens: 300, thought_tokens: 120 });
+    expect(result.text.startsWith("{")).toBe(true);
+    expect(result.usage).toEqual({ input_tokens: 637, output_tokens: 291, thought_tokens: 0 });
   });
 
-  it("取出的文字是合法的 ModelResponse", () => {
+  it("取出的文字是合法的 ModelResponse（模型輸出的 JSON 有換行縮排，zod 照樣通過）", () => {
     const result = parseInteractionResponse(sample());
     if (result.kind !== "ok") throw new Error("樣本應該解析成 ok");
+    expect(result.text).toContain("\n");
     const response = parseModelResponse(result.text);
     expect(response.status).toBe("answered");
     expect(response.citations).toHaveLength(1);
+    expect(response.deadlines[0]?.term).toBeNull();
   });
 });
 
