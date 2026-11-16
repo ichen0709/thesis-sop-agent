@@ -1,6 +1,6 @@
 // Worker 的環境（bindings 與非機密變數）與設定解析。
 // 型別自己定義，不引入 @cloudflare/workers-types：測試在 Node 裡用替身，不需要 Workers 的型別套件。
-// 注意：這裡沒有任何「使用假模型」的開關；階段 3 也還沒有任何金鑰欄位（階段 4 才加）。
+// 注意：這裡沒有任何「使用假模型」的開關。
 
 export interface RateLimiter {
   limit(options: { key: string }): Promise<{ success: boolean }>;
@@ -27,6 +27,10 @@ export interface Env {
   ACCESS_LOCAL_BYPASS?: string;
   MAX_QUESTION_CHARS?: string;
   MAX_BODY_BYTES?: string;
+  /** 密鑰（Worker secret，或本機的 .dev.vars）。只有 gemini-env.ts 會讀它。 */
+  GEMINI_API_KEY?: string;
+  /** 非機密：模型名稱，預設 gemini-3.5-flash-lite。 */
+  GEMINI_MODEL?: string;
 }
 
 export const LOCAL_BYPASS_VALUE = "local-dev-only";

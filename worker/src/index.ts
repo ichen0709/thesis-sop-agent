@@ -1,30 +1,33 @@
 // 正式進入點：用建置時打包的文件庫與階段選單，組出處理函式。
 //
-// 階段 3 的模型是 null：問答會回「無法回答」並記 config_missing，不會呼叫任何 API，
-// 即使環境裡已經有金鑰。真正的 Gemini 客戶端在階段 4 才接上。
+// 模型從環境組出來（gemini-env.ts）：沒有合格的金鑰就是 null，問答會回「無法回答」並記 config_missing。
+// 處理函式在第一個請求時才建立（env 要到請求時才拿得到），之後在這個 isolate 內重複使用。
 // 這裡沒有任何「用假模型」的開關或環境變數。
 
 import { AccessVerifier } from "./access";
 import { type Env } from "./env";
+import { modelFromEnv } from "./gemini-env";
 import { CONTACT, STAGES } from "./generated/data";
 import { LIBRARY } from "./generated/library";
 import { createHandler } from "./handler";
 
-// 取得 Access 公鑰是唯一的對外連線。傳入 fetch 的「參考」（綁定 globalThis，避免 Workers 的 this 錯誤），
-// 讓 access.ts 自己不直接碰網路，也方便測試替換。
-const access = new AccessVerifier({ http: fetch.bind(globalThis) });
+// 對外連線只有兩處：取得 Access 公鑰、呼叫 Gemini。兩邊用同一個網路函式的「參考」
+// （綁定 globalThis，避免 Workers 的 this 錯誤），access.ts 與 gemini-client.ts 自己都不直接碰網路，也方便測試替換。
+const http = fetch.bind(globalThis);
+const access = new AccessVerifier({ http });
 
-const handle = createHandler({
-  library: LIBRARY,
-  stages: STAGES,
-  contact: CONTACT,
-  model: null,
-  access,
-  logSink: (line) => console.log(line),
-});
+let handle: ((request: Request, env: Env) => Promise<Response>) | undefined;
 
 export default {
   fetch(request: Request, env: Env): Promise<Response> {
+    handle ??= createHandler({
+      library: LIBRARY,
+      stages: STAGES,
+      contact: CONTACT,
+      model: modelFromEnv(env, http),
+      access,
+      logSink: (line) => console.log(line),
+    });
     return handle(request, env);
   },
 };

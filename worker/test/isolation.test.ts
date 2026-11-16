@@ -147,9 +147,26 @@ describe("正式程式不直接對外連線", () => {
     expect(hits).toEqual([]);
   });
 
-  it("src/ 找不到 Google 的 API 網域（連註解都沒有）", () => {
-    const hits = Object.entries(files).filter(([, text]) => GOOGLE_API_DOMAIN.test(text)).map(([name]) => name);
-    expect(hits).toEqual([]);
+  // 階段 4 修改（收緊）：原本是「src/ 任何地方都找不到 Google 的 API 網域」。
+  // 現在改成「只能出現在 gemini-client.ts，而且 generativelanguage 與 googleapis.com 各恰好一次」，其他檔案仍是 0。
+  it("Google 的 API 網域只出現在 gemini-client.ts，generativelanguage 與 googleapis.com 各恰好一次（其他檔案連註解都沒有）", () => {
+    const counts = Object.fromEntries(
+      Object.entries(files).map(([name, text]) => [
+        name,
+        { host: (text.match(/generativelanguage/gi) ?? []).length, domain: (text.match(/googleapis\.com/gi) ?? []).length },
+      ]),
+    );
+    const others = Object.entries(counts)
+      .filter(([name, c]) => name !== "gemini-client.ts" && c.host + c.domain > 0)
+      .map(([name]) => name);
+    expect(others).toEqual([]);
+    expect(counts["gemini-client.ts"]).toEqual({ host: 1, domain: 1 });
+  });
+
+  // 階段 4 新增：對外連線全靠傳進來的 send，gemini-client.ts 自己沒有任何 fetch 字樣（白名單維持 0）。
+  it("gemini-client.ts 沒有任何 fetch 字樣，而且恰好一處 send( 呼叫", () => {
+    expect(countFetch(files["gemini-client.ts"]!)).toEqual({ word: 0, call: 0, bind: 0 });
+    expect(codeOnly(files["gemini-client.ts"]!).match(/\bsend\s*\(/g) ?? []).toHaveLength(1);
   });
 
   describe("掃描器本身有效：抓得到違規", () => {

@@ -1,0 +1,7 @@
+{
+  "_NOTE": "【待第一次真實呼叫的樣本取代】這是手寫的假的錯誤回應，不是真實 API 的回應。格式依據官方 api-errors 頁的說明：最外層是 error 物件，裡面有 snake_case 的 code 與給人看的 message。第一次真實呼叫（階段 5，故意用無效金鑰）後，請用真實回應（去識別）取代本檔，並重跑 gemini 的測試。",
+  "error": {
+    "code": "invalid_request",
+    "message": "（假的錯誤訊息 PLACEHOLDER，程式不會讀它）"
+  }
+}

@@ -122,11 +122,22 @@ describe("正式設定的打包輸出（wrangler deploy --dry-run）", () => {
     expect(hits).toEqual([]);
   });
 
-  it("打包裡沒有任何金鑰的名稱或對外的 Google API 網域（階段 3 還沒有接上任何 API）", (ctx) => {
+  // 階段 4 修改（收緊）：原本是「打包裡完全沒有這些字」。現在改成「只能出現在哪一段、各出現幾次」。
+  // 只看打包後的 JS（不看 sourcemap：它會帶著原始碼的註解，次數會不準）。
+  it("Google 的 API 網域與金鑰標頭只在 src/gemini-client.ts 那一段、各恰好一次；GEMINI_API_KEY 只在 src/gemini-env.ts 那一段、恰好一次", (ctx) => {
     skipIfLoginNeeded(ctx);
-    for (const word of ["GEMINI_API_KEY", "googleapis.com", "generativelanguage", "x-goog-api-key"]) {
-      for (const f of run.files) expect(f.text.includes(word), `${word} 出現在 ${f.name}`).toBe(false);
-    }
+    const where = (word: string) => {
+      const out: [string, number][] = [];
+      for (const [name, text] of sections(bundle().text)) {
+        const n = text.split(word).length - 1;
+        if (n > 0) out.push([name, n]);
+      }
+      return out;
+    };
+    expect(where("generativelanguage")).toEqual([["src/gemini-client.ts", 1]]);
+    expect(where("googleapis.com")).toEqual([["src/gemini-client.ts", 1]]);
+    expect(where("x-goog-api-key")).toEqual([["src/gemini-client.ts", 1]]);
+    expect(where("GEMINI_API_KEY")).toEqual([["src/gemini-env.ts", 1]]);
   });
 
   it("wrangler 的輸出也沒有提到示範設定", (ctx) => {

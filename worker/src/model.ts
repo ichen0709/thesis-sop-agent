@@ -29,7 +29,8 @@ export type ModelFailureCode =
   | "api_rate_limited"
   | "api_quota_exceeded"
   | "api_error"
-  | "safety_blocked";
+  | "safety_blocked"
+  | "recitation_blocked";
 
 export interface ModelFailure {
   kind: "error";

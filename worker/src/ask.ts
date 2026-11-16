@@ -97,7 +97,9 @@ export async function ask(deps: AskDeps, question: string, stage: string | null)
 
     if (outcome.kind === "error") {
       note(outcome.code);
-      return outcome.code === "safety_blocked" ? messageCard("out_of_scope", deps.contact) : unavailable();
+      if (outcome.code === "safety_blocked") return messageCard("out_of_scope", deps.contact);
+      if (outcome.code === "recitation_blocked") return noInfo(); // 疑似照抄的攔截：不是安全問題，顯示查不到卡
+      return unavailable();
     }
     if (outcome.kind === "failed") {
       note("api_error");

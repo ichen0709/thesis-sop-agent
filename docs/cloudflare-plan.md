@@ -1,6 +1,6 @@
 # Cloudflare Worker 版計畫
 
-> 狀態：進行中（階段 1 完成，等待驗證）。本文件記錄已經定案的決定，供之後查閱。
+> 狀態：進行中（階段 4 完成，等待驗證）。本文件記錄已經定案的決定，供之後查閱。
 > 完整的 `requirements.md`、`architecture.md` 更新留到階段 6；在那之前以本文件為準。
 > 本文件不含任何金鑰或有值的設定。
 
@@ -42,7 +42,12 @@
 
 ## 3. 模型
 
-- 預設：`gemini-3.6-flash`（官方標為穩定、免費層可用）。備選：`gemini-3.5-flash-lite`。階段 5 實測後再調整。
+- 預設：`gemini-3.5-flash-lite`（官方標為穩定；免費層每分鐘 15 次、每天 500 次、每分鐘 250K token）。備選：`gemini-3.6-flash`。階段 5 實測後再調整。
+- **為什麼不用 `gemini-3.6-flash` 當預設：** 它的免費層每分鐘 5 次、**每天只有 20 次**（AI Studio 顯示），不適合當預設；只用在少量對照與 4 題 e2e。
+- **`thinking_level`：** 官方 thinking 頁（https://ai.google.dev/gemini-api/docs/thinking，現導向 https://aistudio.google.com/docs/thinking）列出 `gemini-3.5-flash-lite` 與 `gemini-3.6-flash`
+  都接受 `minimal`、`low`、`medium`、`high`（`xhigh` 只有 `gemini-4-hydrogen`）。預設值：3.6 Flash 為 `medium`，3.5 Flash-Lite 為 `minimal`。官方沒有「完全關閉」的值，最接近的是 `minimal`。
+  所以送 `low` 是被文件接受的；但對 3.5 Flash-Lite 來說 `low` 比它的預設更高（較多思考 token）。是否改成 `minimal`，階段 5 實測後由使用者決定。
+  （官方模型頁只標示 3.5 Flash-Lite 支援 thinking 與結構化輸出，沒有列出等級；等級的依據是 thinking 頁。真實呼叫是否接受，階段 5 確認。）
 - 避開：`gemini-2.5-*`（2026-12-01 起被轉向）。`gemini-3.8-flash` 是最新，但頁面沒有標穩定或預覽。
 - 單次輸入上限約 100 萬 token、輸出上限 65,536 token（官方模型頁）。
 - 實測重點：結構化輸出只保證語法，不保證 `quote` 真的逐字照抄；出處驗證很嚴，所以不穩會直接變成更多「查不到卡」。
@@ -50,37 +55,44 @@
 
 ## 4. 次數限制
 
-- 我們自己的限制必須低於免費層上限。免費層的 RPM／TPM／RPD **官方文件沒有公開**，只能在 AI Studio 的
-  「View your active rate limits」看；搜尋到的第三方數字互相矛盾，不採用。
-- **暫定：** 每位使用者每分鐘 3 次，全站每分鐘 8 次（Workers 的 Rate Limiting binding；各資料中心各自計算，是近似值）。
-- 等使用者提供 AI Studio 的數字後調整：全站每分鐘次數不超過免費 RPM 的一半，且全站每分鐘次數乘上每次請求的
-  token 數不超過免費 TPM（我們每次送出整份文件，TPM 可能比 RPM 更早碰到上限）。
+- 我們自己的限制必須低於免費層上限。官方文件沒有公開免費層的數字，只能在 AI Studio 的「View your active rate limits」看。
+- **免費層（使用者從 AI Studio 取得，已更正）：** `gemini-3.5-flash-lite` 每分鐘 15 次、每天 500 次、每分鐘 250K token；`gemini-3.6-flash` 每分鐘 5 次、每天 20 次、每分鐘 250K token。
+- **現行設定（針對預設模型 gemini-3.5-flash-lite）：** 每位使用者每分鐘 3 次，全站每分鐘 8 次（Workers 的 Rate Limiting binding；各資料中心各自計算，是近似值）。
+  數字放在 `worker/wrangler.jsonc` 的 `ratelimits`（`USER_LIMITER` 3 次／60 秒、`GLOBAL_LIMITER` 8 次／60 秒）；測試確認全站次數低於免費 RPM（8 < 15）。
+  （階段 4 中途曾短暫改成 2 與 4，那是依據錯誤的額度數字；已改回 3 與 8。）
+- **若改用 `gemini-3.6-flash`（每分鐘 5 次、每天 20 次）：** 全站每分鐘次數要降到 4 以下（例如每位使用者 2 次、全站 4 次），而且每天 20 次很容易用完。
+- **每分鐘 token 也要顧：** 我們每次送出整份文件，全站每分鐘最多 8 次，所以每次請求的輸入要小於 250K ÷ 8 = 約 31,250 token。階段 5 用 `countTokens` 量真實文件，超過就先回報，不自行調整。
+- **每天 500 次（RPD）：** 全站每分鐘 8 次不能保證不超過每日 500 次；超過時 Google 回 429 `quota_exceeded`，畫面顯示「無法回答」。階段 5 的測試次數要算進這 500 次。
 - 不做每日計數、不做額度用完時自動換模型。每日額度（RPD）在太平洋時間午夜重置；用完時 Google 回 429，
   畫面顯示「無法回答」，只在畫面與紀錄觀察。
 - 我們的限制被觸發時，卡片文字為「提問太頻繁，請等約一分鐘再試」，下方附聯絡方式（沿用 `unavailable` 卡片類型，API 合約不變）。
 
 ## 5. 錯誤與卡片對應
 
-| Google 回應 | 學生看到 | 紀錄代號 |
+| Google 的回應 | 學生看到 | 紀錄代號（步驟） |
 |---|---|---|
-| 400 `safety`／`jailbreak`／`prohibited_content`／`blocklist` | 範圍外卡 | `safety_blocked` |
-| 400 `invalid_request`／`parameter_unknown`／`failed_precondition`、404 | 無法回答 | `api_error` |
-| 403 `permission_denied`（含金鑰不合法） | 無法回答 | `api_auth` |
-| 429 `rate_limit_exceeded`／`too_many_requests` | 無法回答 | `api_rate_limited` |
-| 429 `quota_exceeded`（每日） | 無法回答 | `api_quota_exceeded` |
-| 500、503、504、逾時 | 無法回答 | `api_error`／`timeout` |
-| 200 但 `status` 為 `incomplete`（用完輸出上限） | 查不到卡 | `max_tokens` |
-| 200 但 `status` 為 `failed` 或其他非完成狀態 | 無法回答 | `api_error` |
-| 200 完成，但沒有文字、不是合法 JSON、zod 驗證失敗 | 查不到卡 | `bad_format` |
-| 回應裡有非預期的步驟（例如函式呼叫） | 查不到卡 | `bad_format` |
-| 出處驗證沒過 | 查不到卡 | `verify_failed` |
-| 我們自己的每分鐘限制 | 無法回答（文字不同） | `rate_limited` |
+| 400，`error.code` 是 `safety`／`jailbreak`／`prohibited_content`／`blocklist`／`content_blocked` | 範圍外卡 | `safety_blocked`（`call_model`） |
+| 400，`error.code` 是 `recitation`（不算安全過濾） | 查不到卡 | `recitation_blocked`（`call_model`） |
+| 400 其他（`invalid_request`、`parameter_unknown`、`failed_precondition`、沒見過的代碼、本文看不懂）、404、其他 4xx／5xx | 無法回答 | `api_error` |
+| 401、403（只有 400 才看安全類代碼） | 無法回答 | `api_auth` |
+| 408、504、我們自己的 60 秒逾時（含讀本文時逾時） | 無法回答 | `timeout` |
+| 429，`rate_limit_exceeded`／`too_many_requests`／看不出來 | 無法回答 | `api_rate_limited` |
+| 429，`quota_exceeded`（每日額度） | 無法回答 | `api_quota_exceeded` |
+| 網路例外、重新導向被擋下、回應本文超過 2 MB 或讀取中斷 | 無法回答 | `api_error` |
+| 200 但 `status` 為 `incomplete`（用完 `max_output_tokens`） | 查不到卡 | `max_tokens`（`call_model`） |
+| 200 但 `status` 為 `failed`、`cancelled` 或其他非完成狀態 | 無法回答 | `api_error`（`call_model`） |
+| 200 完成，但沒有文字、本文不是 JSON、結構不對、zod 驗證失敗 | 查不到卡 | `bad_format`（`parse`） |
+| 200，回應裡有非預期的步驟（例如函式呼叫） | 查不到卡 | `bad_format`（`parse`） |
+| 出處驗證沒過 | 查不到卡 | `verify_failed`（`verify`） |
+| 我們自己的每分鐘限制 | 無法回答（文字「提問太頻繁，請等約一分鐘再試」） | `rate_limited`（`rate_limit`） |
 
-- 階段 1 已完成「回應 → 與供應商無關的結果」那一層（`parseInteractionResponse`）；HTTP 錯誤的對應是階段 4。
+- 錯誤本文只用 `error.code`（轉小寫、只取最後一段）在上面的清單裡挑選；`message` 一個字都不讀，也不轉述給學生或寫進紀錄。
+- 「無法回答」、「查不到」、「範圍外」三種卡片都附聯絡方式。
+- 回應解析（`parseInteractionResponse`）在階段 1 完成；HTTP 錯誤的對應、逾時與大小上限在階段 4 完成（見第 14 節）。
 - 紀錄只有時間、錯誤代號、失敗步驟，代號是固定列舉（`worker/src/applog.ts`），不記問題、階段、回答、設定值、例外訊息。
   代號：`timeout`、`bad_format`、`verify_failed`、`library_empty`、`bad_origin`、`over_budget`、`internal_error`、
   `term_not_in_document`、`term_not_a_semester`、`api_auth`、`api_rate_limited`、`api_quota_exceeded`、`api_error`、
-  `safety_blocked`、`max_tokens`、`rate_limited`、`access_denied`、`config_missing`。
+  `safety_blocked`、`recitation_blocked`、`max_tokens`、`rate_limited`、`access_denied`、`access_unavailable`、`config_missing`。
   步驟：`select_docs`、`call_model`、`parse`、`verify`、`request_check`、`access_check`、`rate_limit`。
 
 ## 6. 金鑰規則
@@ -127,14 +139,22 @@
 | 0 準備 | tag、branch、`.gitignore`、金鑰與 deny 規則、`CLAUDE.md` | 完成 |
 | 1 骨架與純邏輯 | `worker/` 骨架；移植標準化與驗證、prompt、schema、cards、contact、stages、selector、紀錄；Gemini 回應的 zod 與假樣本；與 pytest 共用的測試向量；本文件 | 完成（已 commit：84ef2e8） |
 | 2 文件庫打包 | 建置腳本、`generated/`、manifest；只打包可公開文件的檢查 | 完成（已 commit：8a2620e） |
-| 3 Worker 服務層（假模型） | fetch 處理、靜態檔、防護 1 到 5、次數限制、`AskService`、示範入口 | 完成，待驗證 |
-| 4 Gemini 串接（不消耗額度） | 請求組裝、HTTP 錯誤對應、哨兵金鑰測試 | 未開始 |
+| 3 Worker 服務層（假模型） | fetch 處理、靜態檔、防護 1 到 5、次數限制、`AskService`、示範入口 | 完成（已 commit：26d9462） |
+| 4 Gemini 串接（不消耗額度） | 請求組裝、HTTP 錯誤對應、逾時與大小上限、哨兵金鑰測試 | 完成，待驗證 |
 | 5 消耗免費額度的手動驗證 | 先 `countTokens` 量實際 token，再做穩定度實測；前置條件：使用者提供 AI Studio 的 RPM／TPM／RPD 並填好 `.dev.vars` | 未開始 |
 | 6 文件更新 | requirements、architecture、README、CLAUDE.md、資料處理聲明 | 未開始 |
 | 7 部署（等使用者說可以） | Access 設定、部署前清單、部署後檢查 | 未開始 |
 
 階段 5 每一步開始前先問使用者。階段 5 的步驟順序：先對真文件庫做 `countTokens`（量實際 token），再做穩定度實測；
 各步驟消耗的免費額度（請求次數與 token 量）在階段 5 開始前列給使用者確認。
+
+### 階段 5 的測試計畫（只是計畫，尚未實作）
+
+- **穩定度實測：** 用 `gemini-3.5-flash-lite`，約 100 次請求，一天內跑完（每天 500 次，全站每分鐘 8 次，所以要自己放慢速度，建議每分鐘不超過 6 次）。
+  題目沿用既有計畫：4 題 e2e 加 6 題偏重引用的題目，每題重複 5 次，再補足到約 100 次；比較 schema 通過率、出處驗證通過率、`incomplete` 比例。
+- **`gemini-3.6-flash`：** 只做 4 題 e2e 與少量題目（每天只有 20 次），分散在不同天，不在同一天用完。
+- 先做 `countTokens`（確認每次輸入小於約 31,250 token），再做穩定度實測；每個步驟開始前把預計請求次數與 token 量列給使用者確認。
+- 實測用的是使用者自己填在 `worker/.dev.vars` 的金鑰；Claude 不讀、不印。
 
 ## 10. 尚未確認（不要當成已知）
 
@@ -190,13 +210,35 @@
 - **本機免 Access（`ACCESS_LOCAL_BYPASS`）：** 變數值等於約定字串、`ALLOWED_HOSTS` 每一項都是 localhost 或 127.0.0.1、請求網址的主機也是本機，三者同時成立才生效；
   清單混入其他主機就不生效並記 `config_missing`。只有 `dev` 與 `dev:demo` 兩個指令會帶它（用 `--var`，連同只含 localhost 的 `ALLOWED_HOSTS`、`--ip 127.0.0.1`、`--port 8787`）；
   `wrangler.jsonc` 與 `.dev.vars.example` 不得含它的值（有測試）。
-- **次數限制：** Workers Rate Limiting binding，每位使用者每分鐘 3 次、全站每分鐘 8 次（近似值：以資料中心為單位各自計算、背景同步）。
+- **次數限制：** Workers Rate Limiting binding（近似值：以資料中心為單位各自計算、背景同步）。每位使用者 3 次、全站 8 次（見第 4 節；階段 4 中途曾短暫誤改成 2 與 4，已改回）。
   使用者 key 是信箱的 SHA-256；被限制時回 200 加 `unavailable` 卡（文字「提問太頻繁，請等約一分鐘再試」，附聯絡方式），記 `rate_limited`。
   binding 缺漏時寧可擋住（`config_missing`）。免費方案是否可用：官方查不到，階段 7 部署時確認；不能用時再議（傾向 Durable Object 加 Access 名單）。
 - **假模型只能靠注入：** 處理函式只認 `ModelClient` 介面；`src/` 與 `wrangler.jsonc` 沒有任何 fake／mock／stub／demo 或切換模型來源的變數（有測試掃描）。
-  階段 3 的正式進入點模型是 `null`，不呼叫任何 API。示範用的假模型在 `worker/demo/`，只有 `npm run dev:demo` 會用，正式打包輸出裡掃不到（有測試）。
+  階段 3 的正式進入點模型是 `null`（階段 4 起改由 `modelFromEnv` 組出，沒有合格金鑰時仍是 `null`）。示範用的假模型在 `worker/demo/`，只有 `npm run dev:demo` 會用，正式打包輸出裡掃不到（有測試）。
 - **紀錄：** 只有 `{time, error, step}`；從不直接呼叫 console（輸出經注入的函式）；測試確認問題、信箱、IP、Host／Origin 的值、token、文件標題、回答、引用片段、例外訊息都不會出現。
 - **前端：** 個資提示（`privacy_hint`）只在伺服器提供時才顯示，本機版（沒有這個欄位）完全不顯示。
 - **本機 `wrangler dev` 的已知差異：** 它的代理會把「主機等於本機代理」的 Origin 標頭改寫成內部網址（包含協定），所以本機看不到協定不符的情況，也會對無法解析的 Host 直接回純文字 500；
   這兩項由單元測試涵蓋，正式環境不經過這個代理。
 - **`/index.html`：** 靜態檔 binding 會回 307 導向 `/`（本機版是直接回 200）。
+
+## 14. 階段 4 的實作決定（Gemini 串接，不消耗額度）
+
+- **對外連線全靠傳進來的 `send`：** `gemini-client.ts` 不碰全域網路函式，程式裡恰好一處 `send(` 呼叫，`fetch` 字樣為 0（白名單維持 0，比「恰好一處」更嚴）；
+  `index.ts` 把已經存在的那個 `fetch.bind(globalThis)` 參考（Access 驗證器用的同一個）也交給它。測試傳入替身。
+- **請求：** `POST https://generativelanguage.googleapis.com/v1beta/interactions`；標頭剛好三個（`x-goog-api-key`、`Content-Type`、`Api-Revision`）；
+  本文剛好六個欄位（`model`、`system_instruction`、`input`、`generation_config`（只有 `max_output_tokens` 4096 與 `thinking_level` `low`）、`response_format`、`store: false`）；
+  `redirect: "error"`。測試攔截實際送出的內容，遞迴確認沒有任何不該送的欄位。
+- **金鑰：** 只有 `worker/src/gemini-env.ts` 讀 `env.GEMINI_API_KEY`（有測試確認恰好一處），只放進 `x-goog-api-key` 標頭。沒有、形狀不對（要可見 ASCII、1 到 200 字元）或模型名稱不合格（`gemini-` 開頭的小寫英數字、點、連字號）都視為沒有金鑰，模型為 `null`，不說明原因。
+  哨兵金鑰測試：在每一種情境（成功、每個 HTTP 錯誤、各種例外、本文中途出錯…）讓替身把哨兵混進各處，整串與任何連續 12 個字元都不得出現在回應、標頭、紀錄、console、模型結果或卡片。
+- **逾時與重試：** 60 秒，同一個 `AbortSignal` 管「送出請求」與「讀完本文」；不自動重試（失敗後 `send` 只被呼叫 1 次）。
+- **回應本文上限 2 MB：** 串流讀取，宣告的 `Content-Length` 超過就直接取消，累計超過就停止；視為 `api_error`。
+- **`recitation` 不算安全過濾：** 顯示查不到卡，紀錄 `recitation_blocked`（因為我們要求逐字引用文件，可能被誤觸發）。其他安全類代碼顯示範圍外卡。
+- **處理函式在第一個請求時才建立**（`env` 要到請求時才拿得到），之後在這個 isolate 內重複使用。
+- **修改了三個既有測試（只收緊，不放寬）：** `isolation.test.ts`（Google 網域改成「只能出現在 `gemini-client.ts`、各恰好一次」，另加 `send(` 恰好一處）、
+  `no-fake-switch.test.ts`（`Env` 鍵與 `vars` 清單各加金鑰與模型名稱；「模型是 null」改成「模型只有一個來源，各建立點次數固定」；另加「只有 `gemini-env.ts` 讀金鑰」）、
+  `bundle-production.test.ts`（打包裡的 Google 網域、金鑰標頭、金鑰名稱改成「只能出現在哪一段、各出現幾次」）。
+- **假樣本繼續使用：** 成功回應與錯誤回應都是手寫的假樣本，檔名與內容都標明「待第一次真實呼叫的樣本取代」。
+  階段 5 的替換流程：使用者自己跑最小真實呼叫並存下原始回應（不進 repo）→ 去識別（換掉 id、`signature`、時間戳與模型輸出內容，保留欄位結構與型別）→ 存成不含 `PLACEHOLDER` 的檔名並刪掉假樣本 →
+  重跑測試並修正 → 把測試裡「樣本檔名含 `PLACEHOLDER`」的檢查改成「repo 裡不得再有名稱含 `PLACEHOLDER` 的樣本」。錯誤本文的樣本用一把故意無效的金鑰取得（先問使用者）。
+- **注意：** 階段 4 之後，只要 `worker/.dev.vars` 有金鑰，`npm run dev` 的每一次提問都會真的呼叫 Google 並消耗免費額度（`npm run dev:demo` 不受影響）。階段 5 之前請不要填金鑰。
+- **仍未確認（階段 5 實測）：** 真實的回應與錯誤本文格式、`response_format` 搭配 `thinking_level` 與 `store: false` 是否被接受、安全過濾在 `failed` 狀態時是否以 `errors` 陣列呈現。

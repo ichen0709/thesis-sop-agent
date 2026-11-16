@@ -37,6 +37,8 @@ const ALLOWED_ENV_KEYS = [
   "ACCESS_TEAM_DOMAIN",
   "ALLOWED_HOSTS",
   "ASSETS",
+  "GEMINI_API_KEY", // 階段 4 新增：密鑰（只有 gemini-env.ts 讀）
+  "GEMINI_MODEL", // 階段 4 新增：非機密的模型名稱
   "GLOBAL_LIMITER",
   "MAX_BODY_BYTES",
   "MAX_QUESTION_CHARS",
@@ -72,7 +74,7 @@ describe("正式程式碼裡沒有「用假模型」的開關", () => {
 
   it("wrangler.jsonc 的 vars 只有允許的鍵", () => {
     const vars = Object.keys(JSON.parse(configText).vars).sort();
-    expect(vars).toEqual(["ACCESS_AUD", "ACCESS_TEAM_DOMAIN", "ALLOWED_HOSTS", "MAX_BODY_BYTES", "MAX_QUESTION_CHARS"]);
+    expect(vars).toEqual(["ACCESS_AUD", "ACCESS_TEAM_DOMAIN", "ALLOWED_HOSTS", "GEMINI_MODEL", "MAX_BODY_BYTES", "MAX_QUESTION_CHARS"]);
   });
 
   it("正式進入點是 src/index.ts，而且 src/ 沒有任何東西匯入 demo/", () => {
@@ -81,8 +83,22 @@ describe("正式程式碼裡沒有「用假模型」的開關", () => {
     expect(imports.filter((i) => /demo/i.test(i))).toEqual([]);
   });
 
-  it("index.ts 的模型在階段 3 是 null（還沒有接上任何真實客戶端）", () => {
-    expect(readFileSync(path.join(SRC, "index.ts"), "utf-8")).toMatch(/model:\s*null/);
+  // 階段 4 修改（收緊）：原本是「index.ts 的模型是 null」。現在改成「模型只能來自 modelFromEnv，各個建立點的次數固定」。
+  it("模型只有一個來源：index.ts 恰好一處 modelFromEnv(；createGeminiModel( 只在 gemini-env.ts 呼叫一次、gemini-client.ts 定義一次", () => {
+    const count = (name: string, pattern: RegExp) => (readFileSync(path.join(SRC, name), "utf-8").match(pattern) ?? []).length;
+    expect(count("index.ts", /modelFromEnv\(/g)).toBe(1);
+    expect(readFileSync(path.join(SRC, "index.ts"), "utf-8")).toMatch(/model:\s*modelFromEnv\(env,\s*http\)/);
+    const callers = files
+      .map((f) => [path.basename(f), (readFileSync(f, "utf-8").match(/createGeminiModel\(/g) ?? []).length] as const)
+      .filter(([, n]) => n > 0);
+    expect(callers).toEqual([["gemini-client.ts", 1], ["gemini-env.ts", 1]]);
+  });
+
+  it("GEMINI_API_KEY 只有 gemini-env.ts 讀取（恰好一處 env.GEMINI_API_KEY）", () => {
+    const readers = files
+      .map((f) => [path.basename(f), (readFileSync(f, "utf-8").match(/\benv\.GEMINI_API_KEY\b/g) ?? []).length] as const)
+      .filter(([, n]) => n > 0);
+    expect(readers).toEqual([["gemini-env.ts", 1]]);
   });
 
   it("模型只能經由 ModelClient 介面注入：handler 的相依裡有 model，沒有任何用環境變數挑模型的程式", () => {

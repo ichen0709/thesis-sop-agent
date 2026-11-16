@@ -96,7 +96,7 @@ describe("接到處理函式", () => {
     expect(env.USER_LIMITER.keys).toEqual([]);
   });
 
-  it("連續提問：超過上限的那一次開始被限制（用替身重現 3 次／分鐘）", async () => {
+  it("連續提問：超過上限的那一次開始被限制（用替身重現每位使用者 3 次／分鐘，針對 gemini-3.5-flash-lite）", async () => {
     const { handle } = setup();
     const results = [true, true, true, false, false];
     const env = makeEnv({ USER_LIMITER: limiter(results) });
