@@ -1,6 +1,6 @@
 # Cloudflare Worker 版計畫
 
-> 狀態：進行中（階段 4 完成，等待驗證）。本文件記錄已經定案的決定，供之後查閱。
+> 狀態：進行中（階段 4 已 commit；階段 5 的腳本與離線測試完成，等待你執行第 1 步）。本文件記錄已經定案的決定，供之後查閱。
 > 完整的 `requirements.md`、`architecture.md` 更新留到階段 6；在那之前以本文件為準。
 > 本文件不含任何金鑰或有值的設定。
 
@@ -141,7 +141,7 @@
 | 2 文件庫打包 | 建置腳本、`generated/`、manifest；只打包可公開文件的檢查 | 完成（已 commit：8a2620e） |
 | 3 Worker 服務層（假模型） | fetch 處理、靜態檔、防護 1 到 5、次數限制、`AskService`、示範入口 | 完成（已 commit：26d9462） |
 | 4 Gemini 串接（不消耗額度） | 請求組裝、HTTP 錯誤對應、逾時與大小上限、哨兵金鑰測試 | 完成，待驗證 |
-| 5 消耗免費額度的手動驗證 | 先 `countTokens` 量實際 token，再做穩定度實測；前置條件：使用者提供 AI Studio 的 RPM／TPM／RPD 並填好 `.dev.vars` | 未開始 |
+| 5 消耗免費額度的手動驗證 | 先 `countTokens` 量實際 token，再做穩定度實測；前置條件：使用者提供 AI Studio 的 RPM／TPM／RPD 並填好 `.dev.vars` | 腳本與離線測試完成；第 1 步待使用者執行 |
 | 6 文件更新 | requirements、architecture、README、CLAUDE.md、資料處理聲明 | 未開始 |
 | 7 部署（等使用者說可以） | Access 設定、部署前清單、部署後檢查 | 未開始 |
 
@@ -242,3 +242,70 @@
   重跑測試並修正 → 把測試裡「樣本檔名含 `PLACEHOLDER`」的檢查改成「repo 裡不得再有名稱含 `PLACEHOLDER` 的樣本」。錯誤本文的樣本用一把故意無效的金鑰取得（先問使用者）。
 - **注意：** 階段 4 之後，只要 `worker/.dev.vars` 有金鑰，`npm run dev` 的每一次提問都會真的呼叫 Google 並消耗免費額度（`npm run dev:demo` 不受影響）。階段 5 之前請不要填金鑰。
 - **仍未確認（階段 5 實測）：** 真實的回應與錯誤本文格式、`response_format` 搭配 `thinking_level` 與 `store: false` 是否被接受、安全過濾在 `failed` 狀態時是否以 `errors` 陣列呈現。
+
+## 15. 階段 5 的真實呼叫腳本（使用者手動執行）
+
+**誰執行：** Claude 不能讀 `worker/.dev.vars`，所以腳本由 Claude 寫、由使用者在自己的 PowerShell 執行，再把螢幕輸出貼回來。
+每次只跑一步，跑完才進下一步；每一步開始前先確認預計請求數。
+
+**指令（在 `worker/` 資料夾，Windows PowerShell；你的 PowerShell 擋 `npm.ps1`／`npx.ps1`，所以一律用 `npx.cmd`）：**
+
+```powershell
+cd worker
+npx.cmd tsx --env-file=.dev.vars scripts/live-check.ts step1
+npx.cmd tsx --env-file=.dev.vars scripts/live-check.ts step2
+npx.cmd tsx --env-file=.dev.vars scripts/live-check.ts step3 --yes
+```
+
+`--env-file=.dev.vars` 由 Node 把 `GEMINI_API_KEY`（以及你另外設的 `GEMINI_MODEL`）載入環境變數；腳本本身不開 `.dev.vars`。
+沒有 `--yes` 時第 3 步只印計畫，不送請求。第 3b 步（用故意無效的金鑰取得錯誤樣本）先不做。
+
+**檔案：** `worker/scripts/live-lib.ts`（邏輯，沒有網路、環境變數、檔案系統、console；離線測試涵蓋）、
+`worker/scripts/live-check.ts`（只負責接上 `fetch`、環境變數、檔案與標準輸出；只有直接執行時才跑）。
+
+**輸出與不外洩：**
+
+- 每行是 `[標籤] 欄位=值 …`。標籤是固定清單；值只接受數字、布林，以及「像代號的短字串」（英數與底線、最長 40 字元、不含金鑰、不以 `AIza` 開頭），
+  其他一律印成「已隱藏」。所以 Google 的 `error.message`、回應文字、例外訊息都印不出來。
+- 金鑰只印 `state=set`／`missing`／`bad_format`，不印長度或片段；金鑰只放進 `x-goog-api-key` 標頭。
+- 寫檔只能寫 `worker/.live-samples/raw/` 與 `clean/` 底下的 `.json`；內容先把金鑰整串與 `AIza…` 樣式換成 `[REDACTED]`，換完仍有就中止。
+- 結束碼：0 成功、1 失敗、2 沒有執行（缺金鑰、沒加 `--yes`、不認得的步驟）。
+
+**隔離規則（有測試）：** `live-check.ts` 不被 Vitest 執行也不被任何測試匯入；離線測試只用假的 `send`，不碰網路也不讀 `.dev.vars`；
+`src/` 不匯入 `scripts/`；`package.json` 沒有任何指令提到它，也沒有 pre／post／install／prepare 這類生命週期指令；`tsc --noEmit` 只編譯不執行。
+
+**原始樣本與去識別：**
+
+- 原始請求與回應存在 `worker/.live-samples/raw/`（整個 `worker/.live-samples/` 被 git 忽略）。`.claude/settings.json` 新增 deny 規則，
+  Claude 不能用 Read、Edit、Write 或 Bash／PowerShell 的讀取、複製、搜尋指令碰 `raw/`（只新增，沒有放寬任何既有規則；有測試）。
+- 去識別後的版本存在 `worker/.live-samples/clean/`（Claude 可以讀）：保留欄位結構、型別、列舉值與用量數字；`text` 欄位保留
+  （問題與文件都是虛構的）；`id`、`signature`、`message` 等字串換成 `<string:字數>`；時間類數字歸零。你先看過再複製進 `worker/test/fixtures/`。
+- 成功的回應存成 `clean/step3-interaction.json`，HTTP 錯誤存成 `clean/step3-error.json`。替換假樣本的流程見第 14 節。
+
+**各步驟：**
+
+| 步驟 | 做什麼 | 請求數 | 是否計入每日 500 次 |
+|---|---|---|---|
+| 1 | `GET /v1beta/models/<模型>`，不生成；404 時改試 `GET /v1beta/models?pageSize=1` | 1（備援最多再 1） | 官方沒寫 |
+| 2 | 用假文件庫（`tests/fixtures/library_ok`）逐階段組出正式 prompt，呼叫 `:countTokens`，另量規則文字本身 | 最多 6 | 官方沒寫 |
+| 3 | 1 題、1 份很短的虛構文件，用正式的 `createGeminiModel` 呼叫 Interactions API | 1 次生成 | 是 |
+
+- 官方沒有寫明：單一模型查詢端點是否存在與回傳欄位、無效金鑰回什麼狀態碼、`countTokens` 是否接受 Interactions 的 `input` 格式
+  （官方只示範 `contents`）、`countTokens` 是否免費。步驟 2 用 `contents` 把「規則文字加 prompt」合成一段文字去量，是**近似值**；
+  真正的輸入 token 以步驟 3 回應的 `usage` 為準，並比較兩者的「每 1000 字元 token 數」。
+- 與 31,250 的對照：步驟 2 對每個情境印出 `budget_percent`（占「250K ÷ 全站每分鐘 8 次」的百分比）與 `within_budget`。
+  文件庫目前是空的，所以先用假文件庫量；真文件庫進來後，用 `manifest.json` 的字數乘上「每 1000 字元 token 數」預估，再量一次確認。
+  超過就只回報數字，不自行調整。
+- 步驟 3 只在加 `--yes` 時才送出，並檢查：欄位組合是否被接受、回應是否符合 `parseInteractionResponse`、
+  模型文字是否通過 zod 與出處驗證（和正式流程同一套程式）。
+
+**步驟 1 的預期輸出（成功時）：**
+
+```
+[金鑰] state=set
+[計畫] step=1 requests=1 fallback_requests=1 counted_in_daily_quota=unknown generates=false
+[步驟 1] result=ok http=200 input_token_limit=1048576 output_token_limit=65536 name_matches=true methods_count=<數字> has_generateContent=<true或false> has_countTokens=<true或false>
+```
+
+失敗時的輸出：沒有金鑰是 `[金鑰] state=missing`（結束碼 2，不送請求）；金鑰無效是 `result=failed http=400／403 mapped=… google_code=…`
+（Google 實際回哪一個，官方沒寫）；網路被擋是 `network=network_error`；逾時是 `network=timeout`；額度是 `http=429` 加 `google_code=rate_limit_exceeded` 或 `quota_exceeded`。
