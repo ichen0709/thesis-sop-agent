@@ -212,7 +212,7 @@ describe("沒有金鑰或步驟不對：一個請求都不送", () => {
   });
 
   it("不認得的步驟或沒給步驟 → 印用法，結束碼 2，不送請求", async () => {
-    for (const step of [undefined, "", "step4", "step3b", "STEP1", "all"]) {
+    for (const step of [undefined, "", "step6", "step3b", "STEP1", "all"]) {
       const h = harness(() => json({}));
       expect(await h.run(step)).toBe(2);
       expect(h.calls).toEqual([]);

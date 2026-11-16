@@ -5,14 +5,17 @@
 //   npx.cmd tsx --env-file=.dev.vars scripts/live-check.ts step1
 //   npx.cmd tsx --env-file=.dev.vars scripts/live-check.ts step2
 //   npx.cmd tsx --env-file=.dev.vars scripts/live-check.ts step3 --yes
+//   npx.cmd tsx --env-file=.dev.vars scripts/live-check.ts step4 --yes           （4 題冒煙，4 次請求）
+//   npx.cmd tsx --env-file=.dev.vars scripts/live-check.ts step5 --yes --max 50  （其餘題目；可重複執行，自動續跑）
+//   npx.cmd tsx --env-file=.dev.vars scripts/live-check.ts report                （只彙總，不送請求）
 //
 // 金鑰由 Node 的 --env-file 載入環境變數 GEMINI_API_KEY；這個程式不開 .dev.vars、不印金鑰、不寫金鑰。
 // 輸出只有固定標籤加「數字、布林、像代號的短字串」；樣本只寫到 worker/.live-samples/（被 git 忽略）。
 
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { type LiveIO, type LiveSend, runStep } from "./live-lib";
+import { type LiveIO, type LiveSend, runCli } from "./live-lib";
 
 const WORKER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SAMPLES_DIR = path.join(WORKER_DIR, ".live-samples");
@@ -35,20 +38,33 @@ const io: LiveIO = {
     writeFileSync(target, text, "utf-8");
   },
   readFixtureLibrary: () => readTree(FIXTURE_LIBRARY),
+  // 只讀 clean/（第 4、5 步的進度與彙總）。raw/ 永遠不讀。
+  read(rel) {
+    if (!/^clean\/[a-z0-9][a-z0-9._-]*\.json$/.test(rel)) return null;
+    const target = path.join(SAMPLES_DIR, ...rel.split("/"));
+    return existsSync(target) ? readFileSync(target, "utf-8") : null;
+  },
+};
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const clock = {
+  now: () => Date.now(),
+  /** 本機日期（不是 UTC），因為「今天」的額度是使用者感受到的那一天。 */
+  today: () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  },
 };
 
 const send: LiveSend = (url, init) => fetch(url, init);
 
 async function main(): Promise<number> {
-  const args = process.argv.slice(2);
-  const step = args.find((a) => !a.startsWith("--"));
-  const yes = args.includes("--yes");
-  return runStep(step, {
+  return runCli(process.argv.slice(2), {
     env: process.env,
     send,
     io,
     out: (text) => void process.stdout.write(text),
-    yes,
+    clock,
   });
 }
 

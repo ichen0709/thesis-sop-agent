@@ -42,7 +42,7 @@ describe("live-check.ts 不會被 Vitest 執行", () => {
     const file = path.join(WORKER, "scripts", "live-check.ts");
     expect(statSync(file).isFile()).toBe(true);
     expect(file).not.toMatch(/\.test\.|\.spec\./);
-    expect(code(read("scripts/live-check.ts"))).not.toMatch(/\b(describe|it|test|expect|beforeAll|vi)\s*[.(]/);
+    expect(code(read("scripts/live-check.ts"))).not.toMatch(/(?<![.\w])(describe|it|test|expect|beforeAll|vi)\s*[.(]/);
   });
 
   it("沒有任何測試匯入 live-check（靜態匯入、動態匯入、require 都不行）", () => {
@@ -73,7 +73,7 @@ describe("live-check.ts 不會被 Vitest 執行", () => {
   it("live-lib.ts 的計時器只由 SignalScope 建立（不用 AbortSignal.timeout），而且只在 runStep 的 finally 裡 dispose", () => {
     const text = code(read("scripts/live-lib.ts"));
     expect(text).not.toMatch(/AbortSignal\.timeout/);
-    expect(text.match(/timers\.setTimeout\(/g)?.length).toBe(1);
+    expect(text.match(/timers\.setTimeout\(/g)?.length).toBe(2); // SignalScope 一處、第 4、5 步預設的等待函式一處（測試會注入立刻返回的版本）
     expect(text.match(/globalThis\.setTimeout\(/g)?.length).toBe(1); // 只有預設計時器的實作
     expect(text).toMatch(/finally\s*\{\s*scope\.dispose\(\);\s*\}/);
   });
@@ -88,7 +88,7 @@ describe("live-check.ts 不會被 Vitest 執行", () => {
 });
 
 describe("離線測試不碰網路、不碰 .dev.vars", () => {
-  const liveTests = ["test/live-lib.test.ts", "test/live-isolation.test.ts", "test/deny-rules.test.ts", "test/live-exit.test.ts"];
+  const liveTests = ["test/live-lib.test.ts", "test/live-isolation.test.ts", "test/deny-rules.test.ts", "test/live-exit.test.ts", "test/live-e2e.test.ts", "test/live-questions.test.ts", "test/live-helpers.ts"];
 
   it("階段 5 的測試檔沒有 fetch、沒有網路模組、沒有讀 .dev.vars 的程式", () => {
     for (const file of liveTests) {
@@ -135,6 +135,31 @@ describe("依賴方向", () => {
     expect(text).not.toMatch(/import\.meta/);
     expect(text).not.toMatch(/dev\.vars/);
     expect(text).not.toMatch(/\b(readFile|writeFile|createReadStream|execSync|spawn)\w*\s*\(/);
+  });
+
+  it("live-e2e.ts 與 live-questions.ts 也不含網路、環境變數、檔案系統、console；時鐘與等待一律注入（沒有 Date、setTimeout、performance）", () => {
+    for (const file of ["scripts/live-e2e.ts", "scripts/live-questions.ts"]) {
+      const text = code(read(file));
+      expect(text, file).not.toMatch(/\bfetch\s*\(/);
+      expect(text, file).not.toMatch(/\bprocess\b/);
+      expect(text, file).not.toMatch(/\bconsole\b/);
+      expect(text, file).not.toMatch(/node:(fs|child_process|http|https|net|path|os)\b/);
+      expect(text, file).not.toMatch(/import\.meta/);
+      expect(text, file).not.toMatch(/dev\.vars/);
+      expect(text, file).not.toMatch(/\b(Date|performance)\b|setTimeout|setInterval|AbortSignal\.timeout/);
+    }
+  });
+
+  it("live-e2e.ts 不匯入 live-check.ts，也不在載入時執行任何東西（只有函式與常數）", () => {
+    const text = code(read("scripts/live-e2e.ts"));
+    expect(text).not.toMatch(/(from\s*|import\s*\(\s*)["'`][^"'`]*live-check/);
+    expect(text).not.toMatch(/^(await |void |main|run[A-Z])/m);
+  });
+
+  it("原始回應檔（raw/）不會被讀：進入點的 read 只接受 clean/ 底下的 .json", () => {
+    const text = code(read("scripts/live-check.ts"));
+    expect(text).toContain("^clean\\/");
+    expect(text).not.toMatch(/raw/);
   });
 
   it("live-lib.ts 的金鑰只從傳進來的 env 物件取，而且全檔只有一處", () => {

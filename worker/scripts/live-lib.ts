@@ -30,6 +30,7 @@ import { parseModelResponse } from "../src/schema";
 import { type Library, type LibraryDoc, selectDocuments, selectionById, toSourceDoc } from "../src/selector";
 import { verify } from "../src/verify";
 import { type RawFile, assembleLibrary } from "./library";
+import { type E2EExtras, type E2ETools, runE2E } from "./live-e2e";
 
 // ---- 常數 ----
 
@@ -81,6 +82,8 @@ export interface LiveIO {
   write(rel: string, text: string): void;
   /** 讀假文件庫（tests/fixtures/library_ok）的所有檔案，相對路徑用「/」。 */
   readFixtureLibrary(): RawFile[];
+  /** 讀 clean/ 底下的檔案（第 4、5 步的進度與彙總）；不存在回 null。raw/ 不會被讀。 */
+  read?(rel: string): string | null;
 }
 
 export interface LiveDeps {
@@ -95,6 +98,8 @@ export interface LiveDeps {
   makeSignal?: (ms: number) => AbortSignal;
   /** 測試可以換成會記帳的計時器，確認結束時沒有遺留。 */
   timers?: Timers;
+  /** 第 4、5 步與 report 用的設定（時鐘、等待、題數上限、模型覆寫…）。 */
+  e2e?: E2EExtras;
 }
 
 // ---- 逾時：自己建立計時器，結束時一定清除（不用 AbortSignal.timeout，才知道有沒有遺留） ----
@@ -140,7 +145,7 @@ export type ExitCode = 0 | 1 | 2;
 // ---- 輸出：只能印固定標籤與「安全的值」 ----
 
 const LABELS = [
-  "金鑰", "計畫", "步驟 1", "步驟 1 備援", "步驟 2", "步驟 2 規則文字", "步驟 2 總結", "步驟 3", "步驟 3 回應", "步驟 3 檢查", "樣本", "失敗", "用法",
+  "金鑰", "計畫", "進度", "報告", "步驟 4", "步驟 5", "步驟 1", "步驟 1 備援", "步驟 2", "步驟 2 規則文字", "步驟 2 總結", "步驟 3", "步驟 3 回應", "步驟 3 檢查", "樣本", "失敗", "用法",
 ] as const;
 export type Label = (typeof LABELS)[number];
 
@@ -186,7 +191,7 @@ export function redactText(text: string, secret?: string): string {
   return result.replace(GOOGLE_KEY_SHAPE, "[REDACTED]");
 }
 
-const WRITE_PATH = /^(raw|clean)\/[a-z0-9][a-z0-9._-]*\.json$/;
+const WRITE_PATH = /^(raw|clean)\/[a-z0-9][a-z0-9._-]*\.json$/; // 第 4、5 步的檔名（e2e-a1_01-p1-flash_lite.json）也符合
 
 export function makeSafeWrite(io: LiveIO, secret?: string): (rel: string, text: string) => void {
   return (rel, text) => {
@@ -237,7 +242,7 @@ function isTimeoutLike(error: unknown, signal: AbortSignal): boolean {
 }
 
 /** 讀回應本文，最多 limit 位元組。不論怎麼結束（讀完、超過上限、出錯），都會取消沒讀完的串流。 */
-async function readLimited(response: Response, limit: number): Promise<string> {
+export async function readLimited(response: Response, limit: number): Promise<string> {
   if (response.body === null) return "";
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -264,7 +269,7 @@ async function readLimited(response: Response, limit: number): Promise<string> {
 }
 
 /** 沒人讀的本文要取消，連線才會放掉。已經鎖住（有人正在讀）的不動。 */
-function discardBody(response: Response | undefined): void {
+export function discardBody(response: Response | undefined): void {
   const body = response?.body;
   // 同樣不 await（理由見 readLimited）；已經讀完或取消的串流，cancel 是空操作
   if (body && !body.locked) void body.cancel().catch(() => undefined);
@@ -317,6 +322,8 @@ function apiBase(): string {
 }
 
 function chosenModel(deps: LiveDeps): string {
+  const override = deps.e2e?.model;
+  if (override !== undefined && validModelName(override)) return override;
   const fromEnv = deps.env["GEMINI_MODEL"]?.trim();
   return fromEnv && validModelName(fromEnv) ? fromEnv : DEFAULT_MODEL;
 }
@@ -530,7 +537,7 @@ async function step3(deps: LiveDeps, r: Reporter, apiKey: string, safeWrite: (re
 
 // ---- 進入點 ----
 
-export const STEPS = ["step1", "step2", "step3"] as const;
+export const STEPS = ["step1", "step2", "step3", "step4", "step5", "report"] as const;
 
 export async function runStep(step: string | undefined, input: LiveDeps): Promise<ExitCode> {
   // 逾時用的計時器由這裡建立，不論怎麼結束都會清除，所以不會有東西讓程式無法自然結束
@@ -549,8 +556,17 @@ async function dispatch(step: string | undefined, deps: LiveDeps): Promise<ExitC
   const reporter = createReporter(deps.out, apiKey);
 
   if (step === undefined || !(STEPS as readonly string[]).includes(step)) {
-    reporter.report("用法", { steps: ["step1", "step2", "step3"], flags: ["yes"] });
+    reporter.report("用法", { steps: ["step1", "step2", "step3", "step4", "step5", "report"], flags: ["yes", "max", "model", "set", "pass", "already_used"] });
     return 2;
+  }
+  if (step === "report") {
+    // 只讀 clean/ 的進度檔，不需要金鑰，也不送任何請求
+    const context = e2eContext(deps, reporter, undefined, safeWriteFor(deps, undefined));
+    if (context === null) {
+      reporter.report("失敗", { reason: "missing_e2e_config" });
+      return 2;
+    }
+    return runE2E("report", context);
   }
   if (apiKey === undefined) {
     // 只說「沒有」或「格式不合格」，不印長度或任何片段
@@ -562,5 +578,120 @@ async function dispatch(step: string | undefined, deps: LiveDeps): Promise<ExitC
   const safeWrite = makeSafeWrite(deps.io, apiKey);
   if (step === "step1") return step1(deps, reporter, apiKey);
   if (step === "step2") return step2(deps, reporter, apiKey);
-  return step3(deps, reporter, apiKey, safeWrite);
+  if (step === "step3") return step3(deps, reporter, apiKey, safeWrite);
+  const context = e2eContext(deps, reporter, apiKey, safeWrite);
+  if (context === null) {
+    reporter.report("失敗", { reason: "missing_e2e_config" });
+    return 2;
+  }
+  return runE2E(step === "step4" ? "step4" : "step5", context);
+}
+
+function safeWriteFor(deps: LiveDeps, apiKey: string | undefined): (rel: string, text: string) => void {
+  return makeSafeWrite(deps.io, apiKey);
+}
+
+const E2E_TOOLS = { readLimited, discardBody, deidentify };
+
+function e2eContext(deps: LiveDeps, reporter: Reporter, apiKey: string | undefined, safeWrite: (rel: string, text: string) => void): Parameters<typeof runE2E>[1] | null {
+  const extras = deps.e2e;
+  if (extras === undefined) return null;
+  const timers = deps.timers ?? GLOBAL_TIMERS;
+  const tools: E2ETools = { ...E2E_TOOLS, safeWrite };
+  return {
+    deps,
+    extras,
+    reporter,
+    apiKey,
+    model: chosenModel(deps),
+    tools,
+    // 預設的等待用注入的計時器做；測試傳入立刻返回的版本
+    wait: extras.wait ?? ((ms) => new Promise<void>((resolve) => void timers.setTimeout(() => resolve(), ms))),
+  };
+}
+
+// ---- 命令列參數 ----
+
+export interface CliOptions {
+  step: string | undefined;
+  yes: boolean;
+  max: number;
+  model: string | undefined;
+  set: "main" | "compare";
+  pass: number;
+  alreadyUsed: number;
+}
+
+const FLAGS_WITH_VALUE = ["--max", "--model", "--set", "--pass", "--already-used"] as const;
+
+/** 解析命令列。出錯時只回傳「有錯」，不回傳或印出使用者輸入的文字。 */
+export function parseCliArgs(argv: readonly string[]): { ok: true; options: CliOptions } | { ok: false } {
+  const options: CliOptions = { step: undefined, yes: false, max: 50, model: undefined, set: "main", pass: 1, alreadyUsed: 0 };
+  const list = [...argv];
+  while (list.length > 0) {
+    const arg = list.shift()!;
+    if (!arg.startsWith("--")) {
+      if (options.step !== undefined) return { ok: false };
+      options.step = arg;
+      continue;
+    }
+    if (arg === "--yes") {
+      options.yes = true;
+      continue;
+    }
+    const eq = arg.indexOf("=");
+    const name = eq === -1 ? arg : arg.slice(0, eq);
+    if (!(FLAGS_WITH_VALUE as readonly string[]).includes(name)) return { ok: false };
+    const value = eq === -1 ? list.shift() : arg.slice(eq + 1);
+    if (value === undefined || value === "") return { ok: false };
+    const integer = /^\d{1,4}$/.test(value) ? Number(value) : Number.NaN;
+    if (name === "--max") {
+      if (!(integer >= 1 && integer <= 100)) return { ok: false };
+      options.max = integer;
+    } else if (name === "--pass") {
+      if (!(integer >= 1 && integer <= 9)) return { ok: false };
+      options.pass = integer;
+    } else if (name === "--already-used") {
+      if (!(integer >= 0 && integer <= 200)) return { ok: false };
+      options.alreadyUsed = integer;
+    } else if (name === "--set") {
+      if (value !== "main" && value !== "compare") return { ok: false };
+      options.set = value;
+    } else {
+      if (!validModelName(value)) return { ok: false };
+      options.model = value;
+    }
+  }
+  return { ok: true, options };
+}
+
+export interface CliBase {
+  env: LiveDeps["env"];
+  send: LiveSend;
+  io: LiveIO;
+  out: (text: string) => void;
+  clock: E2EExtras["clock"];
+  wait?: E2EExtras["wait"];
+  makeSignal?: LiveDeps["makeSignal"];
+  timers?: Timers;
+}
+
+/** 進入點用：解析命令列，組好設定，執行。參數有問題一律印用法、結束碼 2，不印使用者輸入的文字。 */
+export async function runCli(argv: readonly string[], base: CliBase): Promise<ExitCode> {
+  const parsed = parseCliArgs(argv);
+  if (!parsed.ok) {
+    createReporter(base.out).report("用法", { error: "bad_arguments", steps: ["step1", "step2", "step3", "step4", "step5", "report"], flags: ["yes", "max", "model", "set", "pass", "already_used"] });
+    return 2;
+  }
+  const { options } = parsed;
+  return runStep(options.step, {
+    env: base.env,
+    send: base.send,
+    io: base.io,
+    out: base.out,
+    yes: options.yes,
+    makeSignal: base.makeSignal,
+    timers: base.timers,
+    e2e: { clock: base.clock, wait: base.wait, max: options.max, model: options.model, set: options.set, pass: options.pass, alreadyUsed: options.alreadyUsed },
+  });
 }
