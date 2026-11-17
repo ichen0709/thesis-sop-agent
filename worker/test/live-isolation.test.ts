@@ -162,6 +162,20 @@ describe("依賴方向", () => {
     expect(text).not.toMatch(/raw/);
   });
 
+  it("重試只存在於實測腳本：src/ 底下沒有任何重試、退避相關的程式（正式 Worker 不重試）", () => {
+    const files = walk(path.join(WORKER, "src"), (f) => /\.(ts|js|mjs)$/.test(f)).filter((f) => !f.includes("generated"));
+    expect(files.length).toBeGreaterThan(10);
+    for (const file of files) {
+      const text = code(readFileSync(file, "utf-8"));
+      expect(text, rel(file)).not.toMatch(/retr(y|ies|ied|ying)|backoff|重試|重送/i);
+    }
+  });
+
+  it("重試的程式只在 live-e2e.ts 與 live-lib.ts（命令列旗標），而且預設關閉", () => {
+    expect(code(read("scripts/live-lib.ts"))).toContain("retry503: 0, retryWait: 30");
+    for (const file of ["scripts/live-check.ts", "scripts/live-questions.ts"]) expect(code(read(file)), file).not.toMatch(/retry/i);
+  });
+
   it("live-lib.ts 的金鑰只從傳進來的 env 物件取，而且全檔只有一處", () => {
     const text = code(read("scripts/live-lib.ts"));
     expect(text.match(/GEMINI_API_KEY/g)?.length).toBe(1);

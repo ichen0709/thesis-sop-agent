@@ -2,8 +2,8 @@
 // 驗證：每次先印計畫、沒加 --yes 只印計畫、節奏、單日上限、遇到 429 停止並可續跑、指標與門檻、輸出安全。
 
 import { describe, expect, it } from "vitest";
-import { parseCliArgs, runCli } from "../scripts/live-lib";
-import { type Entry, computeMetrics, gapMs, modelFamily } from "../scripts/live-e2e";
+import { MESSAGE_LIMIT, deidentify, parseCliArgs, runCli } from "../scripts/live-lib";
+import { type Entry, computeMetrics, gapMs, googleCodeOf, modelFamily } from "../scripts/live-e2e";
 import { COMPARE_IDS, INJECTION_MARKER, ONLINE_QUESTIONS, QUESTIONS, SMOKE_IDS } from "../scripts/live-questions";
 import { json } from "./gemini-helpers";
 import { type Call, KEY, answeredText, harness, idealText, interaction, leaks, readTree, questionOf, type Responder } from "./live-helpers";
@@ -107,10 +107,10 @@ describe("第 4 步：4 題冒煙", () => {
     expect([...h.files.keys()].sort()).toEqual([
       "clean/e2e-ledger.json",
       "clean/e2e-summary.json",
-      "raw/e2e-a1_01-p1-flash_lite.json",
-      "raw/e2e-a4_01-p1-flash_lite.json",
-      "raw/e2e-b1_01-p1-flash_lite.json",
-      "raw/e2e-c1_01-p1-flash_lite.json",
+      "raw/e2e-a1_01-p1-a1-flash_lite.json",
+      "raw/e2e-a4_01-p1-a1-flash_lite.json",
+      "raw/e2e-b1_01-p1-a1-flash_lite.json",
+      "raw/e2e-c1_01-p1-a1-flash_lite.json",
     ]);
   });
 
@@ -316,7 +316,7 @@ describe("--pass 與 3.6 Flash 比較（選做）", () => {
     await h.run("step4", "--yes", "--pass", "2");
     expect(h.calls).toHaveLength(8);
     expect(online(h).map((e) => e.pass)).toEqual([1, 1, 1, 1, 2, 2, 2, 2]);
-    expect([...h.files.keys()]).toContain("raw/e2e-a1_01-p2-flash_lite.json");
+    expect([...h.files.keys()]).toContain("raw/e2e-a1_01-p2-a1-flash_lite.json");
   });
 
   it("--set compare --model gemini-3.6-flash：只跑 30 題比較題；每 20 秒 1 次；請求用 3.6 Flash", async () => {
@@ -330,7 +330,7 @@ describe("--pass 與 3.6 Flash 比較（選做）", () => {
     expect(h.output).toContain("rate_per_minute=3");
     expect(h.output).toContain("gap_seconds=20");
     expect(online(h).every((e) => e.set === "compare" && e.model === "gemini-3.6-flash")).toBe(true);
-    expect([...h.files.keys()]).toContain("raw/e2e-a1_01-p1-flash_36.json");
+    expect([...h.files.keys()]).toContain("raw/e2e-a1_01-p1-a1-flash_36.json");
   });
 
   it("比較題每次 --max 10 就只跑 10 題，下次接著跑（模擬分天）", async () => {
@@ -362,10 +362,10 @@ describe("失敗與不符預期的題目", () => {
     await h.run("step4", "--yes");
     const first = online(h)[0]!;
     expect(first).toMatchObject({ id: "a1_01", card: "no_info", match: false, model_status: "not_in_documents" });
-    const detail = JSON.parse(h.files.get("clean/e2e-detail-a1_01-p1-flash_lite.json")!);
+    const detail = JSON.parse(h.files.get("clean/e2e-detail-a1_01-p1-a1-flash_lite.json")!);
     expect(detail.meta).toMatchObject({ id: "a1_01", card: "no_info", match: false, expected: ["answer"] });
     expect(JSON.stringify(detail.response)).toContain("not_in_documents");
-    expect(leaks(h.files.get("clean/e2e-detail-a1_01-p1-flash_lite.json")!)).toEqual([]);
+    expect(leaks(h.files.get("clean/e2e-detail-a1_01-p1-a1-flash_lite.json")!)).toEqual([]);
     expect(h.output).toContain("[步驟 4] id=a1_01 pass=1 outcome=ok status=not_in_documents card=no_info match=false");
   });
 
@@ -455,7 +455,7 @@ describe("輸出安全", () => {
     expect(summary).not.toContain("請依文件辦理");
     const parsed = JSON.parse(summary);
     expect(parsed.table).toHaveLength(4);
-    expect(Object.keys(parsed.table[0]).sort()).toEqual(["card", "final", "id", "input", "log", "match", "model", "ms", "offline", "outcome", "output", "pass", "schema_ok", "set", "status", "thought", "verify_ok"]);
+    expect(Object.keys(parsed.table[0]).sort()).toEqual(["attempt", "card", "final", "google_code", "http", "id", "input", "log", "match", "model", "ms", "offline", "outcome", "output", "pass", "schema_ok", "set", "status", "thought", "verify_ok"]);
   });
 
   it("寫檔只會寫到 raw/ 與 clean/ 底下、小寫檔名的 .json", async () => {
@@ -553,9 +553,9 @@ describe("命令列參數", () => {
   };
 
   it("預設值與各種寫法", () => {
-    expect(ok("step5")).toEqual({ step: "step5", yes: false, max: 50, model: undefined, set: "main", pass: 1, alreadyUsed: 0 });
+    expect(ok("step5")).toEqual({ step: "step5", yes: false, max: 50, model: undefined, set: "main", pass: 1, alreadyUsed: 0, retry503: 0, retryWait: 30, only: undefined });
     expect(ok("step5", "--yes", "--max", "10", "--model", "gemini-3.6-flash", "--set", "compare", "--pass", "2", "--already-used", "8")).toEqual({
-      step: "step5", yes: true, max: 10, model: "gemini-3.6-flash", set: "compare", pass: 2, alreadyUsed: 8,
+      step: "step5", yes: true, max: 10, model: "gemini-3.6-flash", set: "compare", pass: 2, alreadyUsed: 8, retry503: 0, retryWait: 30, only: undefined,
     });
     expect(ok("--max=5", "step4", "--yes").max).toBe(5);
   });
@@ -586,5 +586,520 @@ describe("預設的等待用注入的計時器，不會真的等", () => {
     expect(await h.run("step4", "--yes")).toBe(0);
     expect(Date.now() - started).toBeLessThan(5000);
     expect(h.timers.delays.filter((ms) => ms < 30_000)).toEqual([7000, 7000, 7000].map((ms) => ms)); // 假時鐘沒前進，所以補足的是整個間隔以外的部分
+  });
+});
+
+// ---- 503 與診斷輸出 ----
+
+const unavailable = () => json({ error: { code: "service_unavailable", message: "The model is overloaded. Please try again later." } }, 503);
+
+describe("連續 3 次 HTTP 503 就停止", () => {
+  it("每題都 503：送了 3 次就停止，印出原因，結束碼 1；3 題都是「沒完成」", async () => {
+    const h = harness(unavailable);
+    expect(await h.run("step5", "--yes", "--max", "50")).toBe(1);
+    expect(h.calls).toHaveLength(3);
+    expect(h.output).toContain("[進度] stopped=consecutive_503 sent=3 remaining=90");
+    expect(online(h).map((e) => [e.http, e.google_code, e.final, e.outcome])).toEqual(Array(3).fill([503, "service_unavailable", false, "api_error"]));
+  });
+
+  it("中間有一次成功就重新計數：503、503、成功、503、503、成功⋯ 不會停止", async () => {
+    const h = harness((q, _c, i) => (i % 3 === 2 ? json(interaction(idealText(q))) : unavailable()));
+    expect(await h.run("step5", "--yes", "--max", "12")).toBe(0);
+    expect(h.calls).toHaveLength(12);
+    expect(h.output).not.toContain("stopped=");
+  });
+
+  it("503 之間夾著別的錯誤（網路例外）也算中斷連續：503、網路錯誤、503、網路錯誤⋯ 不會因 503 停止", async () => {
+    const h = harness((q, _c, i) => {
+      if (i === 0 || i === 2 || i === 4 || i === 6) return unavailable();
+      if (i === 1 || i === 3 || i === 5) throw new TypeError("fetch failed");
+      return json(interaction(idealText(q)));
+    });
+    expect(await h.run("step5", "--yes", "--max", "8")).toBe(0);
+    expect(h.calls).toHaveLength(8);
+  });
+
+  it("503 與網路錯誤各自連續計數，不互相加總：503、503、網路錯誤、網路錯誤 → 還不會停止", async () => {
+    const h = harness((q, _c, i) => {
+      if (i < 2) return unavailable();
+      if (i < 4) throw new TypeError("fetch failed");
+      return json(interaction(idealText(q)));
+    });
+    expect(await h.run("step5", "--yes", "--max", "6")).toBe(0);
+    expect(h.calls).toHaveLength(6);
+  });
+
+  it("連續 3 次網路錯誤的停止規則不變（原因仍是 consecutive_errors）", async () => {
+    const h = harness(() => {
+      throw new TypeError("fetch failed");
+    });
+    expect(await h.run("step5", "--yes", "--max", "50")).toBe(1);
+    expect(h.calls).toHaveLength(3);
+    expect(h.output).toContain("stopped=consecutive_errors sent=3");
+  });
+
+  it("429 與金鑰錯誤的「立即停止」不變：就算前面剛有 503，第 3 次是 429 也是以 429 的原因停止", async () => {
+    const h = harness((_q, _c, i) => (i < 2 ? unavailable() : json({ error: { code: "quota_exceeded" } }, 429)));
+    expect(await h.run("step5", "--yes", "--max", "50")).toBe(1);
+    expect(h.calls).toHaveLength(3);
+    expect(h.output).toContain("stopped=api_quota_exceeded sent=3");
+    expect(h.output).not.toContain("consecutive_503");
+    const auth = harness((_q, _c, i) => (i < 1 ? unavailable() : json({ error: { code: "permission_denied" } }, 403)));
+    expect(await auth.run("step5", "--yes", "--max", "50")).toBe(1);
+    expect(auth.calls).toHaveLength(2);
+    expect(auth.output).toContain("stopped=api_auth sent=2");
+  });
+
+  it("停止之後再執行：503 的題目會重送，成功後補齊", async () => {
+    let healthy = false;
+    const h = harness((q) => (healthy ? json(interaction(idealText(q))) : unavailable()));
+    await h.run("step4", "--yes");
+    expect(h.calls).toHaveLength(3);
+    healthy = true;
+    expect(await h.run("step4", "--yes")).toBe(0);
+    const finals = online(h).filter((e) => e.final);
+    expect(finals.map((e) => e.id).sort()).toEqual([...SMOKE_IDS].sort());
+    expect(h.calls).toHaveLength(3 + 4); // 3 次失敗的各重送一次，第 4 題第一次送
+  });
+});
+
+describe("失敗時的輸出行：http 與 google_code（維持白名單）", () => {
+  it("503：印出 http=503 google_code=service_unavailable；成功：http=200 google_code=null；網路例外：http=null", async () => {
+    const h = harness((q, _c, i) => {
+      if (i === 0) return unavailable();
+      if (i === 1) throw new TypeError("fetch failed");
+      return json(interaction(idealText(q)));
+    });
+    await h.run("step4", "--yes");
+    const lines = h.output.split("\n").filter((l) => l.startsWith("[步驟 4]"));
+    expect(lines[0]).toMatch(/id=a1_01 .*outcome=api_error .*http=503 google_code=service_unavailable$/);
+    expect(lines[1]).toMatch(/id=a4_01 .*outcome=api_error .*http=null google_code=null$/);
+    expect(lines[2]).toMatch(/id=b1_01 .*outcome=ok .*http=200 google_code=null$/);
+  });
+
+  it("訊息文字（含哨兵）不會出現在輸出：message 一個字都不印", async () => {
+    const h = harness(() => json({ error: { code: "service_unavailable", message: `MARKER-MESSAGE-8841 ${KEY}` } }, 503));
+    await h.run("step4", "--yes");
+    expect(h.output).not.toContain("MARKER-MESSAGE-8841");
+    expect(leaks(h.output)).toEqual([]);
+  });
+
+  it("google_code 只收 ^[a-z_]+$：其他一律 null，不記錄原始文字", () => {
+    expect(googleCodeOf(JSON.stringify({ error: { code: "service_unavailable" } }))).toBe("service_unavailable");
+    expect(googleCodeOf(JSON.stringify({ error: { code: " Service_Unavailable " } }))).toBe("service_unavailable");
+    expect(googleCodeOf(JSON.stringify({ error: { code: "google.rpc.unavailable" } }))).toBe("unavailable");
+    expect(googleCodeOf(JSON.stringify({ error: { code: "https://example.test/errors/rate_limit_exceeded" } }))).toBe("rate_limit_exceeded");
+    for (const bad of [{ error: { code: 503 } }, { error: { code: "rate-limit" } }, { error: { code: "code 42" } }, { error: { code: "x".repeat(41) } }, { error: { code: "ab1" } }, { error: {} }, { code: "service_unavailable" }, [], null]) {
+      expect(googleCodeOf(JSON.stringify(bad)), JSON.stringify(bad)).toBeNull();
+    }
+    expect(googleCodeOf("不是 JSON")).toBeNull();
+    expect(googleCodeOf("")).toBeNull();
+  });
+
+  it("進度檔記錄 google_code；舊的進度檔（沒有這個欄位）仍然讀得進來", async () => {
+    const h = harness(unavailable);
+    await h.run("step4", "--yes", "--max", "1");
+    expect(online(h)[0]).toMatchObject({ http: 503, google_code: "service_unavailable" });
+    const ledger = ledgerOf(h);
+    for (const e of ledger.entries) delete (e as { google_code?: unknown }).google_code;
+    h.files.set("clean/e2e-ledger.json", JSON.stringify(ledger));
+    h.output = "";
+    expect(await h.run("report")).toBe(0);
+    expect(h.output).toContain("http_503=1");
+  });
+});
+
+describe("報告：各 HTTP 狀態碼的次數", () => {
+  it("[報告] model=… http_200=… http_503=…，依狀態碼排序，沒收到回應的是 http_none，放最後", async () => {
+    const h = harness((q, _c, i) => {
+      if (i === 0 || i === 2) return unavailable();
+      if (i === 1) throw new TypeError("fetch failed");
+      return json(interaction(idealText(q)));
+    });
+    await h.run("step5", "--yes", "--max", "6");
+    expect(h.output).toContain("[報告] model=flash_lite http_200=3 http_503=2 http_none=1\n");
+    const m = computeMetrics(ledgerOf(h).entries)[0]!;
+    expect(Object.keys(m.http_counts)).toEqual(["200", "503", "none"]);
+  });
+
+  it("只有成功時：http_200 一個欄位；429 也會被數進去", async () => {
+    const ok = harness(ideal);
+    await ok.run("step4", "--yes");
+    expect(ok.output).toContain("[報告] model=flash_lite http_200=4\n");
+    const rate = harness((q, _c, i) => (i === 2 ? json({ error: { code: "rate_limit_exceeded" } }, 429) : json(interaction(idealText(q)))));
+    await rate.run("step4", "--yes");
+    expect(rate.output).toContain("http_200=2 http_429=1");
+  });
+
+  it("彙總檔也有這些次數", async () => {
+    const h = harness(unavailable);
+    await h.run("step4", "--yes");
+    expect(JSON.parse(h.files.get("clean/e2e-summary.json")!).groups[0].http_counts).toEqual({ "503": 3 });
+  });
+});
+
+describe("失敗時一定存去識別的錯誤本文（message 保留，去除金鑰與 AIza 樣式，上限 500 字元，只存在 clean/）", () => {
+  const detailOf = (h: ReturnType<typeof harness>, name = "clean/e2e-detail-a1_01-p1-a1-flash_lite.json") => JSON.parse(h.files.get(name)!) as { meta: Record<string, unknown>; response: any };
+
+  it("503：存 detail，meta 有 http 與 google_code，錯誤本文的 message 文字保留", async () => {
+    const h = harness(unavailable);
+    await h.run("step4", "--yes");
+    const d = detailOf(h);
+    expect(d.meta).toMatchObject({ id: "a1_01", outcome: "api_error", http: 503, google_code: "service_unavailable", match: false });
+    expect(d.response).toEqual({ error: { code: "service_unavailable", message: "The model is overloaded. Please try again later." } });
+  });
+
+  it("沒收到回應（網路例外）：也會存 detail，只有 meta，response 是 null", async () => {
+    const h = harness(() => {
+      throw new TypeError(`fetch failed ${KEY}`);
+    });
+    await h.run("step4", "--yes", "--max", "1");
+    const d = detailOf(h);
+    expect(d.meta).toMatchObject({ outcome: "api_error", http: null, google_code: null });
+    expect(d.response).toBeNull();
+    expect(leaks(h.files.get("clean/e2e-detail-a1_01-p1-a1-flash_lite.json")!)).toEqual([]);
+  });
+
+  it("本文不是 JSON（502 的網頁）：存 detail，response 是 <non_json>，不存原文", async () => {
+    const h = harness(() => new Response("<html>Bad Gateway MARKER-HTML-1</html>", { status: 502 }));
+    await h.run("step4", "--yes", "--max", "1");
+    expect(detailOf(h).response).toBe("<non_json>");
+    expect(h.files.get("clean/e2e-detail-a1_01-p1-a1-flash_lite.json")).not.toContain("MARKER-HTML-1");
+  });
+
+  it("message 裡的金鑰整串、AIza 樣式都被去除；其他欄位的字串仍然換成 <string:字數>", async () => {
+    const message = `bad key ${KEY} and AIza${"z".repeat(30)} end`;
+    const h = harness(() => json({ error: { code: "invalid_request", message, details: [{ reason: "KEY_INVALID", note: "some free text" }] } }, 400));
+    await h.run("step4", "--yes", "--max", "1");
+    const text = h.files.get("clean/e2e-detail-a1_01-p1-a1-flash_lite.json")!;
+    expect(leaks(text)).toEqual([]);
+    expect(text).not.toMatch(/AIza[0-9A-Za-z_-]{10,}/);
+    const d = detailOf(h);
+    expect(d.response.error.message).toBe("bad key [REDACTED] and [REDACTED] end");
+    expect(d.response.error.details[0].note).toMatch(/^<string:\d+>$/);
+    expect(d.response.error.details[0].reason).toBe("KEY_INVALID");
+  });
+
+  it("message 超過 500 字元：截到 500；金鑰剛好跨過 500 字元的邊界也不會留下片段（先去除再截斷）", async () => {
+    const long = json({ error: { code: "service_unavailable", message: "字".repeat(900) } }, 503);
+    const a = harness(() => long.clone());
+    await a.run("step4", "--yes", "--max", "1");
+    expect(Array.from(detailOf(a).response.error.message)).toHaveLength(MESSAGE_LIMIT);
+
+    const straddle = "x".repeat(495) + KEY + "y".repeat(100);
+    const b = harness(() => json({ error: { code: "service_unavailable", message: straddle } }, 503));
+    await b.run("step4", "--yes", "--max", "1");
+    const text = b.files.get("clean/e2e-detail-a1_01-p1-a1-flash_lite.json")!;
+    expect(leaks(text)).toEqual([]);
+    expect(detailOf(b).response.error.message).toContain("[REDACTED]".slice(0, 5));
+  });
+
+  it("基礎設施錯誤的 detail 不受 40 個上限限制（47 次 503 都有 detail）；一般不符預期的才有上限", async () => {
+    const h = harness((q, _c, i) => (i % 2 === 0 ? unavailable() : json(interaction(idealText(q)))));
+    await h.run("step5", "--yes", "--max", "100");
+    const details = [...h.files.keys()].filter((k) => k.includes("detail"));
+    expect(online(h).filter((e) => !e.final)).toHaveLength(47);
+    expect(details.length).toBe(47);
+
+    const mismatch = harness(() => json(interaction(JSON.stringify({ status: "out_of_scope" }))));
+    await mismatch.run("step5", "--yes", "--max", "100");
+    expect([...mismatch.files.keys()].filter((k) => k.includes("detail")).length).toBe(40);
+  });
+
+  it("成功且符合預期的題目沒有 detail", async () => {
+    const h = harness(ideal);
+    await h.run("step4", "--yes");
+    expect([...h.files.keys()].filter((k) => k.includes("detail"))).toEqual([]);
+  });
+
+  it("寫檔路徑仍然只在 raw/ 與 clean/ 底下", async () => {
+    const h = harness(unavailable);
+    await h.run("step4", "--yes");
+    for (const name of h.files.keys()) expect(name).toMatch(/^(raw|clean)\/[a-z0-9][a-z0-9._-]*\.json$/);
+  });
+});
+
+describe("deidentify 的 keepMessages 選項", () => {
+  it("預設（步驟 3 的樣本）：message 仍然整個換成 <string:字數>", () => {
+    const out = deidentify({ error: { code: "x_y", message: `secret ${KEY}` } }, "", KEY) as any;
+    expect(out.error.message).toMatch(/^<string:\d+>$/);
+  });
+
+  it("keepMessages：只有 message 欄位保留文字；巢狀的 message 也算；去除金鑰後截斷", () => {
+    const out = deidentify({ error: { code: "x_y", message: `hello ${KEY}`, nested: [{ message: "inner" }], other: "free text" } }, "", KEY, { keepMessages: true }) as any;
+    expect(out.error.message).toBe("hello [REDACTED]");
+    expect(out.error.nested[0].message).toBe("inner");
+    expect(out.error.other).toMatch(/^<string:\d+>$/);
+    expect(out.error.code).toBe("x_y");
+  });
+
+  it("沒有金鑰時（report 之類）也會去除 AIza 樣式", () => {
+    const out = deidentify({ message: `a AIza${"q".repeat(25)} b` }, "", undefined, { keepMessages: true }) as any;
+    expect(out.message).toBe("a [REDACTED] b");
+  });
+});
+
+// ---- 重試（只在實測腳本；預設關閉）、--only、並列報告、依小時分布 ----
+
+const entriesOf = (h: ReturnType<typeof harness>, id: string) => online(h).filter((e) => e.id === id);
+
+describe("--retry-503：只在實測腳本，預設關閉", () => {
+  it("預設不重試：503 就是 503，每題只送 1 次", async () => {
+    const h = harness(unavailable);
+    await h.run("step4", "--yes", "--only", "a1_01");
+    expect(h.calls).toHaveLength(1);
+    expect(h.output).not.toContain("retrying=");
+    expect(h.output).toContain("retry_503=0");
+  });
+
+  it("--retry-503 1 --retry-wait 30：503 之後等 30 秒（注入的等待）再送一次；成功就結束，只送 2 次", async () => {
+    const h = harness((q, _c, i) => (i === 0 ? unavailable() : json(interaction(idealText(q)))));
+    expect(await h.run("step4", "--yes", "--only", "a1_01", "--retry-503", "1", "--retry-wait", "30")).toBe(0);
+    expect(h.calls).toHaveLength(2);
+    expect(h.waits).toEqual([30_000]);
+    expect(h.calls[1]!.at - h.calls[0]!.at).toBe(3000 + 30_000);
+    expect(h.output).toContain("[進度] retrying=a1_01 next_attempt=2 wait_seconds=30");
+    expect(h.output).toContain("retry_503=1 retry_wait_seconds=30");
+    expect(h.output).toContain("estimated_requests=1 max_requests_with_retries=2");
+    const entries = entriesOf(h, "a1_01");
+    expect(entries.map((e) => [e.attempt, e.http, e.final, e.match])).toEqual([[1, 503, false, false], [2, 200, true, true]]);
+  });
+
+  it("每次嘗試分開記錄：輸出行有 attempt，原始回應與 detail 的檔名有嘗試次數，不會互相覆蓋", async () => {
+    const h = harness((q, _c, i) => (i === 0 ? unavailable() : json(interaction(idealText(q)))));
+    await h.run("step4", "--yes", "--only", "a1_01", "--retry-503", "1");
+    const lines = h.output.split("\n").filter((l) => l.startsWith("[步驟 4]"));
+    expect(lines[0]).toMatch(/attempt=1 .*http=503 google_code=service_unavailable$/);
+    expect(lines[1]).toMatch(/attempt=2 .*http=200 google_code=null$/);
+    const keys = [...h.files.keys()];
+    expect(keys).toContain("raw/e2e-a1_01-p1-a1-flash_lite.json");
+    expect(keys).toContain("raw/e2e-a1_01-p1-a2-flash_lite.json");
+    expect(keys).toContain("clean/e2e-detail-a1_01-p1-a1-flash_lite.json"); // 第一次失敗有 detail
+    expect(keys).not.toContain("clean/e2e-detail-a1_01-p1-a2-flash_lite.json"); // 重送成功，沒有
+    expect(JSON.parse(h.files.get("clean/e2e-detail-a1_01-p1-a1-flash_lite.json")!).meta).toMatchObject({ attempt: 1, http: 503 });
+  });
+
+  it("重試 1 次還是 503：不再重送，這題維持「沒完成」，結束碼 0（2 次連續 503 還沒到停止的門檻）", async () => {
+    const h = harness(unavailable);
+    expect(await h.run("step4", "--yes", "--only", "a1_01", "--retry-503", "1")).toBe(0);
+    expect(h.calls).toHaveLength(2);
+    expect(entriesOf(h, "a1_01").every((e) => !e.final)).toBe(true);
+    expect(h.output).toContain("[報告] model=flash_lite final_http_503=1\n");
+  });
+
+  it("--retry-503 2：最多重送 2 次；但連續 3 次 503（含重試）就停止，不會再多送", async () => {
+    const h = harness(unavailable);
+    expect(await h.run("step4", "--yes", "--only", "a1_01", "--retry-503", "2")).toBe(1);
+    expect(h.calls).toHaveLength(3);
+    expect(h.waits).toEqual([30_000, 30_000]);
+    expect(h.output).toContain("[進度] stopped=consecutive_503 sent=3");
+  });
+
+  it("連續 503 的計數把重試算進去：這題 503 加重試 503，下一題又 503，就停止", async () => {
+    const h = harness(unavailable);
+    expect(await h.run("step4", "--yes", "--only", "a1_01,a4_01", "--retry-503", "1")).toBe(1);
+    expect(h.calls).toHaveLength(3);
+    expect(h.calls.map((c) => questionOf(c)?.id)).toEqual(["a1_01", "a1_01", "a4_01"]);
+    expect(h.output).toContain("stopped=consecutive_503 sent=3");
+  });
+
+  it("只有 HTTP 503 才重送：網路錯誤、400、500 都不重送", async () => {
+    for (const make of [
+      () => { throw new TypeError("fetch failed"); },
+      () => json({ error: { code: "invalid_request" } }, 400),
+      () => json({ error: { code: "api_error" } }, 500),
+    ]) {
+      const h = harness(make);
+      await h.run("step4", "--yes", "--only", "a1_01", "--retry-503", "2");
+      expect(h.calls).toHaveLength(1);
+      expect(h.output).not.toContain("retrying=");
+    }
+  });
+
+  it("重試時遇到 429 或金鑰錯誤：和原本一樣立即停止，不再重送", async () => {
+    const quota = harness((_q, _c, i) => (i === 0 ? unavailable() : json({ error: { code: "quota_exceeded" } }, 429)));
+    expect(await quota.run("step4", "--yes", "--only", "a1_01", "--retry-503", "2")).toBe(1);
+    expect(quota.calls).toHaveLength(2);
+    expect(quota.output).toContain("stopped=api_quota_exceeded sent=2");
+    const auth = harness((_q, _c, i) => (i === 0 ? unavailable() : json({ error: { code: "permission_denied" } }, 403)));
+    expect(await auth.run("step4", "--yes", "--only", "a1_01", "--retry-503", "2")).toBe(1);
+    expect(auth.output).toContain("stopped=api_auth sent=2");
+  });
+
+  it("重試也計入單日上限：剩 1 次時，第一次 503 之後不能再重送", async () => {
+    const h = harness(unavailable);
+    expect(await h.run("step4", "--yes", "--only", "a1_01", "--retry-503", "2", "--already-used", "199")).toBe(1);
+    expect(h.calls).toHaveLength(1);
+    expect(h.output).toContain("remaining_today=1");
+    expect(h.output).toContain("max_requests_with_retries=1");
+    expect(h.output).toContain("stopped=daily_limit_reached");
+  });
+
+  it("重試的請求也計入今天的累計與請求數", async () => {
+    const h = harness((q, _c, i) => (i === 0 ? unavailable() : json(interaction(idealText(q)))));
+    await h.run("step4", "--yes", "--only", "a1_01", "--retry-503", "1");
+    h.output = "";
+    await h.run("step4", "--yes", "--only", "b1_01");
+    expect(h.output).toContain("today_used_by_this_script=2");
+    expect(computeMetrics(ledgerOf(h).entries)[0]).toMatchObject({ requests: 3, infra_failures: 1 });
+  });
+
+  it("節奏照舊：重試也要遵守間隔與每分鐘上限（Flash Lite 10 秒；3.6 Flash 20 秒，等待不足時補足）", async () => {
+    const h = harness((q, _c, i) => (i % 2 === 0 ? unavailable() : json(interaction(idealText(q)))));
+    await h.run("step5", "--yes", "--max", "30", "--retry-503", "1", "--retry-wait", "10");
+    expect(h.calls.length).toBeGreaterThan(30);
+    expect(maxPerMinute(h.calls)).toBeLessThanOrEqual(6);
+    for (let i = 1; i < h.calls.length; i++) expect(h.calls[i]!.at - h.calls[i - 1]!.at, `第 ${i} 次`).toBeGreaterThanOrEqual(10_000);
+
+    const slow = harness((q, _c, i) => (i === 0 ? unavailable() : json(interaction(idealText(q)))));
+    await slow.run("step4", "--yes", "--only", "a1_01", "--model", "gemini-3.6-flash", "--retry-503", "1", "--retry-wait", "10");
+    expect(slow.waits).toEqual([10_000, 7000]); // 等 10 秒後距離上一次只過了 13 秒，3.6 Flash 要 20 秒，再補 7 秒
+    expect(slow.calls[1]!.at - slow.calls[0]!.at).toBeGreaterThanOrEqual(20_000);
+  });
+
+  it("嘗試次數跨執行累計：先前失敗過的題目，下一次從下一個嘗試編號開始，檔名不覆蓋", async () => {
+    let failing = true;
+    const h = harness((q) => (failing ? unavailable() : json(interaction(idealText(q)))));
+    await h.run("step4", "--yes", "--only", "a1_01");
+    await h.run("step4", "--yes", "--only", "a1_01");
+    failing = false;
+    await h.run("step4", "--yes", "--only", "a1_01");
+    expect(entriesOf(h, "a1_01").map((e) => [e.attempt, e.http])).toEqual([[1, 503], [2, 503], [3, 200]]);
+    expect([...h.files.keys()].filter((k) => k.startsWith("clean/e2e-detail-a1_01"))).toEqual(["clean/e2e-detail-a1_01-p1-a1-flash_lite.json", "clean/e2e-detail-a1_01-p1-a2-flash_lite.json"]);
+  });
+
+  it("舊的進度檔（沒有 attempt）：依順序編號，下一次接著編", async () => {
+    const h = harness(ideal);
+    await h.run("step4", "--yes", "--only", "a1_01");
+    const ledger = ledgerOf(h);
+    const first = ledger.entries[0]!;
+    ledger.entries = [{ ...first, final: false, outcome: "api_error", http: 503 }, { ...first, final: false, outcome: "api_error", http: 503, at: first.at + 1 }] as Entry[];
+    for (const e of ledger.entries) delete (e as { attempt?: unknown }).attempt;
+    h.files.set("clean/e2e-ledger.json", JSON.stringify(ledger));
+    h.calls.length = 0;
+    await h.run("step4", "--yes", "--only", "a1_01");
+    expect(h.calls).toHaveLength(1);
+    expect(entriesOf(h, "a1_01").map((e) => e.attempt)).toEqual([1, 2, 3]);
+    expect([...h.files.keys()]).toContain("raw/e2e-a1_01-p1-a3-flash_lite.json");
+  });
+});
+
+describe("--only：只跑指定的題目", () => {
+  it("照指定的順序送，step4 也可以用（不限冒煙題）", async () => {
+    const h = harness(ideal);
+    await h.run("step4", "--yes", "--only", "b1_01,a1_01,c2_03");
+    expect(h.calls.map((c) => questionOf(c)?.id)).toEqual(["b1_01", "a1_01", "c2_03"]);
+    expect(h.output).toContain("only_questions=3");
+  });
+
+  it("搭配 --pass 2：只重跑這一題的第 2 輪，第 1 輪不受影響", async () => {
+    const h = harness(ideal);
+    await h.run("step4", "--yes", "--only", "b1_01");
+    await h.run("step4", "--yes", "--only", "b1_01", "--pass", "2");
+    expect(online(h).map((e) => [e.id, e.pass, e.attempt])).toEqual([["b1_01", 1, 1], ["b1_01", 2, 1]]);
+  });
+
+  it("step5 加 --only：不跑離線題目；--set compare 時只接受比較題", async () => {
+    const h = harness(ideal);
+    await h.run("step5", "--yes", "--only", "a1_02");
+    expect(ledgerOf(h).entries.filter((e) => e.offline)).toEqual([]);
+    expect(h.calls).toHaveLength(1);
+
+    const c = harness(ideal);
+    await c.run("step5", "--yes", "--set", "compare", "--model", "gemini-3.6-flash", "--only", "a1_02,a1_03");
+    expect(c.calls.map((x) => questionOf(x)?.id)).toEqual(["a1_02"]); // a1_03 不是比較題
+  });
+
+  it("指定的題目都不在可跑的範圍（例如離線題目）：沒有事情要做，0 次請求", async () => {
+    const h = harness(ideal);
+    expect(await h.run("step5", "--yes", "--only", "d_01")).toBe(0);
+    expect(h.calls).toEqual([]);
+    expect(h.output).toContain("nothing_to_do=true");
+  });
+
+  it("已經完成的題目不會重送（除非換一輪）", async () => {
+    const h = harness(ideal);
+    await h.run("step4", "--yes", "--only", "a1_01");
+    h.calls.length = 0;
+    await h.run("step4", "--yes", "--only", "a1_01");
+    expect(h.calls).toEqual([]);
+  });
+
+  it("不合格的 --only 一律拒絕：不認得的代號、大寫、重複、空值、超過 10 題", () => {
+    const bad = ["zz_99", "A1_01", "a1_01,a1_01", "", "a1_01,", ",a1_01", "a1_01;b1_01", "a1_01 b1_01", Array.from({ length: 11 }, (_, i) => `a1_0${(i % 8) + 1}`).join(",")];
+    for (const value of bad) expect(parseCliArgs(["step4", "--only", value]).ok, value).toBe(false);
+    expect(parseCliArgs(["step4", "--only"]).ok).toBe(false);
+  });
+
+  it("合格的 --only 與 --retry 旗標", () => {
+    const r = parseCliArgs(["step4", "--only", "a1_01,b1_01", "--retry-503", "2", "--retry-wait", "120"]);
+    expect(r.ok && r.options).toMatchObject({ only: ["a1_01", "b1_01"], retry503: 2, retryWait: 120 });
+    const e = parseCliArgs(["step4", "--retry-503=1", "--retry-wait=10"]);
+    expect(e.ok && e.options).toMatchObject({ retry503: 1, retryWait: 10, only: undefined });
+  });
+
+  it("--retry-503 只收 0 到 2；--retry-wait 只收 10 到 120", () => {
+    for (const args of [["--retry-503", "3"], ["--retry-503", "-1"], ["--retry-503", "x"], ["--retry-wait", "9"], ["--retry-wait", "121"], ["--retry-wait", "0"], ["--retry-wait", "abc"]]) {
+      expect(parseCliArgs(["step4", ...args]).ok, args.join(" ")).toBe(false);
+    }
+    for (const args of [["--retry-503", "0"], ["--retry-503", "2"], ["--retry-wait", "10"], ["--retry-wait", "120"]]) {
+      expect(parseCliArgs(["step4", ...args]).ok, args.join(" ")).toBe(true);
+    }
+  });
+});
+
+describe("報告：第一次嘗試與重試後的最終結果並列；503 依小時的分布", () => {
+  it("第一次嘗試與最終結果各一行，不互相覆蓋；另有「有重送的題數」與「重送後恢復的題數」", async () => {
+    // a1_01：503 後重試成功；a4_01：503 後重試仍 503；b1_01：直接成功
+    const h = harness((q, _c, i) => {
+      if (i === 0) return unavailable(); // a1_01 第 1 次
+      if (i === 1) return json(interaction(idealText(q))); // a1_01 重試
+      if (i === 2 || i === 3) return unavailable(); // a4_01 第 1 次與重試
+      return json(interaction(idealText(q)));
+    });
+    await h.run("step4", "--yes", "--only", "a1_01,a4_01,b1_01", "--retry-503", "1");
+    expect(h.output).toContain("[報告] model=flash_lite http_200=2 http_503=3\n"); // 所有嘗試
+    expect(h.output).toContain("[報告] model=flash_lite first_http_200=1 first_http_503=2\n"); // 每題的第一次嘗試
+    expect(h.output).toContain("[報告] model=flash_lite final_http_200=2 final_http_503=1\n"); // 重試後的最終結果
+    expect(h.output).toContain("[報告] model=flash_lite retried_questions=2 recovered_after_retry=1\n");
+    const m = computeMetrics(ledgerOf(h).entries)[0]!;
+    expect([m.http_counts, m.http_first, m.http_final]).toEqual([{ "200": 2, "503": 3 }, { "200": 1, "503": 2 }, { "200": 2, "503": 1 }]);
+  });
+
+  it("沒有重試時，第一次與最終相同；沒收到回應的是 none，放最後", async () => {
+    const h = harness((q, _c, i) => {
+      if (i === 1) throw new TypeError("fetch failed");
+      return json(interaction(idealText(q)));
+    });
+    await h.run("step4", "--yes");
+    expect(h.output).toContain("first_http_200=3 first_http_none=1\n");
+    expect(h.output).toContain("final_http_200=3 final_http_none=1\n");
+    expect(h.output).toContain("retried_questions=0 recovered_after_retry=0");
+  });
+
+  it("503 依本機小時的分布：http_503_total 與 h<兩位數小時>，只印數字", async () => {
+    const h = harness(unavailable);
+    h.state.now = 17 * 3_600_000 + 5 * 60_000;
+    await h.run("step4", "--yes", "--max", "1");
+    h.state.now = 18 * 3_600_000 + 30 * 60_000;
+    await h.run("step4", "--yes", "--max", "1");
+    h.state.now = 18 * 3_600_000 + 59 * 60_000;
+    await h.run("step4", "--yes", "--max", "1");
+    expect(h.output).toContain("[報告] model=flash_lite http_503_total=3 h17=1 h18=2\n");
+    expect(computeMetrics(ledgerOf(h).entries, (ms) => Math.floor(ms / 3_600_000) % 24)[0]!.http_503_by_hour).toEqual({ "17": 1, "18": 2 });
+  });
+
+  it("沒有 503 時：http_503_total=0，沒有小時欄位", async () => {
+    const h = harness(ideal);
+    await h.run("step4", "--yes");
+    expect(h.output).toContain("[報告] model=flash_lite http_503_total=0\n");
+  });
+
+  it("彙總檔也有並列的次數與小時分布", async () => {
+    const h = harness(unavailable);
+    await h.run("step4", "--yes", "--max", "1");
+    const g = JSON.parse(h.files.get("clean/e2e-summary.json")!).groups[0];
+    expect(g).toMatchObject({ http_first: { "503": 1 }, http_final: { "503": 1 }, http_503_total: 1, retried_questions: 0 });
+    expect(Object.keys(g.http_503_by_hour)).toHaveLength(1);
   });
 });

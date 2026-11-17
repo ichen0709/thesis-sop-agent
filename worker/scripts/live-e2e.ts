@@ -29,6 +29,7 @@ export const DAILY_HARD_LIMIT = 200;
 export const DEFAULT_MAX_PER_RUN = 50;
 export const MAX_PER_RUN_CEILING = 100;
 const CONSECUTIVE_ERROR_LIMIT = 3;
+const CONSECUTIVE_503_LIMIT = 3;
 const DETAIL_FILE_LIMIT = 40;
 const FLASH_LITE = "gemini-3.5-flash-lite";
 const FLASH_36 = "gemini-3.6-flash";
@@ -40,8 +41,20 @@ export const THRESHOLDS = { schema_pct: 99, verify_pct: 90, incomplete: 0 } as c
 const INFRA_CODES = new Set(["api_rate_limited", "api_quota_exceeded", "api_auth", "timeout", "api_error"]);
 /** 立刻停止的代號。 */
 const STOP_CODES = new Set(["api_rate_limited", "api_quota_exceeded", "api_auth"]);
-/** 算「網路類」的代號（連續 3 次就停止）。 */
+/** 算「網路類」的代號（連續 3 次就停止）。HTTP 503 另外計算（連續 3 次也停止）。 */
 const NETWORK_CODES = new Set(["timeout", "api_error"]);
+
+/** Google 錯誤本文的 error.code：轉小寫、只取最後一段，而且只收 ^[a-z_]+$；其他一律回 null（不記錄原始文字）。 */
+export function googleCodeOf(text: string): string | null {
+  try {
+    const code = ((JSON.parse(text) as { error?: { code?: unknown } } | null)?.error?.code) as unknown;
+    if (typeof code !== "string") return null;
+    const last = code.trim().toLowerCase().split(/[./:]/).pop() ?? "";
+    return /^[a-z_]{1,40}$/.test(last) ? last : null;
+  } catch {
+    return null;
+  }
+}
 
 // ---- 型別 ----
 
@@ -50,6 +63,8 @@ export interface Clock {
   now(): number;
   /** 本機日期 YYYY-MM-DD（用來算「今天」的累計）。 */
   today(): string;
+  /** 某個時間（毫秒）的本機小時 0 到 23（用來統計 503 依小時的分布）。 */
+  hour(ms: number): number;
 }
 
 export interface E2EExtras {
@@ -62,6 +77,12 @@ export interface E2EExtras {
   model?: string;
   set: "main" | "compare";
   pass: number;
+  /** 遇到 HTTP 503 時最多再重送幾次（0 到 2，預設 0 = 不重試）。只存在於實測腳本，正式 Worker 不重試。 */
+  retry503: number;
+  /** 重送前等幾秒（10 到 120，預設 30）。 */
+  retryWaitSeconds: number;
+  /** 只跑這些題目（依這個順序）；沒給就依題目集的順序。 */
+  only?: readonly string[];
   /** 今天在這個腳本以外已經用掉的請求數（例如步驟 1 到 3），由使用者用 --already-used 告知。 */
   alreadyUsed: number;
 }
@@ -69,7 +90,7 @@ export interface E2EExtras {
 export interface E2ETools {
   readLimited(response: Response, limit: number): Promise<string>;
   discardBody(response: Response | undefined): void;
-  deidentify(value: unknown, key?: string, secret?: string): unknown;
+  deidentify(value: unknown, key?: string, secret?: string, options?: { keepMessages?: boolean }): unknown;
   safeWrite(rel: string, text: string): void;
 }
 
@@ -82,6 +103,8 @@ export interface E2EContext {
   tools: E2ETools;
   wait: (ms: number) => Promise<void>;
 }
+
+export const attemptOf = (e: { attempt?: number }): number => e.attempt ?? 1;
 
 const EntrySchema = z.object({
   id: z.string(),
@@ -105,6 +128,10 @@ const EntrySchema = z.object({
   thought: z.number().nullable(),
   ms: z.number().nullable(),
   http: z.number().nullable(),
+  /** 第幾次嘗試（1 = 第一次；遇到 503 重送才會是 2、3）。舊的進度檔沒有這個欄位，視為 1。 */
+  attempt: z.number().int().optional(),
+  /** Google 錯誤本文的 error.code，只收 ^[a-z_]+$；舊的進度檔沒有這個欄位。 */
+  google_code: z.string().nullable().optional(),
 });
 export type Entry = z.infer<typeof EntrySchema>;
 
@@ -142,7 +169,18 @@ function loadLedger(ctx: E2EContext): Ledger | null {
   if (text === null) return { version: 1, entries: [] };
   try {
     const parsed = LedgerSchema.safeParse(JSON.parse(text));
-    return parsed.success ? parsed.data : null;
+    if (!parsed.success) return null;
+    // 舊的進度檔沒有 attempt：依檔案裡的順序，同一題同一輪同一個模型的第幾筆就是第幾次嘗試
+    const seen = new Map<string, number>();
+    return {
+      version: 1,
+      entries: parsed.data.entries.map((e) => {
+        const key = `${e.model}|${e.set}|${e.pass}|${e.id}|${e.offline}`;
+        const n = (seen.get(key) ?? 0) + 1;
+        seen.set(key, n);
+        return e.attempt === undefined ? { ...e, attempt: n } : e;
+      }),
+    };
   } catch {
     return null;
   }
@@ -177,6 +215,18 @@ export interface Metrics {
   incomplete: number;
   incomplete_pct: number | null;
   finals: number;
+  /** 各 HTTP 狀態碼的次數（所有嘗試）；沒有收到回應的是 none。 */
+  http_counts: Record<string, number>;
+  /** 只算第一次嘗試的各 HTTP 狀態碼次數。 */
+  http_first: Record<string, number>;
+  /** 每題（含重試）最後一次嘗試的各 HTTP 狀態碼次數：重試後的最終結果。兩者並列，不互相覆蓋。 */
+  http_final: Record<string, number>;
+  /** 有重送的題數，以及重送後最後拿到 2xx 的題數。 */
+  retried_questions: number;
+  recovered_after_retry: number;
+  /** HTTP 503 的總次數與依本機小時（兩位數）的分布。 */
+  http_503_total: number;
+  http_503_by_hour: Record<string, number>;
   match: number;
   match_pct: number | null;
   by_category: Record<"A" | "B" | "C", { n: number; match: number; answer: number; no_info: number; out_of_scope: number; unavailable: number }>;
@@ -193,7 +243,7 @@ export interface Metrics {
   meets_incomplete: boolean;
 }
 
-export function computeMetrics(entries: readonly Entry[]): Metrics[] {
+export function computeMetrics(entries: readonly Entry[], hourOf?: (ms: number) => number): Metrics[] {
   const groups = new Map<string, Entry[]>();
   for (const e of entries) {
     if (e.offline) continue;
@@ -236,6 +286,11 @@ export function computeMetrics(entries: readonly Entry[]): Metrics[] {
       incomplete: incomplete.length,
       incomplete_pct: pct(incomplete.length, responses.length),
       finals: finals.length,
+      http_counts: httpCounts(list),
+      http_first: httpCounts(list.filter((e) => attemptOf(e) === 1)),
+      http_final: httpCounts(finalAttempts(list)),
+      ...retryStats(list),
+      ...hour503(list, hourOf),
       match: matched.length,
       match_pct: pct(matched.length, finals.length),
       by_category: { A: category("A"), B: category("B"), C: category("C") },
@@ -254,6 +309,45 @@ export function computeMetrics(entries: readonly Entry[]): Metrics[] {
   });
 }
 
+/** 每題（同一題同一輪）最後一次嘗試的那筆。 */
+function finalAttempts(list: readonly Entry[]): Entry[] {
+  const last = new Map<string, Entry>();
+  for (const e of list) {
+    const key = `${e.id}|${e.pass}`;
+    const prev = last.get(key);
+    if (prev === undefined || attemptOf(e) > attemptOf(prev) || (attemptOf(e) === attemptOf(prev) && e.at >= prev.at)) last.set(key, e);
+  }
+  return [...last.values()];
+}
+
+function retryStats(list: readonly Entry[]): { retried_questions: number; recovered_after_retry: number } {
+  const attempts = new Map<string, number>();
+  for (const e of list) attempts.set(`${e.id}|${e.pass}`, (attempts.get(`${e.id}|${e.pass}`) ?? 0) + 1);
+  const retried = finalAttempts(list).filter((e) => (attempts.get(`${e.id}|${e.pass}`) ?? 0) > 1);
+  return { retried_questions: retried.length, recovered_after_retry: retried.filter((e) => e.http !== null && e.http >= 200 && e.http < 300).length };
+}
+
+function hour503(list: readonly Entry[], hourOf?: (ms: number) => number): { http_503_total: number; http_503_by_hour: Record<string, number> } {
+  const hits = list.filter((e) => e.http === 503);
+  const byHour: Record<string, number> = {};
+  if (hourOf !== undefined) {
+    for (const e of hits) {
+      const key = String(hourOf(e.at)).padStart(2, "0");
+      byHour[key] = (byHour[key] ?? 0) + 1;
+    }
+  }
+  return { http_503_total: hits.length, http_503_by_hour: Object.fromEntries(Object.entries(byHour).sort(([a], [b]) => Number(a) - Number(b))) };
+}
+
+function httpCounts(list: readonly Entry[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const e of list) {
+    const key = e.http === null ? "none" : String(e.http);
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return Object.fromEntries(Object.entries(counts).sort(([a], [b]) => (a === "none" ? 1 : b === "none" ? -1 : Number(a) - Number(b))));
+}
+
 /** 模型呼叫本身失敗（HTTP 錯誤、逾時、被擋）：沒有拿到回應，不算進格式與驗證的分母。 */
 function isErrorOutcome(e: Entry): boolean {
   return INFRA_CODES.has(e.outcome) || e.outcome === "safety_blocked" || e.outcome === "recitation_blocked";
@@ -261,7 +355,7 @@ function isErrorOutcome(e: Entry): boolean {
 
 function reportMetrics(ctx: E2EContext, entries: readonly Entry[]): void {
   const r = ctx.reporter;
-  const groups = computeMetrics(entries);
+  const groups = computeMetrics(entries, ctx.extras.clock.hour);
   const offline = entries.filter((e) => e.offline);
   if (groups.length === 0 && offline.length === 0) {
     r.report("報告", { entries: 0 });
@@ -270,6 +364,13 @@ function reportMetrics(ctx: E2EContext, entries: readonly Entry[]): void {
   for (const m of groups) {
     const fam = modelFamily(m.model);
     r.report("報告", { model: fam, set: m.set, requests: m.requests, responses: m.responses, infra_failures: m.infra_failures, blocked: m.blocked, finals: m.finals });
+    const statusFields = (prefix: string, counts: Record<string, number>) => Object.fromEntries(Object.entries(counts).map(([status, n]) => [`${prefix}${status}`, n]));
+    r.report("報告", { model: fam, ...statusFields("http_", m.http_counts) });
+    // 第一次嘗試與重試後的最終結果並列，不互相覆蓋
+    r.report("報告", { model: fam, ...statusFields("first_http_", m.http_first) });
+    r.report("報告", { model: fam, ...statusFields("final_http_", m.http_final) });
+    r.report("報告", { model: fam, retried_questions: m.retried_questions, recovered_after_retry: m.recovered_after_retry });
+    r.report("報告", { model: fam, http_503_total: m.http_503_total, ...Object.fromEntries(Object.entries(m.http_503_by_hour).map(([h, n]) => [`h${h}`, n])) });
     r.report("報告", {
       model: fam,
       schema_pass_percent: m.schema_pass_pct,
@@ -312,13 +413,18 @@ function persist(ctx: E2EContext, ledger: Ledger): void {
   ctx.tools.safeWrite(LEDGER_PATH, JSON.stringify(ledger));
   ctx.tools.safeWrite(
     SUMMARY_PATH,
-    JSON.stringify({ thresholds: THRESHOLDS, groups: computeMetrics(ledger.entries), offline: ledger.entries.filter((e) => e.offline).map((e) => ({ id: e.id, match: e.match, card: e.card })), table: ledger.entries.map((e) => ({ id: e.id, model: modelFamily(e.model), set: e.set, pass: e.pass, offline: e.offline, final: e.final, outcome: e.outcome, status: e.model_status, card: e.card, match: e.match, schema_ok: e.schema_ok, verify_ok: e.verify_ok, log: e.log, input: e.input, output: e.output, thought: e.thought, ms: e.ms })) }, null, 2),
+    JSON.stringify({ thresholds: THRESHOLDS, groups: computeMetrics(ledger.entries, ctx.extras.clock.hour), offline: ledger.entries.filter((e) => e.offline).map((e) => ({ id: e.id, match: e.match, card: e.card })), table: ledger.entries.map((e) => ({ id: e.id, model: modelFamily(e.model), set: e.set, pass: e.pass, offline: e.offline, final: e.final, outcome: e.outcome, status: e.model_status, card: e.card, match: e.match, schema_ok: e.schema_ok, verify_ok: e.verify_ok, log: e.log, input: e.input, output: e.output, thought: e.thought, ms: e.ms, http: e.http, google_code: e.google_code ?? null, attempt: attemptOf(e) })) }, null, 2),
   );
 }
 
 // ---- 選題 ----
 
-function questionsFor(step: "step4" | "step5", set: "main" | "compare"): Question[] {
+function questionsFor(step: "step4" | "step5", set: "main" | "compare", only?: readonly string[]): Question[] {
+  if (only !== undefined && only.length > 0) {
+    // --only：照指定的順序，限於這個題目集裡會花額度的題目
+    const pool = new Set(set === "compare" ? COMPARE_IDS : ONLINE_QUESTIONS.map((q) => q.id));
+    return only.filter((id) => pool.has(id)).map((id) => questionById(id)!);
+  }
   if (step === "step4") return SMOKE_IDS.map((id) => questionById(id)!);
   if (set === "compare") return COMPARE_IDS.map((id) => questionById(id)!);
   return [...ONLINE_QUESTIONS];
@@ -331,7 +437,7 @@ function pending(questions: readonly Question[], ledger: Ledger, model: string, 
 
 // ---- 執行一題 ----
 
-async function runOnline(ctx: E2EContext, q: Question, library: Library, at: number, budget: { detail: number }): Promise<Entry> {
+async function runOnline(ctx: E2EContext, q: Question, library: Library, at: number, budget: { detail: number }, attempt: number): Promise<Entry> {
   const { deps, extras, tools } = ctx;
   const codes: string[] = [];
   const log = new AppLog((line) => void codes.push((JSON.parse(line) as { error: string }).error));
@@ -392,6 +498,7 @@ async function runOnline(ctx: E2EContext, q: Question, library: Library, at: num
     model: ctx.model,
     set: extras.set,
     pass: extras.pass,
+    attempt,
     date: extras.clock.today(),
     at,
     offline: false,
@@ -409,25 +516,31 @@ async function runOnline(ctx: E2EContext, q: Question, library: Library, at: num
     thought: usage?.thought_tokens ?? null,
     ms,
     http: raw?.status ?? null,
+    google_code: raw !== null && raw.status >= 400 ? googleCodeOf(raw.text) : null,
   };
 
+  let body: unknown = raw?.text;
+  let isJson = false;
   if (raw !== null) {
-    let body: unknown = raw.text;
-    let isJson = true;
     try {
       body = JSON.parse(raw.text);
+      isJson = true;
     } catch {
       isJson = false;
     }
     // 原始回應（只存 raw/；使用者看得到，我讀不了）
-    tools.safeWrite(`raw/e2e-${q.id}-p${extras.pass}-${fam}.json`, JSON.stringify({ http_status: raw.status, body }, null, 2));
-    // 失敗或不符預期的題目，另存去識別後的摘要到 clean/，這樣我才能診斷（問題與文件都是虛構的，模型輸出沒有個資）
-    const needDetail = !match || outcomeName !== "ok" || !schemaOk || verifyOk === false;
-    if (needDetail && budget.detail < DETAIL_FILE_LIMIT) {
-      budget.detail++;
-      const meta = { id: q.id, expected: q.expected, card: card.kind, outcome: outcomeName, status: modelStatus, log: codes, match, forbid_hit: forbidHit, http: raw.status };
-      tools.safeWrite(`clean/e2e-detail-${q.id}-p${extras.pass}-${fam}.json`, JSON.stringify({ meta, response: isJson ? tools.deidentify(body, "", ctx.apiKey) : "<non_json>" }, null, 2));
-    }
+    tools.safeWrite(`raw/e2e-${q.id}-p${extras.pass}-a${attempt}-${fam}.json`, JSON.stringify({ http_status: raw.status, body }, null, 2));
+  }
+
+  // 失敗或不符預期的題目，另存去識別後的摘要到 clean/，這樣我才能診斷（問題與文件都是虛構的，模型輸出沒有個資）。
+  // 基礎設施錯誤（沒完成的）一律存，不受 40 個上限限制；沒收到回應時存只有 meta 的檔。
+  const needDetail = !match || outcomeName !== "ok" || !schemaOk || verifyOk === false;
+  if (needDetail && (!entry.final || budget.detail < DETAIL_FILE_LIMIT)) {
+    budget.detail++;
+    const meta = { id: q.id, attempt, expected: q.expected, card: card.kind, outcome: outcomeName, status: modelStatus, log: codes, match, forbid_hit: forbidHit, http: entry.http, google_code: entry.google_code };
+    // HTTP 錯誤本文的 message 保留文字（診斷需要），但先去除金鑰與 AIza 樣式再截到 500 字元；只存在 clean/
+    const response = raw === null ? null : isJson ? tools.deidentify(body, "", ctx.apiKey, { keepMessages: raw.status >= 400 }) : "<non_json>";
+    tools.safeWrite(`clean/e2e-detail-${q.id}-p${extras.pass}-a${attempt}-${fam}.json`, JSON.stringify({ meta, response }, null, 2));
   }
   return entry;
 }
@@ -448,6 +561,7 @@ async function runOffline(ctx: E2EContext, q: Question, library: Library): Promi
     model: ctx.model,
     set: "main",
     pass: ctx.extras.pass,
+    attempt: 1,
     date: ctx.extras.clock.today(),
     at: ctx.extras.clock.now(),
     offline: true,
@@ -495,11 +609,12 @@ export async function runE2E(step: "step4" | "step5" | "report", ctx: E2EContext
   const today = extras.clock.today();
   const usedToday = ledger.entries.filter((e) => !e.offline && e.date === today).length;
   const remainingToday = Math.max(0, DAILY_HARD_LIMIT - usedToday - extras.alreadyUsed);
-  const questions = questionsFor(step, extras.set);
+  const questions = questionsFor(step, extras.set, extras.only);
   const todo = pending(questions, ledger, ctx.model, extras.set, extras.pass, false);
-  const offlineTodo = step === "step5" && extras.set === "main" ? pending(OFFLINE_QUESTIONS, ledger, ctx.model, "main", extras.pass, true) : [];
+  const offlineTodo = step === "step5" && extras.set === "main" && extras.only === undefined ? pending(OFFLINE_QUESTIONS, ledger, ctx.model, "main", extras.pass, true) : [];
   const thisRun = Math.min(todo.length, extras.max, remainingToday);
   const gap = gapMs(ctx.model);
+  const maxRequests = Math.min(remainingToday, thisRun * (1 + extras.retry503));
 
   r.report("計畫", {
     step: step === "step4" ? 4 : 5,
@@ -509,13 +624,17 @@ export async function runE2E(step: "step4" | "step5" | "report", ctx: E2EContext
     total_questions: questions.length,
     pending: todo.length,
     estimated_requests: thisRun,
+    max_requests_with_retries: maxRequests,
+    retry_503: extras.retry503,
+    retry_wait_seconds: extras.retryWaitSeconds,
+    only_questions: extras.only?.length ?? 0,
     today_used_by_this_script: usedToday,
     already_used_elsewhere: extras.alreadyUsed,
     daily_limit: DAILY_HARD_LIMIT,
     remaining_today: remainingToday,
     rate_per_minute: Math.round(60_000 / gap),
     gap_seconds: gap / 1000,
-    estimated_minutes: Math.ceil((thisRun * gap) / 60_000),
+    estimated_minutes: Math.ceil((maxRequests * gap) / 60_000),
     offline_questions: offlineTodo.length,
   });
 
@@ -543,45 +662,70 @@ export async function runE2E(step: "step4" | "step5" | "report", ctx: E2EContext
   if (offlineTodo.length > 0) persist(ctx, ledger);
 
   let consecutiveNetwork = 0;
+  let consecutive503 = 0;
   let sent = 0;
   const budget = { detail: 0 };
   let lastAt = ledger.entries.filter((e) => !e.offline).reduce((max, e) => Math.max(max, e.at), Number.NEGATIVE_INFINITY);
 
+  let questionsStarted = 0;
+  const stop = (reason: string): 1 => {
+    r.report("進度", { stopped: reason, sent, remaining: todo.length - questionsStarted });
+    reportMetrics(ctx, ledger.entries); // 停止時也印報告，才看得到各 HTTP 狀態碼的次數
+    return 1;
+  };
+
   for (const q of todo.slice(0, thisRun)) {
-    // 節奏：兩次請求的起點至少間隔 gap
-    const elapsed = extras.clock.now() - lastAt;
-    if (Number.isFinite(lastAt) && elapsed < gap) await ctx.wait(gap - Math.max(0, elapsed));
-    lastAt = extras.clock.now();
-    const library = libraries.main;
-    const entry = await runOnline(ctx, q, library, lastAt, budget);
-    sent++;
-    ledger.entries.push(entry);
+    questionsStarted++;
+    // 嘗試次數跨執行累計（這一題先前已經送過幾次，這次就從下一次開始），所以檔名不會互相覆蓋
+    let attempt = ledger.entries.filter((e) => !e.offline && e.id === q.id && e.pass === extras.pass && e.model === ctx.model && e.set === extras.set).length + 1;
+    let retriesUsed = 0;
+    for (;;) {
+      // 重試的請求也算進單日上限
+      if (sent >= remainingToday) return stop("daily_limit_reached");
+      // 節奏：兩次請求（含重試）的起點至少間隔 gap
+      const elapsed = extras.clock.now() - lastAt;
+      if (Number.isFinite(lastAt) && elapsed < gap) await ctx.wait(gap - Math.max(0, elapsed));
+      lastAt = extras.clock.now();
+      const entry = await runOnline(ctx, q, libraries.main, lastAt, budget, attempt);
+      sent++;
+      ledger.entries.push(entry);
 
-    persist(ctx, ledger);
-    r.report(step === "step4" ? "步驟 4" : "步驟 5", {
-      id: q.id,
-      pass: extras.pass,
-      outcome: entry.outcome,
-      status: entry.model_status,
-      card: entry.card,
-      match: entry.match,
-      verify_ok: entry.verify_ok,
-      in: entry.input,
-      out: entry.output,
-      thought: entry.thought,
-      ms: entry.ms,
-      progress: sent,
-      of: thisRun,
-    });
+      persist(ctx, ledger);
+      r.report(step === "step4" ? "步驟 4" : "步驟 5", {
+        id: q.id,
+        pass: extras.pass,
+        outcome: entry.outcome,
+        status: entry.model_status,
+        card: entry.card,
+        match: entry.match,
+        verify_ok: entry.verify_ok,
+        in: entry.input,
+        out: entry.output,
+        thought: entry.thought,
+        ms: entry.ms,
+        attempt,
+        progress: sent,
+        of: maxRequests,
+        http: entry.http,
+        google_code: entry.google_code ?? null,
+      });
 
-    if (INFRA_CODES.has(entry.outcome) && STOP_CODES.has(entry.outcome)) {
-      r.report("進度", { stopped: entry.outcome, sent, remaining: todo.length - sent });
-      return 1;
-    }
-    consecutiveNetwork = NETWORK_CODES.has(entry.outcome) ? consecutiveNetwork + 1 : 0;
-    if (consecutiveNetwork >= CONSECUTIVE_ERROR_LIMIT) {
-      r.report("進度", { stopped: "consecutive_errors", sent, remaining: todo.length - sent });
-      return 1;
+      if (INFRA_CODES.has(entry.outcome) && STOP_CODES.has(entry.outcome)) return stop(entry.outcome);
+      // 連續 3 次 HTTP 503（服務過載或故障）也停止，重試的嘗試也算；503 不算進「網路類」的計數，兩邊各自計算連續次數
+      consecutive503 = entry.http === 503 ? consecutive503 + 1 : 0;
+      if (consecutive503 >= CONSECUTIVE_503_LIMIT) return stop("consecutive_503");
+      consecutiveNetwork = NETWORK_CODES.has(entry.outcome) && entry.http !== 503 ? consecutiveNetwork + 1 : 0;
+      if (consecutiveNetwork >= CONSECUTIVE_ERROR_LIMIT) return stop("consecutive_errors");
+
+      // 只有 HTTP 503 才重送；其他錯誤不重送
+      if (entry.http === 503 && retriesUsed < extras.retry503) {
+        r.report("進度", { retrying: q.id, next_attempt: attempt + 1, wait_seconds: extras.retryWaitSeconds });
+        await ctx.wait(extras.retryWaitSeconds * 1000);
+        retriesUsed++;
+        attempt++;
+        continue;
+      }
+      break;
     }
   }
 

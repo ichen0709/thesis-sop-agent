@@ -54,6 +54,8 @@ const clock = {
     const d = new Date();
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   },
+  /** 某個時間的本機小時（統計 503 依小時的分布用）。 */
+  hour: (ms: number) => new Date(ms).getHours(),
 };
 
 const send: LiveSend = (url, init) => fetch(url, init);

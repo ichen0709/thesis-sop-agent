@@ -128,7 +128,7 @@ export function harness(responder: Responder = (q) => json(interaction(idealText
       },
       io,
       out: (text) => void (h.output += text),
-      clock: { now: () => h.state.now, today: () => h.state.day },
+      clock: { now: () => h.state.now, today: () => h.state.day, hour: (ms: number) => Math.floor(ms / 3_600_000) % 24 },
       ...(options.useDefaultWait ? {} : { wait: async (ms: number) => void (h.waits.push(ms), (h.state.now += ms)) }),
       timers: h.timers,
     });

@@ -31,6 +31,7 @@ import { type Library, type LibraryDoc, selectDocuments, selectionById, toSource
 import { verify } from "../src/verify";
 import { type RawFile, assembleLibrary } from "./library";
 import { type E2EExtras, type E2ETools, runE2E } from "./live-e2e";
+import { questionById } from "./live-questions";
 
 // ---- 常數 ----
 
@@ -215,13 +216,24 @@ const TIME_KEY = /(time|created|updated|seconds|nanos|date)/i;
  * - 其他字串（id、signature、message…）換成 <string:字數>。
  * - 時間相關的數字換成 0。
  */
-export function deidentify(value: unknown, key = "", secret?: string): unknown {
-  if (Array.isArray(value)) return value.map((v) => deidentify(v, key, secret));
+export interface DeidentifyOptions {
+  /**
+   * 保留 `message` 欄位的文字（錯誤本文用，診斷需要）：先把金鑰整串與 AIza… 樣式去除，再截到 500 字元。
+   * 順序不能反過來：先截斷可能把金鑰切成片段，之後就認不出來了。
+   */
+  keepMessages?: boolean;
+}
+
+export const MESSAGE_LIMIT = 500;
+
+export function deidentify(value: unknown, key = "", secret?: string, options: DeidentifyOptions = {}): unknown {
+  if (Array.isArray(value)) return value.map((v) => deidentify(v, key, secret, options));
   if (value !== null && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, deidentify(v, k, secret)]));
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, deidentify(v, k, secret, options)]));
   }
   if (typeof value === "string") {
     if (key === "text") return redactText(value, secret);
+    if (options.keepMessages === true && key === "message") return Array.from(redactText(value, secret)).slice(0, MESSAGE_LIMIT).join("");
     if (KEEP_ENUM_KEYS.has(key) && KEEP_ENUM_VALUE.test(value) && !/aiza/i.test(value)) return value;
     return `<string:${Array.from(value).length}>`;
   }
@@ -556,7 +568,7 @@ async function dispatch(step: string | undefined, deps: LiveDeps): Promise<ExitC
   const reporter = createReporter(deps.out, apiKey);
 
   if (step === undefined || !(STEPS as readonly string[]).includes(step)) {
-    reporter.report("用法", { steps: ["step1", "step2", "step3", "step4", "step5", "report"], flags: ["yes", "max", "model", "set", "pass", "already_used"] });
+    reporter.report("用法", { steps: ["step1", "step2", "step3", "step4", "step5", "report"], flags: ["yes", "max", "model", "set", "pass", "already_used", "retry_503", "retry_wait", "only"] });
     return 2;
   }
   if (step === "report") {
@@ -620,13 +632,16 @@ export interface CliOptions {
   set: "main" | "compare";
   pass: number;
   alreadyUsed: number;
+  retry503: number;
+  retryWait: number;
+  only: string[] | undefined;
 }
 
-const FLAGS_WITH_VALUE = ["--max", "--model", "--set", "--pass", "--already-used"] as const;
+const FLAGS_WITH_VALUE = ["--max", "--model", "--set", "--pass", "--already-used", "--retry-503", "--retry-wait", "--only"] as const;
 
 /** 解析命令列。出錯時只回傳「有錯」，不回傳或印出使用者輸入的文字。 */
 export function parseCliArgs(argv: readonly string[]): { ok: true; options: CliOptions } | { ok: false } {
-  const options: CliOptions = { step: undefined, yes: false, max: 50, model: undefined, set: "main", pass: 1, alreadyUsed: 0 };
+  const options: CliOptions = { step: undefined, yes: false, max: 50, model: undefined, set: "main", pass: 1, alreadyUsed: 0, retry503: 0, retryWait: 30, only: undefined };
   const list = [...argv];
   while (list.length > 0) {
     const arg = list.shift()!;
@@ -654,6 +669,16 @@ export function parseCliArgs(argv: readonly string[]): { ok: true; options: CliO
     } else if (name === "--already-used") {
       if (!(integer >= 0 && integer <= 200)) return { ok: false };
       options.alreadyUsed = integer;
+    } else if (name === "--retry-503") {
+      if (!(integer >= 0 && integer <= 2)) return { ok: false };
+      options.retry503 = integer;
+    } else if (name === "--retry-wait") {
+      if (!(integer >= 10 && integer <= 120)) return { ok: false };
+      options.retryWait = integer;
+    } else if (name === "--only") {
+      const ids = value.split(",");
+      if (ids.length < 1 || ids.length > 10 || ids.some((id) => !/^[a-z][a-z0-9_]{0,30}$/.test(id) || questionById(id) === undefined) || new Set(ids).size !== ids.length) return { ok: false };
+      options.only = ids;
     } else if (name === "--set") {
       if (value !== "main" && value !== "compare") return { ok: false };
       options.set = value;
@@ -680,7 +705,7 @@ export interface CliBase {
 export async function runCli(argv: readonly string[], base: CliBase): Promise<ExitCode> {
   const parsed = parseCliArgs(argv);
   if (!parsed.ok) {
-    createReporter(base.out).report("用法", { error: "bad_arguments", steps: ["step1", "step2", "step3", "step4", "step5", "report"], flags: ["yes", "max", "model", "set", "pass", "already_used"] });
+    createReporter(base.out).report("用法", { error: "bad_arguments", steps: ["step1", "step2", "step3", "step4", "step5", "report"], flags: ["yes", "max", "model", "set", "pass", "already_used", "retry_503", "retry_wait", "only"] });
     return 2;
   }
   const { options } = parsed;
@@ -692,6 +717,6 @@ export async function runCli(argv: readonly string[], base: CliBase): Promise<Ex
     yes: options.yes,
     makeSignal: base.makeSignal,
     timers: base.timers,
-    e2e: { clock: base.clock, wait: base.wait, max: options.max, model: options.model, set: options.set, pass: options.pass, alreadyUsed: options.alreadyUsed },
+    e2e: { clock: base.clock, wait: base.wait, max: options.max, model: options.model, set: options.set, pass: options.pass, alreadyUsed: options.alreadyUsed, retry503: options.retry503, retryWaitSeconds: options.retryWait, only: options.only },
   });
 }
