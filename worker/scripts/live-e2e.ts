@@ -135,8 +135,51 @@ const EntrySchema = z.object({
 });
 export type Entry = z.infer<typeof EntrySchema>;
 
-const LedgerSchema = z.object({ version: z.literal(1), entries: z.array(EntrySchema) });
-export type Ledger = z.infer<typeof LedgerSchema>;
+/**
+ * 每次執行結束（或被停止）的原因，固定列舉：
+ * - completed：這一輪的題目全部完成
+ * - max_reached：跑到 --max 的題數就結束，還有題目沒做
+ * - unfinished：選到的題目都試過了，但有題目沒完成（例如重試後仍是 503），下次會重送
+ * - consecutive_503：連續 3 次 HTTP 503（含重試）
+ * - consecutive_errors：連續 3 次網路錯誤或逾時
+ * - rate_limited：429 速率限制
+ * - quota_exceeded：429 每日額度用完
+ * - auth：401 或 403（金鑰問題）
+ * - daily_limit_reached：單日 200 次上限
+ */
+export const STOP_REASONS = ["completed", "max_reached", "unfinished", "consecutive_503", "consecutive_errors", "rate_limited", "quota_exceeded", "auth", "daily_limit_reached"] as const;
+export type StopReason = (typeof STOP_REASONS)[number];
+
+const RunSchema = z.object({
+  step: z.enum(["step4", "step5"]),
+  set: z.enum(["main", "compare"]),
+  pass: z.number().int(),
+  model: z.string(),
+  date: z.string(),
+  at: z.number(),
+  sent: z.number().int(),
+  stop_reason: z.enum(STOP_REASONS),
+});
+export type RunRecord = z.infer<typeof RunSchema>;
+const RUN_HISTORY_LIMIT = 100;
+
+const LedgerSchema = z.object({ version: z.literal(1), entries: z.array(EntrySchema), runs: z.array(RunSchema).optional() });
+export interface Ledger {
+  version: 1;
+  entries: Entry[];
+  /** 每次執行的停止原因（最近 100 次）。舊的進度檔沒有這個欄位。 */
+  runs: RunRecord[];
+}
+
+/** 內部的停止代號 → 存進進度檔的固定列舉。 */
+const STOP_REASON_OF: Readonly<Record<string, StopReason>> = {
+  api_rate_limited: "rate_limited",
+  api_quota_exceeded: "quota_exceeded",
+  api_auth: "auth",
+  consecutive_503: "consecutive_503",
+  consecutive_errors: "consecutive_errors",
+  daily_limit_reached: "daily_limit_reached",
+};
 
 const LEDGER_PATH = "clean/e2e-ledger.json";
 const SUMMARY_PATH = "clean/e2e-summary.json";
@@ -166,7 +209,7 @@ function loadLedger(ctx: E2EContext): Ledger | null {
   const read = ctx.deps.io.read;
   if (read === undefined) return null;
   const text = read.call(ctx.deps.io, LEDGER_PATH);
-  if (text === null) return { version: 1, entries: [] };
+  if (text === null) return { version: 1, entries: [], runs: [] };
   try {
     const parsed = LedgerSchema.safeParse(JSON.parse(text));
     if (!parsed.success) return null;
@@ -174,6 +217,7 @@ function loadLedger(ctx: E2EContext): Ledger | null {
     const seen = new Map<string, number>();
     return {
       version: 1,
+      runs: parsed.data.runs ?? [],
       entries: parsed.data.entries.map((e) => {
         const key = `${e.model}|${e.set}|${e.pass}|${e.id}|${e.offline}`;
         const n = (seen.get(key) ?? 0) + 1;
@@ -353,11 +397,11 @@ function isErrorOutcome(e: Entry): boolean {
   return INFRA_CODES.has(e.outcome) || e.outcome === "safety_blocked" || e.outcome === "recitation_blocked";
 }
 
-function reportMetrics(ctx: E2EContext, entries: readonly Entry[]): void {
+function reportMetrics(ctx: E2EContext, entries: readonly Entry[], runs: readonly RunRecord[]): void {
   const r = ctx.reporter;
   const groups = computeMetrics(entries, ctx.extras.clock.hour);
   const offline = entries.filter((e) => e.offline);
-  if (groups.length === 0 && offline.length === 0) {
+  if (groups.length === 0 && offline.length === 0 && runs.length === 0) {
     r.report("報告", { entries: 0 });
     return;
   }
@@ -407,13 +451,24 @@ function reportMetrics(ctx: E2EContext, entries: readonly Entry[]): void {
     });
   }
   if (offline.length > 0) r.report("報告", { offline: offline.length, offline_match: offline.filter((e) => e.match).length });
+  // 最後一次執行的停止原因（固定列舉；沒有紀錄是 none）
+  const last = runs.at(-1);
+  r.report("報告", last === undefined
+    ? { last_run_stop: "none", runs_recorded: 0 }
+    : { last_run_stop: last.stop_reason, last_run_sent: last.sent, last_run_step: last.step === "step4" ? 4 : 5, last_run_set: last.set, last_run_pass: last.pass, last_run_model: modelFamily(last.model), runs_recorded: runs.length });
+}
+
+function recordRun(ctx: E2EContext, ledger: Ledger, step: "step4" | "step5", sent: number, stopReason: StopReason): void {
+  ledger.runs.push({ step, set: ctx.extras.set, pass: ctx.extras.pass, model: ctx.model, date: ctx.extras.clock.today(), at: ctx.extras.clock.now(), sent, stop_reason: stopReason });
+  if (ledger.runs.length > RUN_HISTORY_LIMIT) ledger.runs.splice(0, ledger.runs.length - RUN_HISTORY_LIMIT);
+  persist(ctx, ledger);
 }
 
 function persist(ctx: E2EContext, ledger: Ledger): void {
   ctx.tools.safeWrite(LEDGER_PATH, JSON.stringify(ledger));
   ctx.tools.safeWrite(
     SUMMARY_PATH,
-    JSON.stringify({ thresholds: THRESHOLDS, groups: computeMetrics(ledger.entries, ctx.extras.clock.hour), offline: ledger.entries.filter((e) => e.offline).map((e) => ({ id: e.id, match: e.match, card: e.card })), table: ledger.entries.map((e) => ({ id: e.id, model: modelFamily(e.model), set: e.set, pass: e.pass, offline: e.offline, final: e.final, outcome: e.outcome, status: e.model_status, card: e.card, match: e.match, schema_ok: e.schema_ok, verify_ok: e.verify_ok, log: e.log, input: e.input, output: e.output, thought: e.thought, ms: e.ms, http: e.http, google_code: e.google_code ?? null, attempt: attemptOf(e) })) }, null, 2),
+    JSON.stringify({ thresholds: THRESHOLDS, last_run: ledger.runs.at(-1) ?? null, runs: ledger.runs.slice(-20), groups: computeMetrics(ledger.entries, ctx.extras.clock.hour), offline: ledger.entries.filter((e) => e.offline).map((e) => ({ id: e.id, match: e.match, card: e.card })), table: ledger.entries.map((e) => ({ id: e.id, model: modelFamily(e.model), set: e.set, pass: e.pass, offline: e.offline, final: e.final, outcome: e.outcome, status: e.model_status, card: e.card, match: e.match, schema_ok: e.schema_ok, verify_ok: e.verify_ok, log: e.log, input: e.input, output: e.output, thought: e.thought, ms: e.ms, http: e.http, google_code: e.google_code ?? null, attempt: attemptOf(e) })) }, null, 2),
   );
 }
 
@@ -592,7 +647,7 @@ export async function runE2E(step: "step4" | "step5" | "report", ctx: E2EContext
     return 1;
   }
   if (step === "report") {
-    reportMetrics(ctx, ledger.entries);
+    reportMetrics(ctx, ledger.entries, ledger.runs);
     return 0;
   }
   const { extras } = ctx;
@@ -643,13 +698,14 @@ export async function runE2E(step: "step4" | "step5" | "report", ctx: E2EContext
     return 2;
   }
   if (todo.length > 0 && remainingToday <= 0) {
+    recordRun(ctx, ledger, step, 0, "daily_limit_reached");
     r.report("失敗", { reason: "daily_limit_reached" });
     return 2;
   }
 
   if (todo.length === 0 && offlineTodo.length === 0) {
     r.report("進度", { nothing_to_do: true, total_questions: questions.length });
-    reportMetrics(ctx, ledger.entries);
+    reportMetrics(ctx, ledger.entries, ledger.runs); // 沒有做任何事，不記錄成一次執行
     return 0;
   }
 
@@ -670,7 +726,8 @@ export async function runE2E(step: "step4" | "step5" | "report", ctx: E2EContext
   let questionsStarted = 0;
   const stop = (reason: string): 1 => {
     r.report("進度", { stopped: reason, sent, remaining: todo.length - questionsStarted });
-    reportMetrics(ctx, ledger.entries); // 停止時也印報告，才看得到各 HTTP 狀態碼的次數
+    recordRun(ctx, ledger, step, sent, STOP_REASON_OF[reason] ?? "unfinished"); // 停止原因存進進度檔
+    reportMetrics(ctx, ledger.entries, ledger.runs); // 停止時也印報告，才看得到各 HTTP 狀態碼的次數
     return 1;
   };
 
@@ -731,6 +788,10 @@ export async function runE2E(step: "step4" | "step5" | "report", ctx: E2EContext
 
   const stillPending = pending(questions, ledger, ctx.model, extras.set, extras.pass, false).length;
   r.report("進度", { sent, pending: stillPending, done_this_pass: questions.length - stillPending, total_questions: questions.length });
-  reportMetrics(ctx, ledger.entries);
+  // 這次是怎麼結束的：全部完成、試過所有選到的題目但有的沒完成、被單日上限擋住，或跑到 --max
+  const reason: StopReason =
+    stillPending === 0 ? "completed" : todo.length <= thisRun ? "unfinished" : remainingToday < extras.max && remainingToday < todo.length ? "daily_limit_reached" : "max_reached";
+  recordRun(ctx, ledger, step, sent, reason);
+  reportMetrics(ctx, ledger.entries, ledger.runs);
   return 0;
 }

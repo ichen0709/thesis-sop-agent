@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { MESSAGE_LIMIT, deidentify, parseCliArgs, runCli } from "../scripts/live-lib";
-import { type Entry, computeMetrics, gapMs, googleCodeOf, modelFamily } from "../scripts/live-e2e";
+import { type Entry, STOP_REASONS, computeMetrics, gapMs, googleCodeOf, modelFamily } from "../scripts/live-e2e";
 import { COMPARE_IDS, INJECTION_MARKER, ONLINE_QUESTIONS, QUESTIONS, SMOKE_IDS } from "../scripts/live-questions";
 import { json } from "./gemini-helpers";
 import { type Call, KEY, answeredText, harness, idealText, interaction, leaks, readTree, questionOf, type Responder } from "./live-helpers";
@@ -1101,5 +1101,173 @@ describe("報告：第一次嘗試與重試後的最終結果並列；503 依小
     const g = JSON.parse(h.files.get("clean/e2e-summary.json")!).groups[0];
     expect(g).toMatchObject({ http_first: { "503": 1 }, http_final: { "503": 1 }, http_503_total: 1, retried_questions: 0 });
     expect(Object.keys(g.http_503_by_hour)).toHaveLength(1);
+  });
+});
+
+// ---- 停止原因存進進度檔（固定列舉）----
+
+type Run = { step: string; set: string; pass: number; model: string; date: string; at: number; sent: number; stop_reason: string };
+const runsOf = (h: ReturnType<typeof harness>) => (JSON.parse(h.files.get("clean/e2e-ledger.json") ?? '{"runs":[]}') as { runs: Run[] }).runs;
+const lastRun = (h: ReturnType<typeof harness>) => runsOf(h).at(-1)!;
+
+describe("每次執行的停止原因：存進進度檔，報告印最後一次", () => {
+  it("固定列舉：completed、max_reached、unfinished、consecutive_503、consecutive_errors、rate_limited、quota_exceeded、auth、daily_limit_reached", () => {
+    expect([...STOP_REASONS]).toEqual(["completed", "max_reached", "unfinished", "consecutive_503", "consecutive_errors", "rate_limited", "quota_exceeded", "auth", "daily_limit_reached"]);
+  });
+
+  it("全部完成 → completed；報告多印一行最後一次執行", async () => {
+    const h = harness(ideal);
+    await h.run("step4", "--yes");
+    expect(lastRun(h)).toMatchObject({ step: "step4", set: "main", pass: 1, model: "gemini-3.5-flash-lite", sent: 4, stop_reason: "completed", date: "2026-11-17" });
+    expect(h.output).toContain("[報告] last_run_stop=completed last_run_sent=4 last_run_step=4 last_run_set=main last_run_pass=1 last_run_model=flash_lite runs_recorded=1\n");
+  });
+
+  it("跑到 --max 就結束、還有題目沒做 → max_reached；全部做完那一次 → completed", async () => {
+    const h = harness(ideal);
+    await h.run("step5", "--yes", "--max", "7");
+    expect(lastRun(h)).toMatchObject({ step: "step5", sent: 7, stop_reason: "max_reached" });
+    expect(h.output).toContain("last_run_stop=max_reached last_run_sent=7 last_run_step=5");
+    await h.run("step5", "--yes", "--max", "100");
+    expect(lastRun(h)).toMatchObject({ sent: 86, stop_reason: "completed" });
+    expect(runsOf(h).map((r) => r.stop_reason)).toEqual(["max_reached", "completed"]);
+  });
+
+  it("連續 3 次 503 → consecutive_503（螢幕上仍印 stopped=consecutive_503）", async () => {
+    const h = harness(unavailable);
+    await h.run("step5", "--yes", "--max", "50");
+    expect(lastRun(h)).toMatchObject({ sent: 3, stop_reason: "consecutive_503" });
+    expect(h.output).toContain("stopped=consecutive_503");
+    expect(h.output).toContain("last_run_stop=consecutive_503 last_run_sent=3");
+  });
+
+  it("連續 3 次網路錯誤 → consecutive_errors", async () => {
+    const h = harness(() => {
+      throw new TypeError("fetch failed");
+    });
+    await h.run("step5", "--yes", "--max", "50");
+    expect(lastRun(h)).toMatchObject({ sent: 3, stop_reason: "consecutive_errors" });
+  });
+
+  const stops: [string, number, string, string, string][] = [
+    ["429 速率限制", 429, "rate_limit_exceeded", "rate_limited", "stopped=api_rate_limited"],
+    ["429 每日額度", 429, "quota_exceeded", "quota_exceeded", "stopped=api_quota_exceeded"],
+    ["401 金鑰錯誤", 401, "unauthenticated", "auth", "stopped=api_auth"],
+    ["403 金鑰錯誤", 403, "permission_denied", "auth", "stopped=api_auth"],
+  ];
+  for (const [label, status, code, reason, screen] of stops) {
+    it(`${label} → ${reason}；螢幕上的 ${screen} 不變`, async () => {
+      const h = harness((q, _c, i) => (i === 2 ? json({ error: { code } }, status) : json(interaction(idealText(q)))));
+      expect(await h.run("step5", "--yes", "--max", "50")).toBe(1);
+      expect(lastRun(h)).toMatchObject({ sent: 3, stop_reason: reason });
+      expect(h.output).toContain(screen);
+      expect(h.output).toContain(`last_run_stop=${reason} last_run_sent=3`);
+    });
+  }
+
+  it("單日上限：開始就沒額度（結束碼 2，送 0 次）、跑到一半沒額度（重試被拒絕）、被上限截斷題數，都是 daily_limit_reached", async () => {
+    const none = harness(ideal);
+    expect(await none.run("step5", "--yes", "--already-used", "200")).toBe(2);
+    expect(lastRun(none)).toMatchObject({ sent: 0, stop_reason: "daily_limit_reached" });
+
+    const mid = harness(unavailable);
+    await mid.run("step4", "--yes", "--only", "a1_01", "--retry-503", "2", "--already-used", "199");
+    expect(lastRun(mid)).toMatchObject({ sent: 1, stop_reason: "daily_limit_reached" });
+
+    const cut = harness(ideal);
+    await cut.run("step5", "--yes", "--max", "50", "--already-used", "195");
+    expect(lastRun(cut)).toMatchObject({ sent: 5, stop_reason: "daily_limit_reached" });
+  });
+
+  it("選到的題目都試過了，但有的沒完成（重試後仍 503）→ unfinished", async () => {
+    const h = harness(unavailable);
+    await h.run("step4", "--yes", "--only", "a1_01", "--retry-503", "1");
+    expect(lastRun(h)).toMatchObject({ sent: 2, stop_reason: "unfinished" });
+  });
+
+  it("只有真的有執行才記錄：沒加 --yes、沒有事情要做、缺金鑰、參數錯誤，都不記錄", async () => {
+    const h = harness(ideal);
+    await h.run("step4");
+    expect(h.files.size).toBe(0);
+    await h.run("step4", "--yes");
+    expect(runsOf(h)).toHaveLength(1);
+    await h.run("step4", "--yes"); // 已經全部完成
+    await h.run("step4", "--bogus");
+    expect(runsOf(h)).toHaveLength(1);
+    const noKey = harness(ideal, { env: {} });
+    await noKey.run("step4", "--yes");
+    expect(noKey.files.size).toBe(0);
+  });
+
+  it("歷史依序累積；只保留最近 100 次", async () => {
+    const h = harness(ideal);
+    await h.run("step4", "--yes", "--max", "1");
+    const ledger = JSON.parse(h.files.get("clean/e2e-ledger.json")!);
+    ledger.runs = Array.from({ length: 100 }, (_, i) => ({ step: "step5", set: "main", pass: 1, model: "gemini-3.5-flash-lite", date: "2026-11-01", at: i, sent: i, stop_reason: "max_reached" }));
+    h.files.set("clean/e2e-ledger.json", JSON.stringify(ledger));
+    await h.run("step4", "--yes", "--max", "1");
+    const runs = runsOf(h);
+    expect(runs).toHaveLength(100);
+    expect(runs[0]!.sent).toBe(1); // 最舊的（sent=0）被擠掉
+    expect(runs.at(-1)).toMatchObject({ step: "step4", stop_reason: expect.stringMatching(/^(completed|max_reached)$/) });
+  });
+
+  it("所有情境存下來的 stop_reason 都落在固定列舉裡", async () => {
+    const reasons = new Set<string>();
+    const scenarios: [Responder, string[]][] = [
+      [ideal, ["step5", "--yes", "--max", "5"]],
+      [unavailable, ["step5", "--yes"]],
+      [() => json({ error: { code: "quota_exceeded" } }, 429), ["step5", "--yes"]],
+      [() => json({ error: { code: "permission_denied" } }, 403), ["step5", "--yes"]],
+      [() => { throw new TypeError("x"); }, ["step5", "--yes"]],
+    ];
+    for (const [responder, args] of scenarios) {
+      const h = harness(responder);
+      await h.run(...args);
+      for (const r of runsOf(h)) reasons.add(r.stop_reason);
+    }
+    for (const r of reasons) expect((STOP_REASONS as readonly string[]).includes(r), r).toBe(true);
+    expect(reasons.size).toBeGreaterThanOrEqual(4);
+  });
+
+  it("進度檔裡出現不認得的停止原因：不猜，拒絕讀取（結束碼 1）", async () => {
+    const h = harness(ideal);
+    await h.run("step4", "--yes", "--max", "1");
+    const ledger = JSON.parse(h.files.get("clean/e2e-ledger.json")!);
+    ledger.runs[0].stop_reason = "something_else";
+    h.files.set("clean/e2e-ledger.json", JSON.stringify(ledger));
+    expect(await h.run("report")).toBe(1);
+    expect(h.output).toContain("reason=ledger_invalid");
+  });
+
+  it("report：不需要金鑰，印最後一次執行的停止原因；舊的進度檔（沒有 runs）印 none", async () => {
+    const h = harness(unavailable);
+    await h.run("step5", "--yes");
+    const report = harness(ideal, { env: {}, files: new Map(h.files) });
+    expect(await report.run("report")).toBe(0);
+    expect(report.calls).toEqual([]);
+    expect(report.output).toContain("last_run_stop=consecutive_503 last_run_sent=3 last_run_step=5 last_run_set=main last_run_pass=1 last_run_model=flash_lite runs_recorded=1");
+
+    const ledger = JSON.parse(h.files.get("clean/e2e-ledger.json")!);
+    delete ledger.runs;
+    const old = harness(ideal, { env: {}, files: new Map([["clean/e2e-ledger.json", JSON.stringify(ledger)]]) });
+    expect(await old.run("report")).toBe(0);
+    expect(old.output).toContain("[報告] last_run_stop=none runs_recorded=0\n");
+  });
+
+  it("彙總檔有最後一次執行與最近的執行紀錄", async () => {
+    const h = harness(ideal);
+    await h.run("step4", "--yes");
+    const summary = JSON.parse(h.files.get("clean/e2e-summary.json")!);
+    expect(summary.last_run).toMatchObject({ stop_reason: "completed", sent: 4 });
+    expect(summary.runs).toHaveLength(1);
+  });
+
+  it("停止原因只有固定列舉值，進度檔與輸出裡沒有任何自由文字", async () => {
+    const h = harness(() => json({ error: { code: "quota_exceeded", message: `MARKER-STOP-5521 ${KEY}` } }, 429));
+    await h.run("step5", "--yes");
+    // 進度檔與彙總檔只有代號與數字（detail 與 raw 會保留 Google 的訊息，那是另外的設計；金鑰則所有檔案都不得出現）
+    for (const name of ["clean/e2e-ledger.json", "clean/e2e-summary.json"]) expect(h.files.get(name)!, name).not.toContain("MARKER-STOP-5521");
+    for (const [name, text] of h.files) expect(leaks(text), name).toEqual([]);
+    expect(h.output).not.toContain("MARKER-STOP-5521");
   });
 });
