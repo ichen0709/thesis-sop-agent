@@ -1,14 +1,27 @@
 # thesis-sop-agent
 
-企管系研究生離校 SOP 問答 agent：本機網頁，學生選階段、輸入問題，agent 只根據文件庫回答並附出處。
+企管系研究生離校 SOP 問答 agent：學生選階段、輸入問題，agent 只根據文件庫回答並附出處。
+
+- **Worker 版（本 branch `cloudflare-backend`）：** 瀏覽器 → Cloudflare Worker → Google Gemini API（免費額度）。目前不公開，只有 Cloudflare Access 名單內的信箱能開啟；需要 Gemini API 金鑰。
+- **本機版（`main`，tag `local-version-v1`）：** 本機網頁，後台呼叫已登入的 `claude -p`，不需要 API 金鑰。這個 branch 的 repo 裡也還保留這份程式。
 
 - 需求：`docs/requirements.md`
 - 架構：`docs/architecture.md`
 - 開發規則：`CLAUDE.md`
+- Worker 版的決定、實測與階段紀錄：`docs/cloudflare-plan.md`
+- 資料處理說明（哪些資料送到 Google、不送什麼、紀錄與官方條款）：`docs/data-handling.md`
 
-目前進度：階段 1（防護）、階段 2（文件庫）已 commit；**階段 3（問答畫面）已完成，等待驗收**。流程圖、文件清單、情境範例還沒做（階段 4、5）。
+目前進度：**本機版（main）**的階段 1（防護）、階段 2（文件庫）、階段 3（問答畫面）已完成，流程圖、文件清單、情境範例還沒做（本機版的階段 4、5）。**Worker 版（本 branch）**的階段 0 到 5（含真實呼叫的穩定度實測）已完成，階段 6（文件與提示文字、503 紀錄代號、前端載入狀態）進行中，階段 7（部署）等使用者說可以。階段表見 `docs/cloudflare-plan.md` 第 9 節。
 
 ## 環境
+
+### Worker 版（本 branch）
+
+- Node.js 與 npm；在 `worker/` 資料夾執行 `npm install`（相依套件版本固定）。
+- Gemini API 金鑰：由你自己填進 `worker/.dev.vars`（被 git 忽略；範本 `worker/.dev.vars.example` 只有變數名稱，沒有值）。**不要把金鑰貼進對話、commit 或任何文件。**
+- Windows PowerShell 擋 `npm.ps1`、`npx.ps1` 時，改用 `npm.cmd`、`npx.cmd`。
+
+### 本機版（main）
 
 - Python 3.12、[uv](https://docs.astral.sh/uv/)
 - 已登入的 Claude Code（`claude`）。不需要 API 金鑰，也不要設 `ANTHROPIC_API_KEY`。
@@ -23,12 +36,32 @@ uv sync
 uv run pytest
 ```
 
+Worker 版的測試（在 `worker/` 資料夾；不呼叫真實 API、不花額度、不需要金鑰）：
+
+```text
+npm run typecheck
+npx vitest run
+```
+
+Python 與 Worker 共用 `tests/vectors/` 的測試向量，任何一邊偏離都會失敗。以下是本機版（main）的測試說明：
+
 全部使用假的 `claude`（`tests/fakes/fake_claude.py`），不花額度，約 15 秒。
 
 畫面邏輯（`web/app.js`）的測試用 Node 內建的測試執行器在假的 DOM 上執行（`tests/js/`，由 `tests/test_web_js.py` 呼叫）。
 Node 只是開發用工具；沒有安裝 Node 時這幾個測試會被略過，其餘照跑。
 
-## 啟動伺服器
+## 啟動 Worker 版（本機開發）
+
+在 `worker/` 資料夾：
+
+```text
+npm run dev:demo      # 假模型與假文件庫，不花額度、不需要金鑰
+npm run dev           # 真的呼叫 Google Gemini，會用掉免費額度，需要先填 worker/.dev.vars
+```
+
+打開 <http://127.0.0.1:8787>。兩個指令都只綁定 `127.0.0.1`，並帶著「本機免 Access」的設定（只在本機開發有效，部署時沒有）。`npm run dev` 的每一次提問都會真的送到 Google，請先讀 `docs/data-handling.md`。
+
+## 啟動伺服器（本機版 main）
 
 ```text
 uv run python -m sop_agent.server
@@ -152,6 +185,8 @@ uv run python -m sop_agent.library
 
 每項在程式裡用「防護 N 開始／結束」註解標出，一開始全部開啟。行號是大約值，以搜尋「防護 N 開始」為準。
 
+### 本機版（main）
+
 | 防護 | 檔案 | 大約行號 |
 |---|---|---|
 | 1 暫存資料夾 | `src/sop_agent/runner.py` | 125–147 |
@@ -169,7 +204,24 @@ uv run python -m sop_agent.library
 
 `tests/test_protection_markers.py` 會檢查五項標記都在、開始與結束成對，也會檢查沒有關閉防護的開關。
 
-## 手動檢查（會用掉額度）
+### Worker 版（本 branch）
+
+| 防護 | 檔案 |
+|---|---|
+| 1 暫存資料夾 | 結構上成立（沒有檔案系統、沒有保存任何狀態；不公開文件在打包時排除：`worker/scripts/build-library.ts`），程式裡沒有標記 |
+| 2 權限限制 | `worker/src/gemini-client.ts`（請求只有固定欄位、沒有任何工具），程式裡沒有標記 |
+| 3 問題當資料 | `worker/src/prompt.ts`、`worker/src/ask.ts` |
+| 4 輸出檢查 | `worker/src/schema.ts`、`worker/src/verify.ts`、`worker/src/gemini-client.ts`、`worker/src/ask.ts` |
+| 5 請求來源檢查與回應標頭 | `worker/src/guard.ts`、`worker/src/handler.ts`、`worker/src/access.ts` |
+| 5 請求本文大小限制 | `worker/src/body.ts` |
+| 5 伺服器端移除控制字元、聯絡方式純文字 | `worker/src/cards.ts` |
+| 5 前端安全寫入 | `web/safe.js`、`web/app.js`（兩個版本共用） |
+
+Worker 版目前只有防護 3、4、5 有「防護 N 開始」標記，防護 1、2 沒有（已知的不一致，見 `docs/architecture.md` 第 11 節）。
+
+## 手動檢查（會用掉額度；本機版 `claude -p`）
+
+> Worker 版的真實呼叫驗證與穩定度實測，用 `worker/scripts/live-check.ts`，由使用者在自己的 PowerShell 手動執行，不在自動測試裡；見 `docs/cloudflare-plan.md` 第 15 到 17 節。
 
 這些要用真的 `claude`，由你決定何時跑。每次執行 = 呼叫 claude 一次。
 

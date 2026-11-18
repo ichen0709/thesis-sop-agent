@@ -1,17 +1,43 @@
 # 架構文件：研究生離校 SOP 問答 agent
 
-> **注意：** 本 branch（cloudflare-backend）正在改成 Cloudflare Worker 版，老師要求使用後台與 API 金鑰；main 為已驗證的本機版；細節以階段 6 更新後的內容為準。
+> **本 branch（`cloudflare-backend`）的主要版本是 Cloudflare Worker 版**：老師要求網頁要有後台並使用 API 金鑰，模型改用 Google Gemini 免費額度。`main` 是已驗證的本機版（`claude -p`，tag `local-version-v1`）。本文件**保留本機版的內容**並標示為「本機版（main）」；Worker 版的內容標示為「Worker 版」。Worker 版的決定、實測與階段紀錄見 `docs/cloudflare-plan.md`；資料處理說明見 `docs/data-handling.md`。
 
-> 狀態：第一版。需求見 `docs/requirements.md`。沒有被決定的地方一律寫「待決定」。
-> 本文件只描述設計，還沒有任何程式。
+> 需求見 `docs/requirements.md`。沒有被決定的地方一律寫「待決定」（這次更新沒有填任何「待決定」項目）。
+> 兩個版本共用 `web/`、`library/`、`data/`、驗證規則，以及 `tests/vectors/` 的共用測試向量。
 
 ## 1. 專案說明
 
-在自己的電腦上執行的網頁。企管系研究生選目前階段、輸入問題，agent 只根據系辦提供的文件回答，附上出處與逐字引用的原文片段。查不到就請洽系辦。
+企管系研究生選目前階段、輸入問題，agent 只根據系辦提供的文件回答，附上出處與逐字引用的原文片段。查不到就請洽系辦。
+
+- **Worker 版（本 branch）：** 部署在 Cloudflare Worker 的網頁，後台呼叫 Google Gemini API（免費額度）。目前不公開，只有 Cloudflare Access 名單內的信箱能開啟。
+- **本機版（`main`）：** 在自己的電腦上執行的網頁，呼叫已登入的 `claude -p`，不需要 API 金鑰。
 
 設計上最重要的一條規則：**模型說的話不能直接信。** 每則回答顯示前，程式要先驗證它引用的文件和片段真的存在，驗證不過就不顯示回答，改成請洽系辦。
 
 ## 2. 架構圖
+
+### Worker 版（本 branch）
+
+```mermaid
+flowchart LR
+    B["瀏覽器"] -->|"POST /api/ask<br/>問題＋階段"| A["Cloudflare Access<br/>名單內的信箱"]
+    A --> W["Worker<br/>Host／Origin、次數限制、輸入驗證"]
+    W --> L["打包進 Worker 的文件庫<br/>只有公開文件"]
+    L --> P["選文件、組 prompt"]
+    P -->|"HTTPS，金鑰在標頭<br/>store:false，不自動重試"| G["Google Gemini API<br/>Interactions，免費額度"]
+    G -->|"JSON"| V["出處驗證<br/>格式、文件、版本、片段"]
+    V --> K["決定卡片類型"]
+    K -->|"JSON，無 HTML"| B
+    W -.->|"只記時間、固定代號、步驟"| LOG["Worker 的紀錄<br/>console.log"]
+    D["打包進 Worker 的資料<br/>階段、聯絡方式"] --> W
+```
+
+兩條資料線：
+
+- **問答線**：瀏覽器 → Access → Worker → Gemini → 驗證 → 卡片。
+- **靜態線**：`web/` 由 Worker 的靜態資源提供（安全標頭由 Worker 自己加）；階段選單與聯絡方式在建置時打包進 Worker，不經過模型。流程圖、文件清單、情境範例還沒有做。
+
+### 本機版（main）
 
 ```mermaid
 flowchart LR
@@ -26,12 +52,25 @@ flowchart LR
     D["data/*.json<br/>階段、流程圖、清單、情境"] --> S
 ```
 
-兩條資料線：
+本機版的兩條資料線：
 
 - **問答線**：瀏覽器 → 伺服器 → `claude -p` → 驗證 → 卡片。
 - **靜態線**：階段選單、流程圖、文件清單、情境範例，由 `data/*.json` 提供，不經過模型。
 
 ## 3. 技術選擇
+
+### Worker 版（本 branch）
+
+| 項目 | 選擇 | 理由 |
+|---|---|---|
+| 語言與環境 | TypeScript，Cloudflare Workers，npm（版本固定） | 老師要求用 Cloudflare Workers 建立後台 |
+| 後台 | `worker/src/`；靜態檔由 Workers 靜態資源提供（`run_worker_first`），安全標頭由 Worker 自己加 | 標頭一律在程式裡加，才能套用在 Worker 產生的回應 |
+| 登入 | Cloudflare Access 名單；Worker 自己驗證 `Cf-Access-Jwt-Assertion`（jose，只收 RS256） | 靜態資源模式下 Worker 拿不到 Access 的物件，所以自己驗 |
+| 模型 | Google Gemini API（Interactions，REST，用 `fetch`，不用 SDK），預設 `gemini-3.5-flash-lite`，免費額度，不啟用付費帳單 | 老師的建議與要求；需要 `GEMINI_API_KEY` |
+| 次數限制 | Workers Rate Limiting：每位使用者每分鐘 3 次、全站每分鐘 8 次 | 必須低於 Gemini 免費額度（第 12 節） |
+| 測試 | Vitest（假的模型與假的 `send`，不花額度）、tsc；與 pytest 共用測試向量 | 見第 15 節 |
+
+### 本機版（main）
 
 | 項目 | 選擇 | 理由 |
 |---|---|---|
@@ -51,6 +90,22 @@ flowchart LR
 
 ## 4. 資料流
 
+### Worker 版（本 branch）
+
+學生按送出後：
+
+1. **網頁端檢查**：空白不送；超過字數上限（500）不送。按鈕停用，顯示「正在查文件…」；等待超過 15 秒顯示第二段提示、超過 90 秒放棄（見 `docs/cloudflare-plan.md` 17.8）。
+2. **Worker 依序檢查**（所有路徑，靜態檔也一樣）：`Host` → `Origin` → Access 設定與登入憑證 → 路由。`/api/ask` 另外依序：次數限制 → 請求本文大小（上限 8192 位元組）→ JSON → 輸入驗證（長度、階段必須在白名單）。任何一項不過就回錯誤，不呼叫模型、不耗用額度。
+3. **選文件**：依階段挑公開文件；文件庫完全沒有可用文件走「無法回答」，階段沒有適用文件走「查不到」卡。
+4. **組 prompt**：同本機版（規則文字與標記區塊，區塊結束標記先中和）。
+5. **呼叫 Gemini**：一個請求，金鑰在標頭，`store: false`，逾時 60 秒，**不自動重試**，回應本文上限 2 MB。
+6. **模型端失敗轉成固定代號**：HTTP 503 → 「服務暫時忙線」卡；安全過濾 → 範圍外卡；`recitation` → 查不到卡；429、401／403、其他 5xx、逾時 → 「現在無法回答」。完整對應表見 `docs/cloudflare-plan.md` 第 5 節。
+7. **解析與出處驗證**：同本機版。格式不對或驗證沒過，走「文件中沒有這項資訊」卡。
+8. **瀏覽器顯示**：全部用 `textContent` 寫入，不解析 HTML、不轉 Markdown。
+9. 沒有暫存資料夾要清理，也不保存任何東西（沒有資料庫、KV、檔案）。
+
+### 本機版（main）
+
 學生按送出後：
 
 1. **網頁端檢查**：空白不送；超過 500 字（暫定）不送，顯示「問題太長，請縮短」。按鈕停用，顯示「正在查文件…」。
@@ -66,7 +121,9 @@ flowchart LR
 11. **瀏覽器顯示**：全部用 `textContent` 寫入，不解析 HTML、不轉 Markdown。
 12. **清理**：刪除暫存資料夾，釋放執行權。
 
-## 5. `claude -p` 約定
+## 5. `claude -p` 約定（本機版）
+
+> Worker 版不呼叫 `claude -p`，而是用 REST 呼叫 Gemini（Interactions API）。模型應回傳的 JSON 格式與規則文字（下面兩個小節）兩個版本相同，並由共用測試向量核對；Gemini 的請求格式、錯誤對應與逾時見 `docs/cloudflare-plan.md` 第 2、5、14 節。
 
 ### 呼叫方式
 
@@ -288,6 +345,8 @@ stages: []                      # 適用階段；空的代表所有階段。階�
 - 這次打開期間問過的問答保留在畫面上，可往上捲動看。重新整理頁面就清空，不存任何資料。這些問答不會送給模型。
 - 字數上限 500（暫定），超過在輸入框旁顯示「問題太長，請縮短」，不送出。
 - 送出後：按鈕停用、顯示「正在查文件…」和轉圈圈。
+- Worker 版另有：等待超過 15 秒顯示第二段提示、超過 90 秒放棄並顯示既有的「無法回答」卡。兩項的文字或開關由伺服器提供（`waiting_long`），本機版沒有這個欄位，行為不變（見 `docs/cloudflare-plan.md` 17.8）。
+- Worker 版輸入框旁另有一行個資提示（`privacy_hint`，內容與依據見 `docs/data-handling.md`）；本機版沒有。
 - 回答語言跟著問題走。原文片段維持文件原本的語言。
 
 階段 3 的實作細節：
@@ -314,6 +373,8 @@ stages: []                      # 適用階段；空的代表所有階段。階�
 - 情境卡的問題同時也是驗收用的測試題（第 15 節）。
 
 ## 10. 設定
+
+### 本機版（main）
 
 `config.toml`（可進 git，**不得放任何金鑰或個人資料**）：
 
@@ -350,9 +411,30 @@ log = "logs/app.log"
 
 **不記**：學生的問題、階段、模型的回答、任何設定值、例外的原始訊息（可能含本機路徑）。紀錄函式只接受上述固定代號，不接受任意字串，從介面上就擋掉誤記。
 
+### Worker 版（本 branch）的設定與紀錄
+
+設定放在 `worker/wrangler.jsonc`（可進 git，**不放任何金鑰**）；金鑰另放。
+
+| 名稱 | 說明 | 目前的值 |
+|---|---|---|
+| `ALLOWED_HOSTS` | 允許的 `Host` | 本機開發值 `localhost:8787,127.0.0.1:8787`；部署時換成實際網域（階段 7） |
+| `ACCESS_TEAM_DOMAIN`、`ACCESS_AUD` | Cloudflare Access 的團隊網域與 AUD | 空字串；沒填、或格式不對，一律 403 並記 `config_missing` |
+| `MAX_QUESTION_CHARS` | 問題字數上限 | 500 |
+| `MAX_BODY_BYTES` | 請求本文上限（位元組） | 8192 |
+| `GEMINI_MODEL` | 模型名稱 | `gemini-3.5-flash-lite` |
+| `USER_LIMITER`、`GLOBAL_LIMITER` | 次數限制 | 每位使用者 3 次／60 秒；全站 8 次／60 秒 |
+| `observability` | Workers Logs | 關閉 |
+| `GEMINI_API_KEY`（secret，不在 `vars`） | Gemini API 金鑰 | 本機放 `worker/.dev.vars`（被 git 忽略）；部署放 Cloudflare Worker secret；都由使用者自己填，`.dev.vars.example` 只有變數名稱 |
+
+**紀錄**（`worker/src/applog.ts`）：只記三樣，由注入的函式輸出（Worker 內是 `console.log`）：時間、錯誤代號、失敗的步驟。
+
+- 代號（固定列舉）：`timeout`、`bad_format`、`verify_failed`、`library_empty`、`bad_origin`、`over_budget`、`internal_error`、`term_not_in_document`、`term_not_a_semester`、`api_auth`、`api_rate_limited`、`api_quota_exceeded`、`api_error`、`api_overloaded`（HTTP 503）、`safety_blocked`、`recitation_blocked`、`max_tokens`、`rate_limited`、`access_denied`、`access_unavailable`、`config_missing`。
+- 步驟：`select_docs`、`call_model`、`parse`、`verify`、`request_check`、`access_check`、`rate_limit`。
+- **不記**：問題、階段、回答、設定值、信箱、IP、`Host`／`Origin` 的值、例外與 Google 的錯誤訊息、金鑰。紀錄函式只接受固定代號。
+
 ## 11. 安全五項防護
 
-對應需求說明第 12 節。每項防護都要能單獨測試。
+對應需求說明第 12 節。每項防護都要能單獨測試。以下各項寫的是**本機版（main）**的做法；Worker 版的對應見本節最後的「Worker 版的對應」。
 
 ### 防護 1：暫存資料夾
 
@@ -393,7 +475,30 @@ log = "logs/app.log"
 - 回應加 `Content-Security-Policy: default-src 'self'`，並且不使用行內 script，萬一前面失守也不會執行注入的程式。
 - 伺服器端同時移除控制字元。
 
+### Worker 版的對應
+
+| 防護 | Worker 版的做法 | 位置 | 主要測試 |
+|---|---|---|---|
+| 1 暫存資料夾 | Worker 沒有檔案系統與子行程；每個請求獨立處理，不保存任何狀態（沒有 KV、D1、R2）；文件庫是打包進去的唯讀資料；不公開文件在打包時就被排除 | 結構上成立（沒有「防護 1」標記） | `bundle-dry-run`、`bundle-production` |
+| 2 權限限制 | 送給 Gemini 的請求只有固定的六個欄位，沒有任何工具（搜尋、程式執行、函式、檔案）；金鑰只放標頭 | `worker/src/gemini-client.ts`（`buildRequestBody`） | `gemini-request`、`isolation` |
+| 3 問題當資料 | 與本機版相同（標記區塊、中和結束標記、階段白名單） | `worker/src/prompt.ts`、`worker/src/ask.ts` | `prompt`、`ask-vectors`（共用向量） |
+| 4 輸出檢查 | 格式（zod）、出處驗證、模型端失敗轉固定代號；沒過改成查不到卡 | `schema.ts`、`verify.ts`、`gemini-client.ts`、`ask.ts` | `schema`、`verify`、`gemini-errors`、`ask-pipeline` |
+| 5 網頁文字清洗與請求來源檢查 | `Host`／`Origin`／Access 憑證檢查、請求本文大小限制、控制字元清除、CSP 與安全標頭、前端只用 `textContent` | `guard.ts`、`handler.ts`、`access.ts`、`body.ts`、`cards.ts`、`web/safe.js`、`web/app.js` | `handler`、`bypass`、`access`、`ratelimit-body`、`tests/js` |
+
+**已知的不一致：** 本機版的五項防護都有「防護 N 開始／結束」註解標記（`tests/test_protection_markers.py` 檢查）；Worker 版目前只有防護 3、4、5 有標記，防護 1、2 是結構上成立，程式裡沒有標記。這次文件更新不處理。
+
 ## 12. 額度
+
+### Worker 版（本 branch）
+
+- 使用 Google Gemini API 的免費額度，**不啟用付費帳單**。預設模型 `gemini-3.5-flash-lite`；AI Studio 顯示的免費額度（使用者提供；官方文件沒有公開）：每分鐘 15 次、每天 500 次、每分鐘 250K token。`gemini-3.6-flash` 每天只有 20 次，所以不當預設。
+- 我們自己的限制必須低於免費額度：每位使用者每分鐘 3 次、全站每分鐘 8 次（Workers Rate Limiting，各資料中心各自計算，是近似值）；被限制時顯示「提問太頻繁，請等約一分鐘再試」。
+- 每次請求的輸入要小於約 31,250 token（250K ÷ 全站每分鐘 8 次）；真實文件庫進來後要用 `countTokens` 量過。
+- 每個問題只送出一次請求，逾時 60 秒，**不自動重試**；回應本文上限 2 MB。
+- 額度用盡（429）時顯示「現在無法回答」；服務忙線（503）時顯示「服務暫時忙線，請稍等一分鐘後再試，或直接洽系辦。」，紀錄只記固定代號。
+- 不做每日計數、不做額度用完時自動換模型。
+
+### 本機版（main）
 
 - 這個專案不使用 API 金鑰，`claude -p` 的用量算在已登入的 Claude 帳號的方案額度裡。方案的實際額度與用盡時的行為：待決定（要看我們各自的方案）。
 - 每個問題呼叫一次模型，而且 prompt 內含整批文件，所以**每次的 token 量取決於文件庫大小**。文件量未知，所以單次用量未知。
@@ -409,9 +514,9 @@ log = "logs/app.log"
 
 ## 13. 不做的事
 
-- 不上線，不綁定 `127.0.0.1` 以外的位址，不做帳號、登入、權限。
-- 不用 Discord，不用 API 金鑰。
-- 不儲存學生的問題、階段或任何個人資料；重新整理就清空。
+- 本機版（main）：不上線，不綁定 `127.0.0.1` 以外的位址，不做帳號、登入、權限。Worker 版：目前不公開，登入由 Cloudflare Access 的名單負責（我們不做自己的帳號系統）。
+- 不用 Discord。本機版不用 API 金鑰；Worker 版需要 Gemini API 金鑰（老師的要求），金鑰只放 `worker/.dev.vars`（被 git 忽略）與 Cloudflare Worker 的 secret，不啟用付費帳單。
+- 不儲存學生的問題、階段或任何個人資料；重新整理就清空。（Worker 版會把問題送到 Google Gemini 處理，資料處理見 `docs/data-handling.md`；我們自己不保存。）
 - 追問功能（每次提問獨立）。預計之後做。
 - 流程圖每一步的「問這一步」按鈕。預計之後做。
 - 出處文件名稱可點、開啟完整文件閱讀頁。預計之後做（取決於不可公開文件的處理）。
@@ -423,6 +528,25 @@ log = "logs/app.log"
 - 不做向量資料庫、不做對話記憶。
 
 ## 14. repo 結構
+
+### Worker 版（本 branch）新增的部分
+
+```text
+worker/
+├─ wrangler.jsonc          設定（vars、次數限制、靜態檔；不放金鑰）
+├─ wrangler.demo.jsonc     示範用設定（假模型，只給 npm run dev:demo）
+├─ package.json            指令：dev、dev:demo、build:library、typecheck、test、check
+├─ src/                    Worker 程式（handler、guard、access、ratelimit、body、ask、gemini-client、gemini-env、prompt、schema、verify、selector、cards、applog …）
+│  └─ generated/           打包用的文件庫與資料（build:library 產生，被 git 忽略）
+├─ scripts/                build-library.ts；真實呼叫與實測腳本（live-check、live-lib、live-e2e、live-questions，只由使用者手動執行）
+├─ demo/                   示範用假模型（不進正式打包）
+└─ test/                   Vitest 測試（fixtures/ 放去識別後的真實回應樣本）
+tests/vectors/             與本機版共用的測試向量
+docs/cloudflare-plan.md    Worker 版的決定、實測與階段紀錄
+docs/data-handling.md      資料處理說明
+```
+
+### 本機版（main）的 repo 結構
 
 ```text
 thesis-sop-agent/
@@ -468,6 +592,8 @@ thesis-sop-agent/
 6. 承辦人驗收。
 
 ## 15. 驗證清單
+
+> 以下清單是**本機版（main）**的（自動測試用假的 `claude`）。Worker 版用 Vitest 做對應的檢查（假的模型與假的 `send`，不花額度），並與 pytest 共用 `tests/vectors/` 的測試向量；指令：`cd worker`，`npm run typecheck`、`npx vitest run`，再回到專案根目錄 `uv run pytest -q`（含前端 JS 測試）。真實呼叫 Gemini 的驗證與穩定度實測不在自動測試裡，見 `docs/cloudflare-plan.md` 第 15 到 17 節。
 
 測試分兩類：**自動**（用假的 `claude`，不花額度）、**手動**（真的呼叫模型，只在驗收時跑）。
 

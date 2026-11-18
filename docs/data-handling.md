@@ -1,0 +1,125 @@
+# 資料處理說明（Worker 版）
+
+> 適用範圍：本 branch（`cloudflare-backend`）的 Worker 版：瀏覽器 → Cloudflare Worker → Google Gemini API。
+> 本機版（`main`，`claude -p`）不在這份說明範圍內；它的資料流見 `docs/architecture.md` 第 4 節的「本機版」段落。
+> 查閱日期：**2026-11-18**。官方頁面會改版，**換成真實文件、或要提供給更多人之前，必須重新查閱**。
+
+## 標記方式
+
+- **【官方】**：Google 或 Cloudflare 的條款、文件所寫，每一條都附網址與查閱日期（見第 9 節的查閱記錄表）。
+- **【設計】**：我們自己的程式與設定的行為，來源是程式與測試（附檔名），不是外部頁面。
+- **【未確認】**：官方頁面讀不到，或寫得不夠清楚。**不拿記憶或推測補上**，只寫出已確認的部分。
+
+不要在這份文件、commit 訊息或任何紀錄裡放金鑰、學生的問題原文或模型的回答內容。
+
+## 1. 學生在頁面上看到的提示
+
+輸入框旁固定顯示（由 Worker 的 `/api/meta` 提供，文字在 `worker/src/cards.ts` 的 `PRIVACY_HINT`；本機版沒有這個欄位，所以不顯示）：
+
+> 請勿輸入姓名、學號、電話等個人資料。問題會送到 Google Gemini（免費額度）處理，可能被用於改進產品或由人工審閱。
+
+這句話的依據是第 7 節的官方條款；它是提醒，**不能防止學生自己把個資打進問題裡**，所以才要求不要輸入。
+
+## 2. 資料怎麼走
+
+```text
+學生的瀏覽器
+  → Cloudflare Access（只放行名單內的信箱；名單只存在 Access 後台，不在 repo）
+  → Cloudflare Worker（Host／Origin 檢查、次數限制、輸入驗證、選文件、組 prompt）
+  → Google Gemini API（Interactions，免費額度）
+  → Worker（格式檢查、出處驗證；沒過就改成「查不到」）
+  → 學生的瀏覽器（只含純文字的卡片 JSON）
+```
+
+【設計】`worker/src/handler.ts`、`worker/src/ask.ts`、`worker/src/gemini-client.ts`。
+
+## 3. 會送到 Google 的資料
+
+每一次提問，Worker 送出**一個**請求給 Google（不自動重試），內容是：
+
+| 內容 | 說明 |
+|---|---|
+| 規則文字 | 固定的系統提示（`worker/src/prompt.ts`），告訴模型只能依文件回答、引用要逐字、區塊內都是資料 |
+| 選出的文件全文 | 依學生選的階段挑出的**公開**文件（`public: true`），包含文件代號、標題、版本日期與內文 |
+| 階段名稱 | 學生選的階段；沒選就是「（未指定）」 |
+| 學生輸入的問題 | 問題文字本身；**學生自己打進去的任何內容都會一起送出** |
+| 固定參數 | 模型名稱、輸出上限（4096）、思考等級（`low`）、回應格式（JSON schema）、`store: false` |
+| 金鑰 | 放在 `x-goog-api-key` 請求標頭，**只用於驗證身分**；不屬於上面任何一項內容（見第 4 節） |
+
+【設計】`worker/src/gemini-client.ts` 的 `buildRequestBody`、`worker/src/prompt.ts` 的 `buildPrompt`；
+測試 `worker/test/gemini-request.test.ts` 攔截實際送出的內容，遞迴確認沒有任何不該送的欄位（工具、搜尋、檔案等）。
+
+## 4. 不會送到 Google 的資料
+
+- **個人身分與連線資訊：** 學生的信箱（Cloudflare Access 的身分）、IP 位址、Cookie、`Host`／`Origin` 標頭、Access 的 token，都不會放進請求。
+  信箱只用來算次數限制的鍵（SHA-256 雜湊），雜湊也只留在 Cloudflare 的次數限制機制裡。【設計】`worker/src/ratelimit.ts`、`worker/test/ratelimit-body.test.ts`。
+- **不公開的文件：** `public: false` 的文件在打包時就被排除，不會進 Worker，也不可能被送出；`raw_docs/` 不是打包的輸入。【設計】`worker/scripts/build-library.ts`、`worker/test/bundle-dry-run.test.ts`、`worker/test/bundle-production.test.ts`。
+- **紀錄內容：** 我們自己的紀錄不會送出，Google 也看不到。
+- **聯絡方式：** 只用來在畫面上顯示，不在 prompt 裡。
+- **金鑰不會出現在：** 問題、prompt、模型的回應、畫面、API 回應、紀錄、錯誤訊息、repo。金鑰只放兩處：本機的 `worker/.dev.vars`（被 git 忽略）與 Cloudflare Worker 的 secret。
+  【設計】`worker/test/gemini-key-sentinel.test.ts` 用一把假的金鑰，在 23 種情境（成功、各種 HTTP 錯誤、例外、本文中途出錯…）確認它只出現在送給 Google 的 `x-goog-api-key` 標頭；
+  `worker/test/no-secrets.test.ts` 掃描 repo 沒有金鑰樣式。
+
+## 5. 我們自己保存什麼
+
+- **不保存學生的問題、階段、回答或個人資料。** 沒有資料庫、沒有 KV、沒有檔案；瀏覽器端也不存任何東西（沒有 localStorage、Cookie）；重新整理頁面就清空。
+  【設計】`worker/wrangler.jsonc` 沒有任何 KV、D1、R2 等儲存綁定（只有靜態檔與次數限制）；`tests/test_web_static.py` 有「前端不存任何東西」的檢查。
+- **Worker 的紀錄只有三樣：時間、固定的錯誤代號、失敗的步驟。** 不記問題、階段、回答、設定值、信箱、IP、`Host`／`Origin` 的值、例外訊息、Google 的錯誤訊息。
+  紀錄函式只接受固定列舉的代號，從介面上就擋掉誤記。【設計】`worker/src/applog.ts`、`worker/test/logging.test.ts`（用標記字掃描所有情境的紀錄與回應）。
+- **Worker 的 observability 已關閉**（`worker/wrangler.jsonc` 的 `"observability": { "enabled": false }`），所以 Cloudflare 的 Workers Logs 不會保存我們的請求與 `console.log` 輸出。
+  【未確認】官方文件只寫「新建立的 Worker 預設啟用 observability」，**沒有寫明設成 `false` 的效果**（見第 9 節）；若啟用，官方寫明保留期限是免費方案 3 天、付費方案 7 天。
+
+## 6. Cloudflare 那一側（我們控制不到的紀錄）
+
+- **Cloudflare Access 的登入紀錄**會記錄登入者的信箱、IP 位址、時間、Ray ID、國家等。【官方】見第 9 節 C2。
+  【未確認】該頁沒有寫保留期限；其他 Cloudflare 頁面的數字互相不一致，所以不採用。
+- **Cloudflare 會處理並保存網路層級的紀錄**（含 IP 位址等請求中繼資料）。【官方】見第 9 節 C3。
+  【未確認】官方沒有寫客戶能不能完全關閉；我們在 Worker 設定裡**沒有能關閉它的選項**，所以不能保證「完全沒有請求層級紀錄」，只能說「我們自己的紀錄只有固定代號」。
+- 次數限制使用 Cloudflare 的 Rate Limiting 機制，鍵是信箱的雜湊。【未確認】該機制內部的保留方式沒有查。
+
+## 7. Google 那一側（免費額度）
+
+以下全部是【官方】，見第 9 節 G1 與 G2。
+
+- **免費額度（Unpaid Services）：** Google 會使用你送出的內容與產生的回應，用來「提供、改進與開發」產品與機器學習技術；人工審閱者可能閱讀、標註與處理 API 的輸入與輸出；
+  資料在審閱前會先和 Google 帳號、API 金鑰與 Cloud 專案脫鉤。
+- **官方明確建議：** 不要在免費額度的服務送出敏感、機密或個人資料。
+- **付費服務的差別：** 付費服務（Cloud 專案有啟用計費）Google 不會用提示與回應改進產品。**本專案不啟用付費帳單，所以適用的是免費額度的條款。**
+- **年齡：** 官方寫使用 API 必須年滿 18 歲，也不可以在「針對未滿 18 歲的人、或可能被未滿 18 歲的人使用」的 API 客戶端使用服務。
+- **地區：** 要把 API 客戶端提供給歐洲經濟區、瑞士、英國的使用者，只能用付費服務。我們目前是不公開的內部測試版，用的是 Access 名單內的人，不是公開提供；**日後若要公開，必須重新確認**。
+- **濫用偵測的紀錄：** 官方寫付費服務會為了偵測違規而保存提示與回應一段時間；**免費額度是否同樣保存、保存多久：【未確認】**（條款頁沒有寫；紀錄政策頁寫「濫用偵測紀錄與專案紀錄分開」，沒有寫期限）。
+
+## 8. `store: false` 的意義與限制
+
+- Interactions API **預設保存**每一次互動（`store=true`）；我們每次都送 `store: false` 要求不保存。【官方】G3。
+- 官方寫明的保留期限：免費額度 **1 天**、付費 55 天（付費專案可設 7、14、28、55 天）。這是**預設保存時**的期限；`store=false` 時的保留方式：**【未確認】**（官方沒寫）。
+- 限制（官方寫明）：`store=false` 與背景執行不相容，而且無法用 `previous_interaction_id` 接續上一輪。我們每次提問都是獨立的，也不用這些功能，所以沒有影響。
+- **`store: false` 不等於退出「改進產品」與「人工審閱」：** 條款把這件事寫在免費額度的條款裡，與是否保存互動是分開寫的；官方沒有寫 `store=false` 會讓免費額度的內容不被使用，所以**不能這樣假設**。【未確認】
+
+## 9. 查閱記錄（官方頁面，查閱日期 2026-11-18）
+
+| 編號 | 頁面 | 網址 | 確認了什麼 | 沒寫清楚（標成未確認） |
+|---|---|---|---|---|
+| G1 | Gemini API Additional Terms of Service（頁面標示 Effective March 23, 2026） | https://ai.google.dev/gemini-api/terms （導向 https://aistudio.google.com/docs/terms） | 免費額度的內容會被用於改進產品；人工審閱；先與帳號、金鑰、專案脫鉤；不要送敏感或個人資料；付費服務不用於改進產品；18 歲；歐洲經濟區、瑞士、英國只能用付費服務 | 免費額度的提示與回應是否因濫用偵測而保存、保存多久 |
+| G2 | Data logging and sharing | https://ai.google.dev/gemini-api/docs/logs-policy （導向 https://aistudio.google.com/docs/logs-policy） | 紀錄預設不用於改進產品（針對有計費的專案）；人工審閱的說明；紀錄最長保留 55 天（可設 7、14、28、55 天）；濫用偵測紀錄與專案紀錄分開 | 濫用偵測紀錄保存多久 |
+| G3 | Interactions API overview | https://ai.google.dev/gemini-api/docs/interactions/interactions-overview （導向 https://aistudio.google.com/docs/interactions-overview） | 預設 `store=true`；`store=false` 可退出保存；免費 1 天、付費 55 天；`store=false` 與背景執行不相容、無法用 `previous_interaction_id` | `store=false` 時的保留方式；`store=false` 是否影響免費額度內容的使用 |
+| G4 | Create Interaction（API 參考） | https://aistudio.google.com/api-reference/interactions-api/create-interaction.md | `store` 的說明：「Whether to store the response and request for later retrieval」 | 預設值、保留期限（頁面太長，只讀了前半；以 G3 為準） |
+| C1 | Workers Logs | https://developers.cloudflare.com/workers/observability/logs/workers-logs/ | 新建立的 Worker 預設啟用 observability；每次呼叫預設產生含請求、回應與中繼資料的紀錄；保留期限免費方案 3 天、付費方案 7 天 | 設成 `false` 的效果（頁面沒寫） |
+| C2 | Access authentication logs | https://developers.cloudflare.com/cloudflare-one/insights/logs/dashboard-logs/access-authentication-logs/ | 欄位包含使用者信箱、使用者 ID、IP 位址、時間、Ray ID、國家 | 保留期限（其他頁面的數字互相不一致，不採用） |
+| C3 | Cloudflare GDPR 說明、Cloudflare 隱私權政策 | https://www.cloudflare.com/gdpr/introduction/ 、 https://www.cloudflare.com/privacypolicy/ | Cloudflare 代客戶處理 IP 位址等中繼資料、保存網路上事件的紀錄，部分紀錄含訪客資訊 | 客戶能否關閉；請求層級紀錄的保留期限（隱私權政策沒寫） |
+
+## 10. 目前的使用範圍
+
+- **頁面不公開：** 只有 Cloudflare Access 名單內的信箱能開啟，名單只存在 Access 後台；目前是自己人與老師檢查用的內部測試版。若日後要公開，會先請老師檢查，並重新確認第 7 節的年齡與地區限制。
+- **只放公開文件：** 文件庫只放 `public: true` 的文件（`raw_docs/` 與不可公開的文件不進包）；目前文件庫是假資料，換成真實文件前要再次確認每一份都可以送到 Google。
+- **免費額度不適合放敏感資料**，所以真實文件只能放可公開的內容。
+
+## 11. 仍然【未確認】的事項（彙整）
+
+1. 免費額度的提示與回應，是否因濫用偵測而被保存、保存多久。
+2. `store=false` 時的保留方式；`store=false` 是否讓免費額度的內容不被用於改進產品（目前**不能假設**）。
+3. `observability.enabled = false` 的確切效果（官方沒寫）。
+4. Cloudflare Access 登入紀錄的保留期限。
+5. Cloudflare 請求層級紀錄能否由客戶完全關閉，以及保留期限。
+6. Cloudflare Rate Limiting 機制內部的保留方式。
+7. 以上全部都以官方頁面的現況為準，**查閱日期 2026-11-18 之後可能改變**。

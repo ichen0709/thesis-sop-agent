@@ -73,7 +73,8 @@
 |---|---|---|
 | 400，`error.code` 是 `safety`／`jailbreak`／`prohibited_content`／`blocklist`／`content_blocked` | 範圍外卡 | `safety_blocked`（`call_model`） |
 | 400，`error.code` 是 `recitation`（不算安全過濾） | 查不到卡 | `recitation_blocked`（`call_model`） |
-| 400 其他（`invalid_request`、`parameter_unknown`、`failed_precondition`、沒見過的代碼、本文看不懂）、404、其他 4xx／5xx | 無法回答 | `api_error` |
+| 400 其他（`invalid_request`、`parameter_unknown`、`failed_precondition`、沒見過的代碼、本文看不懂）、404、其他 4xx、500、502 與其他 5xx（503 除外） | 無法回答 | `api_error` |
+| 503（服務暫時過載或故障；只看狀態碼，`error.code` 寫什麼都一樣） | 忙線卡：類型仍是 `unavailable`，文字「服務暫時忙線，請稍等一分鐘後再試，或直接洽系辦。」，附聯絡方式 | `api_overloaded`（`call_model`） |
 | 401、403（只有 400 才看安全類代碼） | 無法回答 | `api_auth` |
 | 408、504、我們自己的 60 秒逾時（含讀本文時逾時） | 無法回答 | `timeout` |
 | 429，`rate_limit_exceeded`／`too_many_requests`／看不出來 | 無法回答 | `api_rate_limited` |
@@ -91,7 +92,7 @@
 - 回應解析（`parseInteractionResponse`）在階段 1 完成；HTTP 錯誤的對應、逾時與大小上限在階段 4 完成（見第 14 節）。
 - 紀錄只有時間、錯誤代號、失敗步驟，代號是固定列舉（`worker/src/applog.ts`），不記問題、階段、回答、設定值、例外訊息。
   代號：`timeout`、`bad_format`、`verify_failed`、`library_empty`、`bad_origin`、`over_budget`、`internal_error`、
-  `term_not_in_document`、`term_not_a_semester`、`api_auth`、`api_rate_limited`、`api_quota_exceeded`、`api_error`、
+  `term_not_in_document`、`term_not_a_semester`、`api_auth`、`api_rate_limited`、`api_quota_exceeded`、`api_error`、`api_overloaded`、
   `safety_blocked`、`recitation_blocked`、`max_tokens`、`rate_limited`、`access_denied`、`access_unavailable`、`config_missing`。
   步驟：`select_docs`、`call_model`、`parse`、`verify`、`request_check`、`access_check`、`rate_limit`。
 
@@ -115,12 +116,12 @@
 
   > 請勿輸入姓名、學號、電話等個人資料。問題會送到 Google Gemini（免費額度）處理，可能被用於改進產品或由人工審閱。
 
-- **資料處理說明**（階段 6 寫進 requirements、architecture、README）：
+- **資料處理說明**（完整版已獨立成 `docs/data-handling.md`：每一條官方條款的陳述都附網址與查閱日期，讀不到或沒寫清楚的標成「未確認」；以下是當初的簡短版）：
 
   > 本服務為不公開的內部測試版。學生輸入的問題會經由 Cloudflare 轉送到 Google Gemini API，使用 Google 的免費額度。
   > 依 Google 的條款，免費額度的輸入與輸出可能被 Google 用於改進產品，並可能被人工審閱（Google 說明會先去除與帳號、
   > 金鑰、專案的關聯）；Google 要求不要在免費服務送出敏感、機密或個人資料。我們送出請求時設定不保留互動紀錄
-  > （`store=false`）；Cloudflare 另有請求層級的紀錄，無法完全關閉；我們自己的紀錄只記時間、錯誤代號與失敗步驟，
+  > （`store=false`；它不等於退出「改進產品」與「人工審閱」）；Cloudflare 另有請求層級的紀錄（官方沒有寫客戶能不能完全關閉，未確認）；我們自己的紀錄只記時間、錯誤代號與失敗步驟，
   > 不記問題內容。使用者須年滿 18 歲；若日後要提供給歐洲經濟區、瑞士或英國的使用者，Google 規定須改用付費服務。
 
 ## 8. 平台限制
@@ -140,9 +141,9 @@
 | 1 骨架與純邏輯 | `worker/` 骨架；移植標準化與驗證、prompt、schema、cards、contact、stages、selector、紀錄；Gemini 回應的 zod 與假樣本；與 pytest 共用的測試向量；本文件 | 完成（已 commit：84ef2e8） |
 | 2 文件庫打包 | 建置腳本、`generated/`、manifest；只打包可公開文件的檢查 | 完成（已 commit：8a2620e） |
 | 3 Worker 服務層（假模型） | fetch 處理、靜態檔、防護 1 到 5、次數限制、`AskService`、示範入口 | 完成（已 commit：26d9462） |
-| 4 Gemini 串接（不消耗額度） | 請求組裝、HTTP 錯誤對應、逾時與大小上限、哨兵金鑰測試 | 完成，待驗證 |
-| 5 消耗免費額度的手動驗證 | 先 `countTokens` 量實際 token，再做穩定度實測；前置條件：使用者提供 AI Studio 的 RPM／TPM／RPD 並填好 `.dev.vars` | 腳本與離線測試完成；第 1 步待使用者執行 |
-| 6 文件更新 | requirements、architecture、README、CLAUDE.md、資料處理聲明、正式程式的紀錄把 HTTP 503 分成獨立的固定代號（例如 `api_overloaded`） | 未開始 |
+| 4 Gemini 串接（不消耗額度） | 請求組裝、HTTP 錯誤對應、逾時與大小上限、哨兵金鑰測試 | 完成（已 commit：408365e） |
+| 5 消耗免費額度的手動驗證 | 先 `countTokens` 量實際 token，再做穩定度實測；前置條件：使用者提供 AI Studio 的 RPM／TPM／RPD 並填好 `.dev.vars` | 完成：第 1 到 5 步的真實呼叫、兩輪穩定度實測（見第 15 到 17 節） |
+| 6 文件更新 | requirements、architecture、README、CLAUDE.md、資料處理聲明、正式程式的紀錄把 HTTP 503 分成獨立的固定代號（例如 `api_overloaded`） | 進行中：a 塊（503 代號與忙線卡，be3267f）、b 塊（前端載入狀態，11372fa）已 commit；c 塊（文件，見 17.7、17.8 與 `docs/data-handling.md`）已寫完，待驗證 |
 | 7 部署（等使用者說可以） | Access 設定、部署前清單、部署後檢查 | 未開始 |
 
 階段 5 每一步開始前先問使用者。階段 5 的步驟順序：先對真文件庫做 `countTokens`（量實際 token），再做穩定度實測；
@@ -158,9 +159,9 @@
 
 ## 10. 尚未確認（不要當成已知）
 
-- 免費層的 RPM／TPM／RPD 數字（使用者提供）。
+- 免費層的 RPM／TPM／RPD 數字：**已由使用者從 AI Studio 提供**（見第 4 節）；官方文件沒有公開，所以仍可能改變。
 - Interactions API 的實際回應格式：**成功回應已由階段 5 第 3 步的真實樣本核對（見第 16 節）**；錯誤本文的格式仍未取得真實樣本（見第 16 節）。
-- 結構化輸出與 `thinking_level` 是否能並用、schema 是否被接受（文件沒有明講，階段 5 實測）。
+- 結構化輸出與 `thinking_level` 是否能並用、schema 是否被接受：**已確認被接受**（階段 5 第 3 步，見第 16 節）。
 - Interactions API 在文件中同時被標為 GA 與 Beta。
 - `countTokens` 是否免費、是否計入每日次數（文件沒寫）。
 - 免費層用完後是否一律擋住且不扣款（文件沒有直接寫；不連結帳單帳戶即不會有費用來源）。
@@ -695,3 +696,39 @@ npx.cmd tsx --env-file=.dev.vars scripts/live-check.ts step5 --yes --pass 2 --ca
    就算提示詞完全沒效，42 題裡 0 次失敗的機率也有約 12.7%。要偵測 4.8% 降到 2.4% 每組約需 740 題。所以結論只是「沒有看到變差，兩個已知問題這次沒有重現」，不能說已改善。
 
 **待辦：** 換成真實文件庫後，B3（論文格式、頁數）類題目需要重測（假文件庫沒有這類內容，模型在這個情境本來就在「查不到」與「範圍外」之間搖擺；真文件庫若有寫，結果可能完全不同，所以不能拿假文件庫的結果推論）。
+
+### 17.7 延遲與 HTTP 503 的觀察（階段 6）
+
+**延遲（成功回應，`gemini-3.5-flash-lite`，假文件庫）：**
+
+- 第 1 輪中位數 6.6 秒（p95 9.4 秒），第 2 輪中位數 6.8 秒（p95 8.8 秒）；整體約 6 到 7 秒，單次最久約 10 秒。
+- 有**分鐘級的波動**：同一批裡有一段約 2 分 40 秒連續變慢（4 到 9.9 秒），其餘 1.1 到 3.4 秒；各批的中位數也不同（第 1 輪的第一批 7.8 秒、第二批 2.9 秒、冒煙時約 1.5 秒）。
+- 延遲與輸出長度無關（相關係數接近零）、與是否重試無關。
+
+**HTTP 503（`service_unavailable`，Google 的訊息是模型整體的 high demand）：**
+
+| | 第 1 輪（舊提示詞） | 第 2 輪（新提示詞） |
+|---|---|---|
+| 503 次數／請求數 | 14／107 | 2／95 |
+| 第一次嘗試的 503 | 11／93 | 2／93 |
+| 本機時段（小時） | 23 時 8 次、0 時 6 次 | 21 時 2 次 |
+
+- **是否與時段有關尚未證實。** 兩輪的時段、Google 當時的負載都不同，樣本也小（沒有量過同一時段的重複），所以只能說「第 2 輪 503 少很多」，不能說是時段造成的，更不能歸因給提示詞。
+  之後 `api_overloaded`（見第 5 節）會在正式 Worker 的紀錄裡累積真實的比例與時段。
+- **正式 Worker 目前不自動重試**（重試只在實測腳本，預設關閉）。是否重試一次、等多久，要先累積 `api_overloaded` 的真實比例、不同等待時間的重試恢復率（實測只量過 30 秒）、
+  以及學生可以接受的總等待時間，才決定。學生看到的是忙線卡，附聯絡方式。
+
+### 17.8 前端載入狀態（階段 6）
+
+- **15 秒後顯示第二段提示**（「回應比平常久，還在處理中，請再等一下。」，由伺服器提供，Worker 專屬的 `waiting_long`）；**90 秒後放棄**，顯示既有的「無法回答」卡（沒有新文案、附聯絡方式），
+  清掉計時器，恢復輸入框與送出鈕。等待提示是 `role="status"`；個資提示與第二段提示改用深一階的顏色（`--muted-strong`，對比度淺色約 7.9 到 8.4、深色約 9.5 到 10.8）。
+- **只在 Worker 版啟用：** 只有伺服器提供 `waiting_long` 時才啟動這兩個計時器；本機版（FastAPI）沒有這個欄位，不建立計時器、送給 `fetch` 的選項沒有 `signal`、過再久也不放棄，行為完全不變（有測試）。
+  90 秒放棄綁在同一個條件上，是因為本機版的模型逾時是 120 秒，瀏覽器 90 秒就放棄會改變本機版的行為。
+- 放棄後舊請求才回來（成功或失敗）一律忽略，不會蓋掉舊的卡、也不會結束新提問的等待狀態。
+- **已知限制：** 90 秒放棄只是瀏覽器不再等；Worker 那邊可能還在處理，額度照用。
+
+### 17.9 文件更新（階段 6 c 塊）
+
+新增 `docs/data-handling.md`（資料處理說明；官方條款的陳述都附網址與查閱日期，讀不到或沒寫清楚的標成「未確認」）。
+`docs/architecture.md`、`docs/requirements.md`、`README.md` 保留本機版（main）的內容並標示，新增 Worker 版的架構圖、資料流、設定與紀錄、防護對應、額度、repo 結構。
+沒有填任何「待決定」項目。

@@ -21,8 +21,8 @@
 
 ## 3. 執行方式
 
-- 網頁在我們自己的電腦上執行，瀏覽器開 `localhost`。
-- 不上線、不需要 Discord、不需要 API 金鑰。
+- **本機版（`main`）：** 網頁在我們自己的電腦上執行，瀏覽器開 `localhost`；不上線、不需要 Discord、不需要 API 金鑰。
+- **Worker 版（本 branch，老師要求使用後台與 API 金鑰）：** 網頁部署在 Cloudflare Worker，使用者提問先經過後台，後台使用 Google Gemini API 金鑰（免費額度）；目前不公開，只有 Cloudflare Access 名單內的信箱能開啟；不需要 Discord。若日後要公開，會再請老師檢查。資料處理見 `docs/data-handling.md`。
 - 誰來操作、誰來展示：待決定。
 
 ## 4. 學生會問什麼
@@ -151,6 +151,16 @@
 
 這些由我和 Claude 決定，不需要使用者操作。
 
+**Worker 版（本 branch）：**
+
+- 語言與環境：TypeScript，Cloudflare Workers；用 npm 管理（版本固定）。
+- agent：後台呼叫 Google Gemini API（Interactions，REST），使用免費額度，需要 API 金鑰（老師的要求）；金鑰只放 `worker/.dev.vars`（被 git 忽略）與 Cloudflare Worker 的 secret。
+- 網頁：與本機版共用 `web/`，由 Worker 提供；登入由 Cloudflare Access 的名單負責。
+- 次數限制：每位使用者每分鐘 3 次、全站每分鐘 8 次。
+- 理由與細節：`docs/cloudflare-plan.md`。
+
+**本機版（main）：**
+
 - 語言與環境：Python 3.12，用 uv 管理。
 - agent：呼叫 `claude -p`（Claude Code 的非互動模式），使用已登入的 Claude Code，不需要另外申請 API 金鑰。
 - 網頁：輕量的本機網頁伺服器（Python），瀏覽器打開 localhost 使用。
@@ -158,6 +168,8 @@
 - 理由：整個專案在自己的電腦上跑，不需要部署與帳號系統，工具越少越好維護。
 
 ## 12. 防護
+
+以下是需求層級的防護，兩個版本都要做到；各項的具體做法（本機版與 Worker 版的對應）見 `docs/architecture.md` 第 11 節。括號與說明裡的 `claude -p` 是本機版（main）的做法。
 
 - 暫存資料夾：`claude -p` 在隔離的暫存資料夾裡執行，只能看到文件庫的內容。
 - 權限限制：`claude -p` 只開放讀取文件所需的最小權限，不允許執行指令、不允許寫入。
