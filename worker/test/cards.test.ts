@@ -8,6 +8,7 @@ import {
   RATE_LIMITED_TEXT,
   UI_TEXT,
   UNAVAILABLE_TEXT,
+  WAITING_LONG_TEXT,
   buildAnswerCard,
   cleanText,
   contactBlock,
@@ -29,10 +30,10 @@ describe("固定文字（共用向量：與本機版逐字相同）", () => {
     for (const name of names) expect(mod[name], name).toBe(texts[name]);
   });
 
-  it("UI_TEXT：本機版的每個鍵都相同，Worker 版只多一個 privacy_hint", () => {
+  it("UI_TEXT：本機版的每個鍵都相同，Worker 版只多兩個：privacy_hint 與 waiting_long", () => {
     for (const [k, v] of Object.entries(texts["UI_TEXT"] as Record<string, string>)) expect(UI_TEXT[k], k).toBe(v);
     const extra = Object.keys(UI_TEXT).filter((k) => !(k in texts["UI_TEXT"]));
-    expect(extra).toEqual(["privacy_hint"]);
+    expect(extra).toEqual(["privacy_hint", "waiting_long"]);
   });
 });
 
@@ -127,5 +128,17 @@ describe("Worker 版新增的文字與卡片", () => {
     expect(CONTACT_TITLE).toBe("系所聯絡方式");
     expect(CONTACT_HINT).toBe("（請依你的班別或所屬單位選擇）");
     expect(text).toContain(CONTACT_CHECKED_PREFIX.trim().toLowerCase().slice(0, 4));
+  });
+});
+
+describe("等待太久的提示（Worker 版新增）", () => {
+  it("文字固定，由伺服器提供給前端；本機版的向量裡沒有這個鍵", () => {
+    expect(WAITING_LONG_TEXT).toBe("回應比平常久，還在處理中，請再等一下。");
+    expect(UI_TEXT["waiting_long"]).toBe(WAITING_LONG_TEXT);
+    expect("waiting_long" in (loadTexts()["UI_TEXT"] as Record<string, string>)).toBe(false);
+  });
+
+  it("文字不提供應商、狀態碼、額度或技術代號", () => {
+    for (const word of ["Google", "Gemini", "503", "額度", "api_", "overloaded", "timeout"]) expect(WAITING_LONG_TEXT, word).not.toContain(word);
   });
 });

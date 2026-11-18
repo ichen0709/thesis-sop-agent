@@ -14,6 +14,8 @@ export const NO_INFO_TEXT = "文件中沒有這項資訊，請洽系辦。";
 export const OUT_OF_SCOPE_TEXT = "這類問題不在服務範圍內，請洽系辦。";
 export const UNAVAILABLE_TEXT = "現在無法回答，請稍後再試，或直接洽系辦。";
 export const RATE_LIMITED_TEXT = "提問太頻繁，請等約一分鐘再試";
+// 等待超過 15 秒時，頁面顯示的第二段提示（Worker 版新增；本機版沒有這個鍵，就完全不顯示）
+export const WAITING_LONG_TEXT = "回應比平常久，還在處理中，請再等一下。";
 export const OVERLOADED_TEXT = "服務暫時忙線，請稍等一分鐘後再試，或直接洽系辦。";
 export const NO_STAGE_NOTICE = "你還沒選目前階段，以下回答是依整個流程的文件整理的";
 export const MISSING_TEXT = "文件未載明";
@@ -33,7 +35,7 @@ export const PRIVACY_HINT =
   "請勿輸入姓名、學號、電話等個人資料。問題會送到 Google Gemini（免費額度）處理，可能被用於改進產品或由人工審閱。";
 
 // 網頁上的固定文字，由 /api/meta 提供給前端。
-// 前 12 個鍵與本機版完全相同（由共用測試向量核對）；privacy_hint 是 Worker 版新增的。
+// 前 12 個鍵與本機版完全相同（由共用測試向量核對）；privacy_hint 與 waiting_long 是 Worker 版新增的。
 export const UI_TEXT: Readonly<Record<string, string>> = {
   stage_label: "目前階段",
   no_stage_option: "不指定階段",
@@ -48,6 +50,7 @@ export const UI_TEXT: Readonly<Record<string, string>> = {
   library_empty_label: "（目前沒有文件）",
   placeholder_label: PLACEHOLDER_LABEL,
   privacy_hint: PRIVACY_HINT,
+  waiting_long: WAITING_LONG_TEXT,
 };
 
 // 防護 5 開始：伺服器端移除控制字元

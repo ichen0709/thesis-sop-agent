@@ -38,7 +38,7 @@ describe("路由與 API 合約", () => {
     expect(r.headers.get("cache-control")).toBe("no-store");
   });
 
-  it("GET /api/meta → 與本機版相同的鍵，text 多一個 privacy_hint", async () => {
+  it("GET /api/meta → 與本機版相同的鍵，text 多兩個：privacy_hint 與 waiting_long", async () => {
     const { handle } = setup();
     const r = await handle(req("/api/meta"), makeEnv());
     expect(r.status).toBe(200);
@@ -54,6 +54,7 @@ describe("路由與 API 合約", () => {
     expect(body.unavailable_text).toBe(UNAVAILABLE_TEXT);
     expect(body.text).toEqual(UI_TEXT);
     expect(body.text.privacy_hint).toContain("請勿輸入姓名、學號、電話");
+    expect(body.text.waiting_long).toBe("回應比平常久，還在處理中，請再等一下。");
     expect(body.contact.lines.length).toBeGreaterThan(0);
   });
 

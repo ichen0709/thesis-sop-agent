@@ -238,3 +238,77 @@ def test_privacy_hint_element_exists_and_is_hidden_by_default():
     assert re.search(r"\bhidden\b", m.group(0))
     assert "privacy_hint" in APP_JS
     assert "innerHTML" not in APP_JS
+
+
+# --- 載入狀態（階段 6 b 塊）：等待提示 role="status"、第二段提示、90 秒放棄、個資提示的顏色 ---
+
+def test_waiting_indicator_is_a_status_region_and_has_a_hidden_second_message():
+    m = re.search(r'<span\b[^>]*\bid="waiting"[^>]*>', INDEX)
+    assert m and 'role="status"' in m.group(0) and re.search(r"\bhidden\b", m.group(0))
+    long_el = re.search(r'<span\b[^>]*\bid="waiting-long"[^>]*>', INDEX)
+    assert long_el and re.search(r"\bhidden\b", long_el.group(0)), "第二段提示一開始必須是 hidden"
+    # 第二段提示放在等待提示裡面（跟著等待提示一起顯示與消失）
+    start = INDEX.index('id="waiting"')
+    end = INDEX.index('<footer')
+    assert INDEX.index('id="waiting-long"') > start
+    waiting_block = INDEX[start:end]
+    assert waiting_block.index('id="waiting-long"') < waiting_block.index("</div>")
+    assert 'id="waiting-text"' in waiting_block
+
+
+def test_second_waiting_message_text_comes_from_the_server_not_the_page():
+    assert "waiting_long" in APP_JS
+    assert "回應比平常久" not in APP_JS and "回應比平常久" not in INDEX  # 文字由伺服器提供，頁面裡沒有寫死
+
+
+def test_app_js_gives_up_after_90_seconds_and_shows_second_message_after_15():
+    code = "\n".join(code_lines(APP_JS))
+    assert re.search(r"WAIT_LONG_MS\s*=\s*15\s*\*\s*1000", code)
+    assert re.search(r"GIVE_UP_MS\s*=\s*90\s*\*\s*1000", code)
+    assert "new AbortController()" in code and "controller.abort()" in code
+    assert code.count("setTimeout(") == 2 and code.count("clearTimeout(") == 2  # 兩個計時器，結束時兩個都清掉
+    assert "Promise.race" in code
+    # 計時器只在伺服器有提供 waiting_long 時才啟動（本機版完全不啟動）
+    assert re.search(r'waitingLongText\s*!==\s*""\s*\?\s*startWatchdog\(\)', code)
+
+
+def test_app_js_still_has_no_new_unsafe_constructs_after_the_loading_state_change():
+    assert "innerHTML" not in APP_JS and "outerHTML" not in APP_JS and "insertAdjacentHTML" not in APP_JS
+    assert not re.search(r"https?://", APP_JS)
+    assert all(u.startswith("/api/") for u in re.findall(r'fetch\(\s*"([^"]+)"', APP_JS))
+    assert not re.search(r"""["'`]<\w+""", APP_JS)
+
+
+def css_variables(block: str) -> dict:
+    return dict(re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})", block))
+
+
+def contrast(a: str, b: str) -> float:
+    def lum(h: str) -> float:
+        r, g, bl = (int(h[i : i + 2], 16) / 255 for i in (1, 3, 5))
+        f = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(bl)
+
+    hi, lo = max(lum(a), lum(b)), min(lum(a), lum(b))
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def test_privacy_hint_and_long_waiting_message_use_a_darker_color_with_enough_contrast():
+    assert re.search(r"(?m)^\.privacy-hint\s*\{[^}]*color:\s*var\(--muted-strong\)", CSS)
+    assert re.search(r"(?m)^\.waiting-long\s*\{[^}]*color:\s*var\(--muted-strong\)", CSS)
+    light = css_variables(CSS[CSS.index(":root"):CSS.index("@media (prefers-color-scheme: dark)")])
+    dark_block = CSS[CSS.index("@media (prefers-color-scheme: dark)"):]
+    dark = {**light, **css_variables(dark_block[: dark_block.index("* { box-sizing")])}
+    for name, theme in (("淺色", light), ("深色", dark)):
+        for surface in ("bg", "surface"):
+            strong = contrast(theme["muted-strong"], theme[surface])
+            assert strong >= 4.5, f"{name}模式的提示文字對比度不足（{surface}）：{strong:.2f}"
+            # 比原本的灰字深一階（對比度更高），但仍比一般文字淺
+            assert strong > contrast(theme["muted"], theme[surface])
+            assert strong < contrast(theme["text"], theme[surface])
+
+
+def test_local_version_meta_has_neither_privacy_hint_nor_waiting_long(client):
+    """本機版（FastAPI）的 /api/meta 沒有 Worker 專屬的兩個鍵，所以頁面完全不顯示它們、也不啟動計時器。"""
+    text = client.get("/api/meta").json()["text"]
+    assert "waiting_long" not in text and "privacy_hint" not in text

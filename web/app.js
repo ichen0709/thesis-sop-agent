@@ -9,9 +9,16 @@ const sendButton = $("send");
 const lengthMessage = $("length-message");
 const waiting = $("waiting");
 const history = $("history");
+const waitingLong = $("waiting-long");
 
 let meta = null;
 let busy = false;
+
+// 等待太久的處理（Worker 版）：只有伺服器提供 waiting_long 這個文字時才啟用；本機版沒有，這些完全不會動。
+// 超過 15 秒顯示第二段提示；超過 90 秒放棄，顯示原本的「無法回答」卡，輸入框與送出鈕恢復。
+const WAIT_LONG_MS = 15 * 1000;
+const GIVE_UP_MS = 90 * 1000;
+let waitingLongText = "";
 
 // 防護 5 開始：畫面只用 safe.js 寫入（textContent），不解析 HTML
 function renderItem(item) {
@@ -120,6 +127,7 @@ function updateForm() {
 function setBusy(value) {
   busy = value;
   waiting.hidden = !value;
+  waitingLong.hidden = true; // 第二段提示只在等待中途才出現；每次開始或結束都先收起來
   questionBox.disabled = value;
   updateForm();
 }
@@ -127,6 +135,39 @@ function setBusy(value) {
 // 連不上伺服器時，聯絡方式用頁面載入時 /api/meta 已經拿到的那份（沒有就只顯示訊息）
 function unavailableCard() {
   return { kind: "unavailable", message: meta.unavailable_text, contact: meta.contact || null };
+}
+
+// 連不上、伺服器回錯誤、內容不是 JSON，都當作沒有結果（null），呼叫端統一顯示「無法回答」
+async function askServer(request) {
+  try {
+    const res = await fetch("/api/ask", request);
+    return res.ok ? await res.json() : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+// 計時器：第二段提示與放棄。stop() 一定要呼叫（不論成功、失敗或放棄），才不會留下計時器。
+function startWatchdog() {
+  const controller = new AbortController();
+  const longTimer = setTimeout(() => {
+    waitingLong.hidden = false;
+  }, WAIT_LONG_MS);
+  let giveUpTimer;
+  const gaveUp = new Promise((resolve) => {
+    giveUpTimer = setTimeout(() => {
+      controller.abort();
+      resolve(null);
+    }, GIVE_UP_MS);
+  });
+  return {
+    signal: controller.signal,
+    gaveUp,
+    stop() {
+      clearTimeout(longTimer);
+      clearTimeout(giveUpTimer);
+    },
+  };
 }
 
 async function submit(event) {
@@ -142,17 +183,22 @@ async function submit(event) {
   const entry = addHistoryEntry(question, stage);
   scrollToEntry(entry);
   setBusy(true);
-  let card;
-  try {
-    const res = await fetch("/api/ask", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question, stage }),
-    });
-    card = res.ok ? await res.json() : unavailableCard();
-  } catch (err) {
-    card = unavailableCard();
+  const watchdog = waitingLongText !== "" ? startWatchdog() : null;
+  const request = {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question, stage }),
+  };
+  if (watchdog) {
+    request.signal = watchdog.signal;
   }
+  const pending = askServer(request);
+  // 放棄之後，舊請求就算稍後才回來，也只會讓上面這個 pending 結束，不會再碰畫面（下面只處理一次）
+  const result = await (watchdog ? Promise.race([pending, watchdog.gaveUp]) : pending);
+  if (watchdog) {
+    watchdog.stop();
+  }
+  const card = result ?? unavailableCard();
   entry.appendChild(renderCard(card));
   scrollToEntry(entry); // 卡片加進去後內容變高，再對齊一次這一則的開頭
   questionBox.value = "";
@@ -177,6 +223,11 @@ async function init() {
   setText($("disclaimer"), meta.disclaimer);
   setText($("send"), meta.text.send);
   setText($("waiting-text"), meta.text.waiting);
+  // 等待太久的提示（Worker 版新增）：只有伺服器有提供才啟用；本機版沒有這個欄位，就完全不顯示、也不啟動計時器
+  if (typeof meta.text.waiting_long === "string" && meta.text.waiting_long !== "") {
+    waitingLongText = meta.text.waiting_long;
+    setText(waitingLong, waitingLongText);
+  }
   setText(lengthMessage, meta.text.too_long);
 
   stageSelect.appendChild(makeOption("", meta.text.no_stage_option));

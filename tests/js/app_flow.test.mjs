@@ -37,6 +37,7 @@ function makeDocument() {
   const byId = Object.fromEntries(IDS.map((id) => [id, new El("el:" + id)]));
   byId["stage-placeholder"].hidden = true;
   byId["waiting"].hidden = true;
+  byId["waiting-long"].hidden = true; // 第二段等待提示：index.html 裡一開始就是 hidden
   byId["length-message"].hidden = true;
   return {
     byId,
@@ -444,4 +445,277 @@ test("個資提示：含 HTML 的字串只會變成文字", async () => {
   const el = await bootPrivacy({ ...META.text, privacy_hint: evil });
   assert.equal(el["privacy-hint"].textContent, evil);
   assert.equal(el["privacy-hint"].children.length, 0); // 沒有產生任何子元素
+});
+
+
+// ---- 等待太久（Worker 版新增；本機版的 /api/meta 沒有 waiting_long，行為必須完全不變） ----
+const LONG = "回應比平常久，還在處理中，請再等一下。";
+const META_WORKER = { ...META, text: { ...META.text, waiting_long: LONG } };
+
+// 假計時器：只攔截 1 秒以上的計時器（測試自己用的 tick／settle 是 0 毫秒，照常運作），不真的等
+function installFakeTimers() {
+  const realSet = globalThis.setTimeout;
+  const realClear = globalThis.clearTimeout;
+  const timers = new Map();
+  let nextId = 1;
+  const state = { created: 0, cleared: 0 };
+  globalThis.setTimeout = (fn, ms = 0, ...args) => {
+    if (ms < 1000) return realSet(fn, ms, ...args);
+    const id = nextId++;
+    state.created++;
+    timers.set(id, { fn, ms });
+    return id;
+  };
+  globalThis.clearTimeout = (id) => {
+    if (timers.delete(id)) state.cleared++;
+    else realClear(id);
+  };
+  return {
+    timers,
+    state,
+    delays: () => [...timers.values()].map((t) => t.ms).sort((a, b) => a - b),
+    // 讓「已經過了 ms 毫秒」：觸發所有延遲不超過 ms 而且還在的計時器
+    fire(ms) {
+      for (const [id, t] of [...timers].sort(([, x], [, y]) => x.ms - y.ms)) {
+        if (t.ms <= ms) { timers.delete(id); t.fn(); }
+      }
+    },
+    restore() { globalThis.setTimeout = realSet; globalThis.clearTimeout = realClear; },
+  };
+}
+
+async function withTimers(fn) {
+  const fake = installFakeTimers();
+  try { return await fn(fake); } finally { fake.restore(); }
+}
+
+const entries = (app) => app.el["history"].children;
+const cardsIn = (entry) => walk(entry).filter((n) => typeof n.className === "string" && n.className.startsWith("card"));
+
+test("等待太久：15 秒前沒有第二段提示；15 秒時出現；回應回來後消失，計時器都清掉", async () => {
+  await withTimers(async (t) => {
+    const pending = deferred();
+    const app = await boot({ meta: META_WORKER, askHandler: () => pending.promise });
+    assert.equal(app.el["waiting-long"].textContent, LONG); // 文字由伺服器提供
+    assert.equal(app.el["waiting-long"].hidden, true);
+    typeText(app, "口試要準備什麼？"); submit(app); await settle();
+    assert.equal(app.el["waiting"].hidden, false);
+    assert.deepEqual(t.delays(), [15000, 90000]);
+    t.fire(14999); await settle();
+    assert.equal(app.el["waiting-long"].hidden, true);
+    t.fire(15000); await settle();
+    assert.equal(app.el["waiting-long"].hidden, false);
+    assert.equal(app.el["waiting-text"].textContent, "正在查文件…"); // 原本的那句還在
+    assert.equal(app.el["waiting"].hidden, false);
+    assert.deepEqual(t.delays(), [90000]); // 放棄用的計時器還在
+    pending.resolve(jsonResponse(ANSWER)); await settle();
+    assert.equal(app.el["waiting"].hidden, true);
+    assert.equal(app.el["waiting-long"].hidden, true);
+    assert.equal(t.timers.size, 0);
+    assert.equal(cardsIn(entries(app)[0]).length, 1);
+  });
+});
+
+test("等待太久：15 秒內就回來，第二段提示從頭到尾沒出現，計時器都清掉", async () => {
+  await withTimers(async (t) => {
+    const pending = deferred();
+    const app = await boot({ meta: META_WORKER, askHandler: () => pending.promise });
+    typeText(app, "問題"); submit(app); await settle();
+    pending.resolve(jsonResponse(ANSWER)); await settle();
+    assert.equal(app.el["waiting-long"].hidden, true);
+    assert.equal(t.timers.size, 0);
+    assert.equal(t.state.created, 2);
+    assert.equal(t.state.cleared, 2);
+  });
+});
+
+test("等待太久：下一次提問一開始，第二段提示是收起來的", async () => {
+  await withTimers(async (t) => {
+    const first = deferred(); const second = deferred();
+    const queue = [first, second];
+    const app = await boot({ meta: META_WORKER, askHandler: () => queue.shift().promise });
+    typeText(app, "第一題"); submit(app); await settle();
+    t.fire(15000); await settle();
+    assert.equal(app.el["waiting-long"].hidden, false);
+    first.resolve(jsonResponse(ANSWER)); await settle();
+    typeText(app, "第二題"); submit(app); await settle();
+    assert.equal(app.el["waiting"].hidden, false);
+    assert.equal(app.el["waiting-long"].hidden, true);
+    second.resolve(jsonResponse(ANSWER)); await settle();
+  });
+});
+
+test("90 秒放棄：顯示原本的「無法回答」卡（沒有新文案、有聯絡方式），中止請求，輸入框與送出鈕恢復，計時器都清掉", async () => {
+  await withTimers(async (t) => {
+    const pending = deferred();
+    const meta = { ...META_WORKER, contact: { title: "系所聯絡方式", hint: "（請依你的班別選擇）", lines: ["電話：03-111-0001"], checked: "查閱日期 2026-01-02" } };
+    const app = await boot({ meta, askHandler: () => pending.promise });
+    typeText(app, "口試要準備什麼？"); submit(app); await settle();
+    const signal = askCalls(app)[0].opts.signal;
+    assert.ok(signal instanceof AbortSignal);
+    assert.equal(signal.aborted, false);
+    t.fire(89999); await settle();
+    assert.equal(app.el["waiting"].hidden, false); // 還沒到 90 秒
+    assert.equal(signal.aborted, false);
+    t.fire(90000); await settle();
+    assert.equal(signal.aborted, true);
+    assert.equal(app.el["waiting"].hidden, true);
+    assert.equal(app.el["waiting-long"].hidden, true);
+    assert.equal(app.el["question"].disabled, false);
+    assert.equal(app.el["question"].value, "");
+    const cards = cardsIn(entries(app)[0]);
+    assert.equal(cards.length, 1);
+    assert.equal(cards[0].className, "card unavailable");
+    assert.ok(allText(cards[0]).includes(META.unavailable_text));
+    assert.ok(allText(cards[0]).includes("電話：03-111-0001"));
+    assert.equal(t.timers.size, 0);
+    assert.equal(askCalls(app).length, 1); // 放棄不會再送一次
+    typeText(app, "下一題");
+    assert.equal(app.el["send"].disabled, false);
+  });
+});
+
+test("90 秒放棄之後可以再提問，兩則問答各有各的卡片", async () => {
+  await withTimers(async (t) => {
+    const first = deferred();
+    let n = 0;
+    const app = await boot({ meta: META_WORKER, askHandler: () => (n++ === 0 ? first.promise : Promise.resolve(jsonResponse(ANSWER))) });
+    typeText(app, "第一題"); submit(app); await settle();
+    t.fire(90000); await settle();
+    typeText(app, "第二題"); submit(app); await settle();
+    assert.equal(askCalls(app).length, 2);
+    assert.equal(entries(app).length, 2);
+    assert.equal(cardsIn(entries(app)[0])[0].className, "card unavailable");
+    assert.equal(cardsIn(entries(app)[1])[0].className, "card answer");
+    assert.equal(app.el["waiting"].hidden, true);
+    assert.equal(t.timers.size, 0);
+  });
+});
+
+test("放棄之後舊請求才回來：完全忽略，不蓋掉舊的卡、不影響新的提問", async () => {
+  await withTimers(async (t) => {
+    const old = deferred(); const fresh = deferred();
+    let n = 0;
+    const app = await boot({ meta: META_WORKER, askHandler: () => (n++ === 0 ? old.promise : fresh.promise) });
+    typeText(app, "第一題"); submit(app); await settle();
+    t.fire(90000); await settle(); // 放棄第一題
+    typeText(app, "第二題"); submit(app); await settle();
+    assert.equal(app.el["waiting"].hidden, false); // 第二題還在等
+    assert.equal(app.el["question"].disabled, true);
+
+    old.resolve(jsonResponse({ ...ANSWER, answer: "舊請求的答案-OLD-MARKER" })); await settle(); // 舊請求稍後才回來
+    assert.equal(allText(app.el["history"]).includes("OLD-MARKER"), false);
+    assert.equal(cardsIn(entries(app)[0]).length, 1);
+    assert.equal(cardsIn(entries(app)[0])[0].className, "card unavailable");
+    assert.equal(cardsIn(entries(app)[1]).length, 0); // 第二題還沒有卡片
+    assert.equal(app.el["waiting"].hidden, false); // 第二題的等待狀態沒有被舊請求結束掉
+    assert.equal(app.el["question"].disabled, true);
+    assert.equal(app.el["send"].disabled, true);
+
+    fresh.resolve(jsonResponse({ ...ANSWER, answer: "新請求的答案-NEW-MARKER" })); await settle();
+    assert.ok(allText(entries(app)[1]).includes("NEW-MARKER"));
+    assert.equal(allText(entries(app)[0]).includes("NEW-MARKER"), false);
+    assert.equal(app.el["waiting"].hidden, true);
+    assert.equal(t.timers.size, 0);
+  });
+});
+
+test("放棄之後舊請求才失敗（被中止的連線丟出錯誤）：也被忽略，沒有未處理的錯誤", async () => {
+  await withTimers(async (t) => {
+    const old = deferred();
+    const unhandled = [];
+    const onUnhandled = (e) => unhandled.push(e);
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      const app = await boot({ meta: META_WORKER, askHandler: () => old.promise });
+      typeText(app, "第一題"); submit(app); await settle();
+      t.fire(90000); await settle();
+      old.reject(new DOMException("The operation was aborted.", "AbortError")); await settle();
+      assert.equal(cardsIn(entries(app)[0]).length, 1);
+      assert.deepEqual(unhandled, []);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+});
+
+test("等待期間不管過了多久，再按送出都只呼叫一次；放棄後也不會自己再送", async () => {
+  await withTimers(async (t) => {
+    const pending = deferred();
+    const app = await boot({ meta: META_WORKER, askHandler: () => pending.promise });
+    typeText(app, "第一題"); submit(app); await settle();
+    t.fire(15000); await settle();
+    app.el["question"].value = "偷偷再送"; submit(app); await settle();
+    assert.equal(askCalls(app).length, 1);
+    t.fire(90000); await settle();
+    assert.equal(askCalls(app).length, 1);
+  });
+});
+
+test("伺服器回錯誤或連不上：照樣顯示「無法回答」，計時器清掉", async () => {
+  await withTimers(async (t) => {
+    const app = await boot({ meta: META_WORKER, askHandler: async () => jsonResponse({}, false) });
+    typeText(app, "問題"); submit(app); await settle();
+    assert.equal(cardsIn(entries(app)[0])[0].className, "card unavailable");
+    assert.equal(t.timers.size, 0);
+    const down = await boot({ meta: META_WORKER, askHandler: async () => { throw new Error("連不上"); } });
+    typeText(down, "問題"); submit(down); await settle();
+    assert.equal(cardsIn(entries(down)[0])[0].className, "card unavailable");
+    assert.equal(t.timers.size, 0);
+  });
+});
+
+test("第二段提示的文字只當文字：含 HTML 也不產生元素", async () => {
+  await withTimers(async () => {
+    const evil = '<script>alert(1)</script><img src=x onerror=alert(1)>';
+    const app = await boot({ meta: { ...META, text: { ...META.text, waiting_long: evil } }, askHandler: () => new Promise(() => {}) });
+    assert.equal(app.el["waiting-long"].textContent, evil);
+    assert.equal(app.el["waiting-long"].children.length, 0);
+  });
+});
+
+// 本機版（/api/meta 沒有 waiting_long）：行為必須和原本完全一樣
+test("本機版：沒有 waiting_long 時，不建立任何計時器、不傳 signal、不顯示第二段提示，過再久也不放棄", async () => {
+  await withTimers(async (t) => {
+    const pending = deferred();
+    const app = await boot({ askHandler: () => pending.promise }); // META 沒有 waiting_long
+    assert.equal(app.el["waiting-long"].hidden, true);
+    assert.equal(app.el["waiting-long"].textContent, "");
+    typeText(app, "口試要準備什麼？"); submit(app); await settle();
+    assert.equal(t.state.created, 0); // 一個計時器都沒建
+    assert.deepEqual(Object.keys(askCalls(app)[0].opts).sort(), ["body", "headers", "method"]); // 和原本一樣，沒有 signal
+    t.fire(1000000); await settle();
+    assert.equal(app.el["waiting"].hidden, false); // 沒有放棄
+    assert.equal(app.el["waiting-long"].hidden, true);
+    assert.equal(app.el["question"].disabled, true);
+    pending.resolve(jsonResponse(ANSWER)); await settle();
+    assert.equal(cardsIn(entries(app)[0])[0].className, "card answer");
+    assert.equal(app.el["waiting"].hidden, true);
+    assert.equal(t.state.created, 0);
+  });
+});
+
+test("本機版：waiting_long 是空字串、null、數字、物件或陣列時，一律當作沒有（不啟用）", async () => {
+  for (const bad of ["", null, 0, 123, { a: 1 }, ["x"], false, true]) {
+    await withTimers(async (t) => {
+      const app = await boot({ meta: { ...META, text: { ...META.text, waiting_long: bad } }, askHandler: async () => jsonResponse(ANSWER) });
+      assert.equal(app.el["waiting-long"].hidden, true, JSON.stringify(bad));
+      assert.equal(app.el["waiting-long"].textContent, "", JSON.stringify(bad));
+      typeText(app, "問題"); submit(app); await settle();
+      assert.equal(t.state.created, 0, JSON.stringify(bad));
+      assert.equal("signal" in askCalls(app)[0].opts, false, JSON.stringify(bad));
+    });
+  }
+});
+
+test("Worker 版：送出的內容（問題、階段）和本機版完全一樣，只多了 signal", async () => {
+  await withTimers(async () => {
+    const app = await boot({ meta: META_WORKER, askHandler: async () => jsonResponse(ANSWER) });
+    typeText(app, "  問題一  "); submit(app); await settle();
+    const call = askCalls(app)[0];
+    assert.deepEqual(JSON.parse(call.opts.body), { question: "問題一", stage: null });
+    assert.equal(call.opts.method, "POST");
+    assert.deepEqual(call.opts.headers, { "Content-Type": "application/json" });
+    assert.deepEqual(Object.keys(call.opts).sort(), ["body", "headers", "method", "signal"]);
+  });
 });

@@ -3,6 +3,7 @@
   --surface: #ffffff;
   --text: #1c2430;
   --muted: #5b6676;
+  --muted-strong: #444e5d; /* 比 --muted 深一階（對比度更高），用在個資提示與等待提示 */
   --border: #d5dae1;
   --accent: #1f5fbf;
   --accent-text: #ffffff;
@@ -20,6 +21,7 @@
     --surface: #1d232d;
     --text: #e6eaf0;
     --muted: #a0aab8;
+    --muted-strong: #c1cad6; /* 深色模式：更亮才是對比度更高 */
     --border: #384050;
     --accent: #6ea4f4;
     --accent-text: #0b1220;
@@ -164,7 +166,9 @@ button {
 }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 
-.waiting { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+.waiting { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--muted); }
+.waiting-long { color: var(--muted-strong); font-size: 0.85rem; }
+.privacy-hint { color: var(--muted-strong); }
 .spinner {
   width: 16px; height: 16px;
   border: 2px solid var(--border);
