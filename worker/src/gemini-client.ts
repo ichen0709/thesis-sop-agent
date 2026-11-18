@@ -122,6 +122,7 @@ export function buildResponseSchema(): JsonSchema {
 
 // ---- 請求 ----
 
+// 防護 2 開始：權限限制（送給模型的請求只有固定欄位，沒有任何工具；遇到轉址就當作失敗；金鑰只放一個標頭）
 /** 送出請求用的函式（執行環境的網路函式，或測試的替身）。 */
 export interface SendInit {
   method: "POST";
@@ -164,6 +165,7 @@ export function buildRequestHeaders(apiKey: string): Record<string, string> {
     "Api-Revision": API_REVISION,
   };
 }
+// 防護 2 結束
 
 // ---- 錯誤對應 ----
 

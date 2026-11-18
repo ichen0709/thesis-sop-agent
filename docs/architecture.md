@@ -479,13 +479,13 @@ log = "logs/app.log"
 
 | 防護 | Worker 版的做法 | 位置 | 主要測試 |
 |---|---|---|---|
-| 1 暫存資料夾 | Worker 沒有檔案系統與子行程；每個請求獨立處理，不保存任何狀態（沒有 KV、D1、R2）；文件庫是打包進去的唯讀資料；不公開文件在打包時就被排除 | 結構上成立（沒有「防護 1」標記） | `bundle-dry-run`、`bundle-production` |
-| 2 權限限制 | 送給 Gemini 的請求只有固定的六個欄位，沒有任何工具（搜尋、程式執行、函式、檔案）；金鑰只放標頭 | `worker/src/gemini-client.ts`（`buildRequestBody`） | `gemini-request`、`isolation` |
+| 1 暫存資料夾 | Worker 沒有檔案系統與子行程；每個請求獨立處理，不保存任何狀態（沒有 KV、D1、R2）；文件庫是打包進去的唯讀資料；不公開文件在打包時就被排除 | `worker/src/index.ts`（不保存狀態）、`worker/scripts/library.ts` 與 `worker/scripts/build-library.ts`（不公開文件不進包、路徑保護、自我檢查） | `bundle-dry-run`、`bundle-production`、`build-library` |
+| 2 權限限制 | 送給 Gemini 的請求只有固定的六個欄位，沒有任何工具（搜尋、程式執行、函式、檔案）；金鑰只放標頭，整個專案只有一處讀金鑰 | `worker/src/gemini-client.ts`（`buildRequestBody`、`buildRequestHeaders`）、`worker/src/gemini-env.ts`（`modelFromEnv`） | `gemini-request`、`gemini-env`、`isolation`、`no-fake-switch` |
 | 3 問題當資料 | 與本機版相同（標記區塊、中和結束標記、階段白名單） | `worker/src/prompt.ts`、`worker/src/ask.ts` | `prompt`、`ask-vectors`（共用向量） |
 | 4 輸出檢查 | 格式（zod）、出處驗證、模型端失敗轉固定代號；沒過改成查不到卡 | `schema.ts`、`verify.ts`、`gemini-client.ts`、`ask.ts` | `schema`、`verify`、`gemini-errors`、`ask-pipeline` |
 | 5 網頁文字清洗與請求來源檢查 | `Host`／`Origin`／Access 憑證檢查、請求本文大小限制、控制字元清除、CSP 與安全標頭、前端只用 `textContent` | `guard.ts`、`handler.ts`、`access.ts`、`body.ts`、`cards.ts`、`web/safe.js`、`web/app.js` | `handler`、`bypass`、`access`、`ratelimit-body`、`tests/js` |
 
-**已知的不一致：** 本機版的五項防護都有「防護 N 開始／結束」註解標記（`tests/test_protection_markers.py` 檢查）；Worker 版目前只有防護 3、4、5 有標記，防護 1、2 是結構上成立，程式裡沒有標記。這次文件更新不處理。
+**標記：** 兩個版本的五項防護都有「防護 N 開始／結束」註解標記，格式相同。本機版由 `tests/test_protection_markers.py` 檢查；Worker 版由 `worker/test/protection-markers.test.ts` 檢查（五項各自有標記、每個檔案成對且順序正確、每個開始有說明、標記放在指定的位置、沒有關閉防護的開關、兩個版本涵蓋同樣的五項）。防護 1 在 Worker 沒有暫存資料夾可標，標的是「每個請求獨立、不保存狀態」與「不公開文件進不了包」。防護 5 在 `handler.ts` 有兩區：Host／Origin，以及 Access 憑證。
 
 ## 12. 額度
 

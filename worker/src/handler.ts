@@ -133,6 +133,7 @@ export function createHandler(deps: HandlerDeps): (request: Request, env: Env) =
       }
       // 防護 5 結束
 
+      // 防護 5 開始：請求來源檢查（Access 憑證；設定缺漏一律拒絕，只有本機開發在嚴格條件下可以略過）
       // 3、4. Access（設定缺漏一律拒絕；只有本機開發在嚴格條件下可以略過）
       const bypass = localBypassState(config, url.hostname);
       let identity: string;
@@ -147,6 +148,7 @@ export function createHandler(deps: HandlerDeps): (request: Request, env: Env) =
         }
         identity = access.identity;
       }
+      // 防護 5 結束
 
       return withSecurityHeaders(await route(request, env, url, identity));
     } catch {

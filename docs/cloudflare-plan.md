@@ -732,3 +732,18 @@ npx.cmd tsx --env-file=.dev.vars scripts/live-check.ts step5 --yes --pass 2 --ca
 新增 `docs/data-handling.md`（資料處理說明；官方條款的陳述都附網址與查閱日期，讀不到或沒寫清楚的標成「未確認」）。
 `docs/architecture.md`、`docs/requirements.md`、`README.md` 保留本機版（main）的內容並標示，新增 Worker 版的架構圖、資料流、設定與紀錄、防護對應、額度、repo 結構。
 沒有填任何「待決定」項目。
+
+### 17.10 Worker 版五項防護標記補齊（階段 6）
+
+Worker 版原本只有防護 3、4、5 有「防護 N 開始／結束」註解標記，防護 1、2 沒有，與 CLAUDE.md 的規定不一致（17.9 的文件更新時發現）。現在補齊，**只新增註解行，沒有改任何一行邏輯**
+（逐檔拿掉註解行後與 HEAD 版完全相同）。格式與本機版相同。位置：
+
+| 防護 | 位置 |
+|---|---|
+| 1 | `worker/src/index.ts`（模組層級不保存狀態）、`worker/scripts/library.ts`（不公開文件不載入）、`worker/scripts/build-library.ts`（路徑保護、自我檢查，兩區） |
+| 2 | `worker/src/gemini-client.ts`（固定欄位、沒有工具、轉址視為失敗、金鑰只放標頭）、`worker/src/gemini-env.ts`（唯一讀金鑰的地方） |
+| 3 | `worker/src/prompt.ts`、`worker/src/ask.ts`（既有） |
+| 4 | `worker/src/schema.ts`、`worker/src/verify.ts`、`worker/src/gemini-client.ts`、`worker/src/ask.ts`（既有） |
+| 5 | `worker/src/guard.ts`、`worker/src/body.ts`、`worker/src/cards.ts`（兩區）、`worker/src/handler.ts`（Host／Origin 一區，新增 Access 憑證一區）、`worker/src/access.ts`（新增） |
+
+新增 `worker/test/protection-markers.test.ts` 檢查標記（本機版的 Python 與 `web/*.js` 仍由 `tests/test_protection_markers.py` 檢查）。

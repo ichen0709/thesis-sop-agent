@@ -111,12 +111,14 @@ export function runBuild(options: BuildOptions = {}): BuildResult {
     return { exitCode: 1, stdout, stderr: [...stderr, ...lines] };
   };
 
+  // 防護 1 開始：文件庫不可以在 raw_docs 或封存資料夾之下（否則建置失敗）
   // 路徑保護：文件庫不可以在 raw_docs 或 library_archive 之下
   const relToRoot = path.relative(root, libraryDir);
   const guardParts = relToRoot.startsWith("..") ? pathParts(libraryDir) : pathParts(relToRoot);
   if (guardParts.includes(RAW_DOCS_DIR_NAME) || guardParts.includes(ARCHIVE_DIR_NAME)) {
     return failed(`文件庫路徑不可以在 ${RAW_DOCS_DIR_NAME} 或 ${ARCHIVE_DIR_NAME} 之下，建置沒有進行。`);
   }
+  // 防護 1 結束
 
   // 階段選單
   const stagesPath = path.join(root, "data", "stages.json");
@@ -185,6 +187,7 @@ export function runBuild(options: BuildOptions = {}): BuildResult {
   const manifest = buildManifest(library, stages, contactLoad.contact !== null);
   const manifestJson = JSON.stringify(manifest, null, 2) + "\n";
 
+  // 防護 1 開始：不公開文件的識別片段不得出現在任何產出裡（有就讓建置失敗）
   // 自我檢查：不公開文件的識別片段不得出現在任何產出裡
   for (const probe of assembled.private_probes) {
     const needles = [`"id": ${JSON.stringify(probe.id)}`, `"title": ${JSON.stringify(probe.title)}`];
@@ -195,6 +198,7 @@ export function runBuild(options: BuildOptions = {}): BuildResult {
       }
     }
   }
+  // 防護 1 結束
 
   mkdirSync(out, { recursive: true });
   writeFileSync(path.join(out, "library.ts"), libraryTs, "utf-8");

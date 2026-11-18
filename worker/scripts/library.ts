@@ -216,11 +216,13 @@ export function assembleLibrary(files: RawFile[]): AssembleResult {
     }
     seen.set(doc.id, file.rel);
 
+    // 防護 1 開始：不公開文件不載入，內文也不保留（只留識別片段，供建置結束前的自我檢查）
     if (isPublic) loaded.push(doc);
     else {
       skippedPrivate++; // 不載入，內文也不保留
       probes.push({ id: doc.id, title: doc.title, body_head: Array.from(doc.body).slice(0, 24).join("") });
     }
+    // 防護 1 結束
   }
 
   const library: Library = problems.length > 0 ? { docs: [], skipped_private: 0 } : { docs: loaded, skipped_private: skippedPrivate };

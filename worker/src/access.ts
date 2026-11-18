@@ -19,6 +19,7 @@ export type AccessResult = { ok: true; identity: string } | AccessFailure;
 /** 取得公鑰用的 HTTP 函式（測試注入替身；正式環境是 Workers 的 fetch）。 */
 export type Http = (url: string, init?: { signal?: AbortSignal }) => Promise<Response>;
 
+// 防護 5 開始：請求來源檢查（Access 憑證驗證：只收 RS256，簽發者、受眾與到期時間都必須相符；設定缺漏一律拒絕）
 export const JWKS_TTL_MS = 10 * 60 * 1000; // 與 jose 預設的 cacheMaxAge 相同（10 分鐘）
 export const JWKS_COOLDOWN_MS = 30 * 1000; // 與 jose 預設的 cooldownDuration 相同（30 秒）
 export const JWKS_TIMEOUT_MS = 5000;
@@ -124,3 +125,4 @@ export class AccessVerifier {
     }
   }
 }
+// 防護 5 結束

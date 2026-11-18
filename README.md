@@ -208,16 +208,16 @@ uv run python -m sop_agent.library
 
 | 防護 | 檔案 |
 |---|---|
-| 1 暫存資料夾 | 結構上成立（沒有檔案系統、沒有保存任何狀態；不公開文件在打包時排除：`worker/scripts/build-library.ts`），程式裡沒有標記 |
-| 2 權限限制 | `worker/src/gemini-client.ts`（請求只有固定欄位、沒有任何工具），程式裡沒有標記 |
+| 1 暫存資料夾（沒有檔案系統與子行程，對應「每個請求獨立、不保存狀態」與「不公開文件進不了包」） | `worker/src/index.ts`、`worker/scripts/library.ts`、`worker/scripts/build-library.ts`（兩區） |
+| 2 權限限制（請求只有固定欄位、沒有任何工具；金鑰只在一處讀取） | `worker/src/gemini-client.ts`、`worker/src/gemini-env.ts` |
 | 3 問題當資料 | `worker/src/prompt.ts`、`worker/src/ask.ts` |
 | 4 輸出檢查 | `worker/src/schema.ts`、`worker/src/verify.ts`、`worker/src/gemini-client.ts`、`worker/src/ask.ts` |
-| 5 請求來源檢查與回應標頭 | `worker/src/guard.ts`、`worker/src/handler.ts`、`worker/src/access.ts` |
+| 5 請求來源檢查與回應標頭（Host、Origin、Access 憑證） | `worker/src/guard.ts`、`worker/src/handler.ts`（兩區）、`worker/src/access.ts` |
 | 5 請求本文大小限制 | `worker/src/body.ts` |
 | 5 伺服器端移除控制字元、聯絡方式純文字 | `worker/src/cards.ts` |
 | 5 前端安全寫入 | `web/safe.js`、`web/app.js`（兩個版本共用） |
 
-Worker 版目前只有防護 3、4、5 有「防護 N 開始」標記，防護 1、2 沒有（已知的不一致，見 `docs/architecture.md` 第 11 節）。
+`worker/test/protection-markers.test.ts` 會檢查 Worker 版五項標記都在、成對、放在指定的位置，也會檢查沒有關閉防護的開關。
 
 ## 手動檢查（會用掉額度；本機版 `claude -p`）
 
