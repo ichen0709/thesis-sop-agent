@@ -747,3 +747,42 @@ Worker 版原本只有防護 3、4、5 有「防護 N 開始／結束」註解�
 | 5 | `worker/src/guard.ts`、`worker/src/body.ts`、`worker/src/cards.ts`（兩區）、`worker/src/handler.ts`（Host／Origin 一區，新增 Access 憑證一區）、`worker/src/access.ts`（新增） |
 
 新增 `worker/test/protection-markers.test.ts` 檢查標記（本機版的 Python 與 `web/*.js` 仍由 `tests/test_protection_markers.py` 檢查）。
+
+### 17.11 `npm audit` 的 picomatch 警告（已知、已接受、定期重查）
+
+**狀態：已知、已接受、定期重查。不是已解決。** 沒有改任何程式、測試、`package.json`、`package-lock.json`。查閱日期 2026-11-18。
+
+**警告內容。** 在 `worker/` 執行 `npm audit` 會列出 5 項高嚴重度（high）。**這 5 項是同一個根因的傳遞，不是 5 個獨立問題**：根因只有 picomatch 的 ReDoS（正規表示式阻斷服務），公告
+[GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)（CVSS 7.5，CWE-1333）：攻擊者若能把 `+(*)`、`+(*a)` 這類「單分支重複 extglob」樣式交給 picomatch 編譯，
+會造成指數回溯、卡住 Node.js 事件迴圈。受影響範圍 `<= 4.0.7`。其餘 4 項（`fdir`、`tinyglobby`、`vite`、`vitest`）只是依賴它，傳遞路徑是
+`vitest@5.0.5 → picomatch@4.0.7`，以及 `vitest → tinyglobby → fdir → picomatch`、`vitest → vite → picomatch`。
+
+**沒有已修補版本。** GitHub 公告的 `first_patched_version` 是空的；npm 上 picomatch 最新版就是 4.0.7（2026-08-24 發布），沒有更新的版本。公告參考的 PR #194 在查閱時仍是 open、未合併
+（它是不是對應這個漏洞的修補，未確認）。所以「只採用發布超過兩週的版本」這條規則目前無從套用：沒有可採用的版本。vitest 5.1.0、5.1.1 與 vite 8.3.7、8.3.8 仍依賴 `picomatch ^4.0.7`，
+升級上層套件也不會消除這個警告。
+
+**影響範圍。**
+
+- 只在開發相依：`npm audit --omit=dev` 為 0 個漏洞。正式相依只有 `jose` 與 `zod`。`wrangler`、`tsx` 沒有帶 picomatch。
+- 正式 Worker 的打包產物沒有它：對 `wrangler.jsonc` 實際做 `wrangler deploy --dry-run`（輸出約 865 KB），搜尋 `picomatch`、`extglob`、`tinyglobby` 的出現次數都是 **0**。
+  （不登入 Cloudflare、不建立憑證、不呼叫任何 API。）
+- 專案原始碼（`worker/src`、`worker/scripts`）沒有使用 picomatch 或任何 glob 比對。
+
+**在我們的情境下不可利用（判斷，非官方結論）。** picomatch 在這裡只被 vitest／vite 用來比對**寫死在設定檔**的檔案樣式（例如 `test/**/*.test.ts`），樣式不來自學生輸入；
+學生的問題只進正式 Worker，而正式打包產物裡沒有 picomatch，所以輸入不可能走到它。只有「能改設定檔，或在開發機上執行不信任的程式」的人才能餵惡意樣式，那種情況本身就是更大的問題。
+
+**為什麼不用 `npm audit fix --force`。** audit 建議降到 `vitest@3.1.4`（降兩個大版本）：它一樣依賴 picomatch，並不會修好，只是在沒有修補版本時演算法給出的誤導建議；
+還可能破壞現有的 Vitest 測試。**不使用。** `overrides` 也不可行：沒有可固定的修補版本；固定到 2.3.2 或 3.0.2（不同大版本）是否受影響未確認，且可能讓 vite、tinyglobby 出錯。
+
+**重查條件與指令。** 每次 Worker 相依有調整、或階段 7（部署）之前重查一次：
+
+```
+cd worker
+npm view picomatch versions
+npm view picomatch time
+npm audit
+npm audit --omit=dev
+```
+
+重新評估的條件：npm 上出現 4.0.7 之後的版本（或公告的 `first_patched_version` 有值），並且**發布超過兩週**，再評估用 `overrides` 固定或升級 vitest；
+改動前後都要跑 tsc、Vitest、pytest 與 `bundle-production` 測試。若 `--omit=dev` 不再是 0，立即重新評估（那代表它進了正式相依）。

@@ -69,6 +69,7 @@ flowchart LR
 | 模型 | Google Gemini API（Interactions，REST，用 `fetch`，不用 SDK），預設 `gemini-3.5-flash-lite`，免費額度，不啟用付費帳單 | 老師的建議與要求；需要 `GEMINI_API_KEY` |
 | 次數限制 | Workers Rate Limiting：每位使用者每分鐘 3 次、全站每分鐘 8 次 | 必須低於 Gemini 免費額度（第 12 節） |
 | 測試 | Vitest（假的模型與假的 `send`，不花額度）、tsc；與 pytest 共用測試向量 | 見第 15 節 |
+| 相依警告 | **已知的 dev-only 警告：** `npm audit` 在 `worker/` 列出 5 項高嚴重度，是同一個根因（picomatch 的 ReDoS，GHSA-fc5q-39xc-vjpf，目前沒有已修補版本）的傳遞，只在開發相依（vitest），`npm audit --omit=dev` 為 0，正式打包產物裡沒有 | 已知、已接受、定期重查，不是已解決；細節與重查指令見 `docs/cloudflare-plan.md` 第 17.11 節 |
 
 ### 本機版（main）
 
