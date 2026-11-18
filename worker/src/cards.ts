@@ -14,6 +14,7 @@ export const NO_INFO_TEXT = "文件中沒有這項資訊，請洽系辦。";
 export const OUT_OF_SCOPE_TEXT = "這類問題不在服務範圍內，請洽系辦。";
 export const UNAVAILABLE_TEXT = "現在無法回答，請稍後再試，或直接洽系辦。";
 export const RATE_LIMITED_TEXT = "提問太頻繁，請等約一分鐘再試";
+export const OVERLOADED_TEXT = "服務暫時忙線，請稍等一分鐘後再試，或直接洽系辦。";
 export const NO_STAGE_NOTICE = "你還沒選目前階段，以下回答是依整個流程的文件整理的";
 export const MISSING_TEXT = "文件未載明";
 export const PLACEHOLDER_LABEL = "範例資料，非正式規定";
@@ -115,6 +116,16 @@ export function messageCard(kind: MessageKind, contact: ContactBlock | null = nu
  */
 export function rateLimitedCard(contact: ContactBlock | null = null): MessageCard {
   const card: MessageCard = { kind: "unavailable", message: RATE_LIMITED_TEXT };
+  if (contact !== null) card.contact = contact;
+  return card;
+}
+
+/**
+ * 模型服務暫時忙線（HTTP 503）時的卡片。
+ * 沿用 unavailable 這個類型（API 合約不變，前端不需要新增卡片類型），只是文字不同；不提供應商、狀態碼或額度。
+ */
+export function overloadedCard(contact: ContactBlock | null = null): MessageCard {
+  const card: MessageCard = { kind: "unavailable", message: OVERLOADED_TEXT };
   if (contact !== null) card.contact = contact;
   return card;
 }

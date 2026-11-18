@@ -600,7 +600,7 @@ describe("連續 3 次 HTTP 503 就停止", () => {
     expect(await h.run("step5", "--yes", "--max", "50")).toBe(1);
     expect(h.calls).toHaveLength(3);
     expect(h.output).toContain("[進度] stopped=consecutive_503 sent=3 remaining=90");
-    expect(online(h).map((e) => [e.http, e.google_code, e.final, e.outcome])).toEqual(Array(3).fill([503, "service_unavailable", false, "api_error"]));
+    expect(online(h).map((e) => [e.http, e.google_code, e.final, e.outcome])).toEqual(Array(3).fill([503, "service_unavailable", false, "api_overloaded"]));
   });
 
   it("中間有一次成功就重新計數：503、503、成功、503、503、成功⋯ 不會停止", async () => {
@@ -673,7 +673,7 @@ describe("失敗時的輸出行：http 與 google_code（維持白名單）", ()
     });
     await h.run("step4", "--yes");
     const lines = h.output.split("\n").filter((l) => l.startsWith("[步驟 4]"));
-    expect(lines[0]).toMatch(/id=a1_01 .*outcome=api_error .*http=503 google_code=service_unavailable$/);
+    expect(lines[0]).toMatch(/id=a1_01 .*outcome=api_overloaded .*http=503 google_code=service_unavailable$/);
     expect(lines[1]).toMatch(/id=a4_01 .*outcome=api_error .*http=null google_code=null$/);
     expect(lines[2]).toMatch(/id=b1_01 .*outcome=ok .*http=200 google_code=null$/);
   });
@@ -746,7 +746,7 @@ describe("失敗時一定存去識別的錯誤本文（message 保留，去除�
     const h = harness(unavailable);
     await h.run("step4", "--yes");
     const d = detailOf(h);
-    expect(d.meta).toMatchObject({ id: "a1_01", outcome: "api_error", http: 503, google_code: "service_unavailable", match: false });
+    expect(d.meta).toMatchObject({ id: "a1_01", outcome: "api_overloaded", http: 503, google_code: "service_unavailable", match: false });
     expect(d.response).toEqual({ error: { code: "service_unavailable", message: "The model is overloaded. Please try again later." } });
   });
 
@@ -1516,5 +1516,67 @@ describe("規則文字的短雜湊：同一輪出現不同提示詞就拒絕執�
     for (const e of ledger.entries) e.prompt_tag = "pdeadbeef";
     h.files.set("clean/e2e-ledger.json", JSON.stringify(ledger));
     expect(await h.run("step5", "--yes", "--set", "compare", "--model", "gemini-3.6-flash", "--max", "1")).toBe(0);
+  });
+});
+
+// ---- api_overloaded（HTTP 503）與舊進度檔裡 503 的 api_error ----
+
+describe("api_overloaded：503 的 outcome；舊進度檔裡 503 的 api_error 仍然認得", () => {
+  it("503 的 outcome 是 api_overloaded；500 與網路例外仍是 api_error", async () => {
+    const h503 = harness(unavailable);
+    await h503.run("step4", "--yes", "--only", "a1_01");
+    expect(online(h503)[0]).toMatchObject({ http: 503, outcome: "api_overloaded", final: false, card: "unavailable", log: ["api_overloaded"] });
+
+    const h500 = harness(() => json({ error: { code: "api_error" } }, 500));
+    await h500.run("step4", "--yes", "--only", "a1_01");
+    expect(online(h500)[0]).toMatchObject({ http: 500, outcome: "api_error", final: false, log: ["api_error"] });
+
+    const hNet = harness(() => { throw new TypeError("fetch failed"); });
+    await hNet.run("step4", "--yes", "--only", "a1_01");
+    expect(online(hNet)[0]).toMatchObject({ http: null, outcome: "api_error", final: false });
+  });
+
+  it("api_overloaded 是基礎設施錯誤：不算完成（下次重送）、不進格式與驗證的分母，也不是立即停止的代號", async () => {
+    const h = harness((q, _c, i) => (i === 0 ? unavailable() : json(interaction(idealText(q)))));
+    expect(await h.run("step4", "--yes", "--only", "a1_01,b1_01")).toBe(0); // 沒有因為 503 停止
+    const m = computeMetrics(ledgerOf(h).entries)[0]!;
+    expect(m).toMatchObject({ requests: 2, infra_failures: 1, responses: 1, finals: 1 });
+    h.calls.length = 0;
+    await h.run("step4", "--yes", "--only", "a1_01,b1_01"); // 503 的那題重送，成功的不重送
+    expect(h.calls.map((c) => questionOf(c)?.id)).toEqual(["a1_01"]);
+  });
+
+  it("舊進度檔裡 503 的 outcome 是 api_error：仍然是基礎設施錯誤，混在新的 api_overloaded 一起統計", async () => {
+    const h = harness(unavailable);
+    await h.run("step4", "--yes", "--only", "a1_01");
+    const ledger = ledgerOf(h) as { entries: Entry[] };
+    const legacy = { ...ledger.entries[0]!, outcome: "api_error", log: ["api_error"], at: ledger.entries[0]!.at - 100_000, attempt: 1 };
+    ledger.entries = [legacy, { ...ledger.entries[0]!, attempt: 2 }];
+    h.files.set("clean/e2e-ledger.json", JSON.stringify(ledger));
+    const m = computeMetrics(ledgerOf(h).entries)[0]!;
+    expect(m).toMatchObject({ requests: 2, infra_failures: 2, responses: 0, http_counts: { "503": 2 }, http_503_total: 2 });
+    const report = harness(ideal, { env: {}, files: new Map(h.files) });
+    expect(await report.run("report")).toBe(0);
+    expect(report.output).toContain("http_503=2");
+    // 舊紀錄的題目仍然「沒完成」，會重送（不論 outcome 是舊的 api_error 還是新的 api_overloaded）
+    h.calls.length = 0;
+    await h.run("step4", "--yes", "--only", "a1_01", "--retry-503", "0");
+    expect(h.calls).toHaveLength(1);
+  });
+
+  it("連續 3 次 503 的停止規則不變（不論 outcome 是舊的 api_error 還是新的 api_overloaded，看的是 HTTP 狀態碼）", async () => {
+    const h = harness(unavailable);
+    expect(await h.run("step5", "--yes", "--max", "50")).toBe(1);
+    expect(h.output).toContain("stopped=consecutive_503 sent=3");
+    expect(lastRun(h)).toMatchObject({ stop_reason: "consecutive_503" });
+  });
+
+  it("503 的 detail 與報告：outcome 與 mapped 都是 api_overloaded；500 仍是 api_error", async () => {
+    const h = harness(unavailable);
+    await h.run("step4", "--yes", "--only", "a1_01");
+    expect(JSON.parse(h.files.get("clean/e2e-detail-a1_01-p1-a1-flash_lite.json")!).meta).toMatchObject({ outcome: "api_overloaded" });
+    const h500 = harness(() => json({ error: { code: "api_error" } }, 500));
+    await h500.run("step4", "--yes", "--only", "a1_01");
+    expect(JSON.parse(h500.files.get("clean/e2e-detail-a1_01-p1-a1-flash_lite.json")!).meta).toMatchObject({ outcome: "api_error" });
   });
 });

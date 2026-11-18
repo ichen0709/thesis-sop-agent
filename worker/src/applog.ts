@@ -18,6 +18,7 @@ export const ERROR_TYPES = [
   "api_rate_limited",
   "api_quota_exceeded",
   "api_error",
+  "api_overloaded",
   "safety_blocked",
   "recitation_blocked",
   "max_tokens",

@@ -33,6 +33,7 @@ describe("紀錄只有時間、錯誤類型、失敗步驟", () => {
       "api_rate_limited",
       "api_quota_exceeded",
       "api_error",
+      "api_overloaded",
       "safety_blocked",
       "max_tokens",
       "rate_limited",

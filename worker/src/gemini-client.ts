@@ -190,6 +190,7 @@ function errorCodeOf(bodyText: string): string | null {
  * - 400 加安全類代碼 → safety_blocked（範圍外卡）；400 加 recitation → recitation_blocked（查不到卡）
  * - 401、403 → api_auth；408、504 → timeout
  * - 429：quota_exceeded → api_quota_exceeded，其餘（含看不出來）→ api_rate_limited
+ * - 503（服務暫時過載或故障）→ api_overloaded；只有 503，500、502、404、其他 4xx 與 5xx 仍是 api_error
  * - 其他一律 api_error
  */
 export function classifyHttpFailure(status: number, bodyText: string): ModelFailureCode {
@@ -201,6 +202,7 @@ export function classifyHttpFailure(status: number, bodyText: string): ModelFail
   if (status === 401 || status === 403) return "api_auth";
   if (status === 408 || status === 504) return "timeout";
   if (status === 429) return code === "quota_exceeded" ? "api_quota_exceeded" : "api_rate_limited";
+  if (status === 503) return "api_overloaded";
   return "api_error";
 }
 // 防護 4 結束

@@ -4,6 +4,7 @@ import {
   CONTACT_HINT,
   CONTACT_TITLE,
   PRIVACY_HINT,
+  OVERLOADED_TEXT,
   RATE_LIMITED_TEXT,
   UI_TEXT,
   UNAVAILABLE_TEXT,
@@ -11,6 +12,7 @@ import {
   cleanText,
   contactBlock,
   messageCard,
+  overloadedCard,
   rateLimitedCard,
 } from "../src/cards";
 import { parseContactText } from "../src/contact";
@@ -97,6 +99,18 @@ describe("Worker 版新增的文字與卡片", () => {
     expect(card).toStrictEqual({ kind: "unavailable", message: "提問太頻繁，請等約一分鐘再試", contact: block });
     expect(RATE_LIMITED_TEXT).not.toBe(UNAVAILABLE_TEXT);
     expect(rateLimitedCard()).toStrictEqual({ kind: "unavailable", message: RATE_LIMITED_TEXT });
+  });
+
+  it("忙線卡：類型仍是 unavailable、文字固定、可以附聯絡方式，而且和「無法回答」、「提問太頻繁」不同", () => {
+    expect(OVERLOADED_TEXT).toBe("服務暫時忙線，請稍等一分鐘後再試，或直接洽系辦。");
+    expect(new Set([OVERLOADED_TEXT, UNAVAILABLE_TEXT, RATE_LIMITED_TEXT]).size).toBe(3);
+    expect(overloadedCard()).toStrictEqual({ kind: "unavailable", message: OVERLOADED_TEXT });
+    const block = contactBlock(parseContactText(JSON.stringify({ phones: [{ number: "03-111-0001", for: ["甲班"] }], sources: ["https://example.test"], checked_on: "2026-01-02" })).contact!);
+    expect(overloadedCard(block)).toStrictEqual({ kind: "unavailable", message: OVERLOADED_TEXT, contact: block });
+  });
+
+  it("忙線卡的文字不提供應商、狀態碼、額度或技術代號", () => {
+    for (const word of ["Google", "Gemini", "503", "額度", "api_", "overloaded", "demand", "quota"]) expect(OVERLOADED_TEXT, word).not.toContain(word);
   });
 
   it("聯絡區塊沒有連結、沒有來源網址", () => {

@@ -279,6 +279,7 @@ describe("步驟 1：驗證金鑰與網路（不生成）", () => {
     ["429 速率", () => json({ error: { code: "rate_limit_exceeded" } }, 429), "http=429 mapped=api_rate_limited google_code=rate_limit_exceeded"],
     ["429 每日額度", () => json({ error: { code: "quota_exceeded" } }, 429), "http=429 mapped=api_quota_exceeded google_code=quota_exceeded"],
     ["500", () => new Response("Internal", { status: 500 }), "http=500 mapped=api_error google_code=null"],
+    ["503", () => json({ error: { code: "service_unavailable", message: "x" } }, 503), "http=503 mapped=api_overloaded google_code=service_unavailable"],
     ["網路被擋", () => { throw new TypeError("fetch failed"); }, "network=network_error"],
     ["逾時", () => { const e = new Error("t"); e.name = "TimeoutError"; throw e; }, "network=timeout"],
   ];

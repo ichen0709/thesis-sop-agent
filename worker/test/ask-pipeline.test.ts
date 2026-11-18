@@ -37,6 +37,22 @@ describe("模型呼叫失敗（Google 的錯誤已經被轉成固定代號）", 
     });
   }
 
+  it("api_overloaded（503）→ 忙線卡（類型仍是 unavailable、文字固定、附聯絡方式），記 api_overloaded，模型只被呼叫一次", async () => {
+    const r = await run({ kind: "error", code: "api_overloaded" });
+    expect([r.status, r.card.kind]).toEqual([200, "unavailable"]);
+    expect(r.card.message).toBe("服務暫時忙線，請稍等一分鐘後再試，或直接洽系辦。");
+    expect(r.card.contact.title).toBe("系所聯絡方式");
+    expect(codes(r)).toEqual([["api_overloaded", "call_model"]]);
+    expect(r.model!.calls).toHaveLength(1); // 不自動重試
+  });
+
+  it("其他的 unavailable 失敗碼，卡片文字仍是「現在無法回答」，不是忙線卡", async () => {
+    for (const code of ["timeout", "api_auth", "api_rate_limited", "api_quota_exceeded", "api_error"] as ModelFailureCode[]) {
+      const r = await run({ kind: "error", code });
+      expect(r.card.message, code).toBe("現在無法回答，請稍後再試，或直接洽系辦。");
+    }
+  });
+
   it("safety_blocked → 範圍外卡，記 safety_blocked", async () => {
     const r = await run({ kind: "error", code: "safety_blocked" });
     expect(r.card.kind).toBe("out_of_scope");

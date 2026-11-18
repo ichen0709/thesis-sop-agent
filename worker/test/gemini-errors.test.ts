@@ -72,7 +72,10 @@ describe("HTTP 失敗 → 固定代號", () => {
     [500, err("api_error"), "api_error", "500"],
     [500, err("safety"), "api_error", "500 不看安全類代碼"],
     [502, "", "api_error", "502"],
-    [503, err("service_unavailable"), "api_error", "503"],
+    [503, err("service_unavailable"), "api_overloaded", "503（服務暫時過載或故障）"],
+    [503, err("safety"), "api_overloaded", "503 只看狀態碼，error.code 寫什麼都一樣"],
+    [503, "", "api_overloaded", "503 沒有本文"],
+    [503, "不是 JSON", "api_overloaded", "503 本文不是 JSON"],
   ];
 
   for (const [status, body, expected, label] of table) {
@@ -147,5 +150,31 @@ describe("200 的回應", () => {
     expect((await run(() => json([1, 2]))).kind).toBe("malformed");
     expect((await run(() => new Response("這不是 JSON", { status: 200 }))).kind).toBe("malformed");
     expect((await run(() => new Response("", { status: 200 }))).kind).toBe("malformed");
+  });
+});
+
+describe("api_overloaded 只對應 HTTP 503", () => {
+  it("其他狀態碼都不會分到 api_overloaded（500、501、502、505、507 與各種 4xx 仍是 api_error）", () => {
+    for (const status of [400, 402, 404, 405, 409, 410, 413, 418, 422, 500, 501, 502, 505, 507, 511]) {
+      expect(classifyHttpFailure(status, JSON.stringify(err("service_unavailable"))), String(status)).not.toBe("api_overloaded");
+    }
+    for (const status of [500, 501, 502, 505, 507]) expect(classifyHttpFailure(status, ""), String(status)).toBe("api_error");
+    for (const status of [404, 402, 413, 418]) expect(classifyHttpFailure(status, ""), String(status)).toBe("api_error");
+  });
+
+  it("504 與 408 仍是 timeout；401、403 仍是 api_auth；429 的兩種仍照舊", () => {
+    expect([classifyHttpFailure(504, ""), classifyHttpFailure(408, "")]).toEqual(["timeout", "timeout"]);
+    expect([classifyHttpFailure(401, ""), classifyHttpFailure(403, "")]).toEqual(["api_auth", "api_auth"]);
+    expect(classifyHttpFailure(429, JSON.stringify(err("quota_exceeded")))).toBe("api_quota_exceeded");
+    expect(classifyHttpFailure(429, "")).toBe("api_rate_limited");
+  });
+
+  it("503 的訊息文字一個字都不讀：就算寫著 safety、quota_exceeded，仍是 api_overloaded", () => {
+    expect(classifyHttpFailure(503, JSON.stringify({ error: { code: "service_unavailable", message: "safety blocked, quota_exceeded, rate limit" } }))).toBe("api_overloaded");
+  });
+
+  it("503 一樣只送出一次請求，沒有重試", async () => {
+    const outcome = await run(() => new Response(JSON.stringify(err("service_unavailable")), { status: 503 }));
+    expect(outcome).toEqual({ kind: "error", code: "api_overloaded" });
   });
 });

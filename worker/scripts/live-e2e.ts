@@ -63,7 +63,7 @@ export const BASELINE_PROMPT_TAG = "pb3135f60";
 export const THRESHOLDS = { schema_pct: 99, verify_pct: 90, incomplete: 0 } as const;
 
 /** 這些錯誤代號代表「不是題目本身的問題」：不算完成，下次會重跑。 */
-const INFRA_CODES = new Set(["api_rate_limited", "api_quota_exceeded", "api_auth", "timeout", "api_error"]);
+const INFRA_CODES = new Set(["api_rate_limited", "api_quota_exceeded", "api_auth", "timeout", "api_error", "api_overloaded"]); // 舊進度檔裡 503 的 outcome 是 api_error，所以兩個都要認得
 /** 立刻停止的代號。 */
 const STOP_CODES = new Set(["api_rate_limited", "api_quota_exceeded", "api_auth"]);
 /** 算「網路類」的代號（連續 3 次就停止）。HTTP 503 另外計算（連續 3 次也停止）。 */

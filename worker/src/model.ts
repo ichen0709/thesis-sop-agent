@@ -29,6 +29,8 @@ export type ModelFailureCode =
   | "api_rate_limited"
   | "api_quota_exceeded"
   | "api_error"
+  /** HTTP 503：服務暫時過載或故障。卡片文字區分為「暫時忙線」，紀錄有獨立的代號，好累積真實的比例。 */
+  | "api_overloaded"
   | "safety_blocked"
   | "recitation_blocked";
 

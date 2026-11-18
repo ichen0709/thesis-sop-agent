@@ -5,7 +5,7 @@
 // 模型由外面注入（ModelClient）；這裡不知道也不關心它是真的還是測試用的。
 
 import type { AppLog, ErrorType, Step } from "./applog";
-import { type AnswerCard, type ContactBlock, type MessageCard, buildAnswerCard, cleanText, messageCard } from "./cards";
+import { type AnswerCard, type ContactBlock, type MessageCard, buildAnswerCard, cleanText, messageCard, overloadedCard } from "./cards";
 import { MIN_QUOTE_CHARS } from "./env";
 import type { ModelClient } from "./model";
 import { SYSTEM_PROMPT, StageError, buildPrompt, validateStage } from "./prompt";
@@ -99,6 +99,7 @@ export async function ask(deps: AskDeps, question: string, stage: string | null)
       note(outcome.code);
       if (outcome.code === "safety_blocked") return messageCard("out_of_scope", deps.contact);
       if (outcome.code === "recitation_blocked") return noInfo(); // 疑似照抄的攔截：不是安全問題，顯示查不到卡
+      if (outcome.code === "api_overloaded") return overloadedCard(deps.contact); // 503：暫時忙線，不自動重試
       return unavailable();
     }
     if (outcome.kind === "failed") {

@@ -2,6 +2,7 @@
 // 這就是錯誤對應表的「最後一哩」：每一列都從 Google 的回應走到學生看到的卡片。
 
 import { describe, expect, it } from "vitest";
+import { OVERLOADED_TEXT, RATE_LIMITED_TEXT, UNAVAILABLE_TEXT } from "../src/cards";
 import { createGeminiModel } from "../src/gemini-client";
 import { SYSTEM_PROMPT } from "../src/prompt";
 import { GOOD_ANSWER, ask, logRecords, makeEnv, readJson, setup } from "./handler-helpers";
@@ -72,7 +73,8 @@ describe("錯誤對應表：Google 的回應 → 學生畫面 → 紀錄代號",
     ["429 too_many_requests", () => json(err("too_many_requests"), 429), "unavailable", "api_rate_limited", "call_model"],
     ["429 quota_exceeded（每日額度）", () => json(err("quota_exceeded"), 429), "unavailable", "api_quota_exceeded", "call_model"],
     ["500", () => json(err("api_error"), 500), "unavailable", "api_error", "call_model"],
-    ["503", () => json(err("service_unavailable"), 503), "unavailable", "api_error", "call_model"],
+    ["503（暫時忙線，紀錄是獨立的代號）", () => json(err("service_unavailable"), 503), "unavailable", "api_overloaded", "call_model"],
+    ["502", () => json(err("bad_gateway"), 502), "unavailable", "api_error", "call_model"],
     ["504", () => json(err("deadline_exceeded"), 504), "unavailable", "timeout", "call_model"],
     ["網路例外", () => { throw new TypeError("fetch failed"); }, "unavailable", "api_error", "call_model"],
     ["本文超過 2 MB", () => new Response("x".repeat(2 * 1024 * 1024 + 1), { status: 200 }), "unavailable", "api_error", "call_model"],
@@ -112,5 +114,53 @@ describe("文件庫狀態先於模型", () => {
     expect(r.card.kind).toBe("no_info");
     expect(r.rec.calls).toEqual([]);
     expect(r.logs).toEqual([]);
+  });
+});
+
+describe("503：卡片文案區分「暫時忙線」，其他失敗仍是一般的「無法回答」", () => {
+  const busy = () => json(err("service_unavailable"), 503);
+
+  it("503 → 忙線卡（文字固定、附聯絡方式、類型仍是 unavailable），紀錄 api_overloaded，只送出一次請求", async () => {
+    const r = await run(busy);
+    expect(r.status).toBe(200);
+    expect(r.card.kind).toBe("unavailable");
+    expect(r.card.message).toBe("服務暫時忙線，請稍等一分鐘後再試，或直接洽系辦。");
+    expect(r.card.message).toBe(OVERLOADED_TEXT);
+    expect(r.card.contact.title).toBe("系所聯絡方式");
+    expect(codes(r)).toEqual([["api_overloaded", "call_model"]]);
+    expect(r.rec.calls).toHaveLength(1);
+  });
+
+  it("忙線卡的文字不提供應商、狀態碼、額度或技術代號", async () => {
+    const r = await run(busy);
+    for (const word of ["Google", "Gemini", "503", "額度", "api_", "overloaded", "service_unavailable", "demand"]) expect(JSON.stringify(r.card), word).not.toContain(word);
+  });
+
+  it("其他的失敗（500、502、網路例外、429）仍是原本的「現在無法回答」文字，不是忙線卡", async () => {
+    for (const responder of [() => json(err("api_error"), 500), () => json(err("bad_gateway"), 502), () => { throw new TypeError("fetch failed"); }, () => json(err("quota_exceeded"), 429)] as Responder[]) {
+      const r = await run(responder);
+      expect(r.card.message).toBe(UNAVAILABLE_TEXT);
+      expect(r.card.message).not.toBe(OVERLOADED_TEXT);
+    }
+  });
+
+  it("三種「暫時不能用」的文字各不相同：忙線、次數限制、一般無法回答", () => {
+    expect(new Set([OVERLOADED_TEXT, UNAVAILABLE_TEXT, RATE_LIMITED_TEXT]).size).toBe(3);
+  });
+
+  it("紀錄只有時間、代號、步驟；Google 的訊息（含哨兵）不會出現在畫面或紀錄", async () => {
+    const r = await run(() => json({ error: { code: "service_unavailable", message: `MARKER-BUSY-3302 ${SENTINEL}` } }, 503));
+    expect(JSON.stringify(r.card)).not.toContain("MARKER-BUSY-3302");
+    expect(r.logText).not.toContain("MARKER-BUSY-3302");
+    expect(r.logText).not.toContain(SENTINEL);
+    for (const line of r.logs) expect(Object.keys(line).sort()).toEqual(["error", "step", "time"]);
+  });
+
+  it("沒有聯絡資料時：忙線卡只有那一句", async () => {
+    const rec = new RecordingSend(busy);
+    const gemini = createGeminiModel({ apiKey: SENTINEL, model: "gemini-3.5-flash-lite", send: rec.send, timeoutMs: 2000 });
+    const { handle } = setup({ model: gemini, deps: { contact: null } });
+    const card = await readJson(await handle(ask("口試申請表要什麼時候送？", "口試前"), makeEnv()));
+    expect(card).toEqual({ kind: "unavailable", message: OVERLOADED_TEXT });
   });
 });
