@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SYSTEM_PROMPT, StageError, buildPrompt, neutralize, validateStage } from "../src/prompt";
 import { normalize } from "../src/verify";
@@ -88,5 +89,46 @@ describe("防護 3：問題與文件都不能提前關閉區塊", () => {
 
   it("中和後的文字經 NFKC 還原，不影響出處比對", () => {
     expect(normalize(neutralize("<document>"))).toBe(normalize("<document>"));
+  });
+});
+
+// 規則 5、6 的新增文字（階段 5：索引從 0 開始、直接複製）：只能新增，不能放寬「引用必須逐字」
+const BASELINE = readFileSync(new URL("../../tests/fixtures/system_prompt_baseline.txt", import.meta.url), "utf-8").replace(/\r\n/g, "\n"); // 修改之前的規則文字（Windows 上 git 可能把檔案換成 CRLF，統一成 LF）
+const ADDED_LINES = [
+  "   索引從 0 開始：第一則引用是 0，第二則是 1。只有一則引用時，cite 一律是 [0]。",
+  "   cite 不可以指向不存在的引用。",
+  "   請直接從 <document> 區塊複製整段文字，不要憑記憶重新打字，也不要替換、增減或調換任何一個字。",
+];
+// 任何一個都代表在放寬「引用必須逐字」或接受近似的引用
+const LOOSENING_WORDS = [
+  "大致", "大約", "大概", "約略", "差不多", "相近", "近似", "類似", "意思相同", "意思一樣", "同義", "換句話說",
+  "可以改寫", "可改寫", "允許改寫", "可以摘要", "可以翻譯", "不必逐字", "不需要逐字", "不用逐字", "盡量逐字", "儘量逐字",
+  "從 1 開始", "從1開始", "不必照抄", "不用照抄",
+];
+
+describe("系統規則文字：只新增、不放寬", () => {
+  it("修改前的每一行都還在、順序不變；多出來的行剛好是計畫列出的三行", () => {
+    const baseline = BASELINE.split("\n");
+    const current = SYSTEM_PROMPT.split("\n");
+    let position = 0;
+    for (const line of baseline) {
+      const index = current.indexOf(line, position);
+      expect(index, `修改前的這一行不見了或被改了：${line}`).toBeGreaterThanOrEqual(position);
+      position = index + 1;
+    }
+    const remaining = [...current];
+    for (const line of baseline) remaining.splice(remaining.indexOf(line), 1);
+    expect(remaining).toEqual(ADDED_LINES);
+  });
+
+  it("寫明索引從 0 開始、要直接複製", () => {
+    for (const line of ADDED_LINES) expect(SYSTEM_PROMPT.split("\n")).toContain(line);
+    expect(SYSTEM_PROMPT).toContain("索引從 0 開始");
+    expect(SYSTEM_PROMPT).toContain("不要憑記憶重新打字");
+  });
+
+  it("仍然要求逐字照抄，而且沒有任何放寬用語", () => {
+    expect(SYSTEM_PROMPT).toContain("citations 的 quote 必須逐字照抄文件原文，不可翻譯、改寫或摘要。");
+    for (const word of LOOSENING_WORDS) expect(SYSTEM_PROMPT, `規則文字出現放寬用語：${word}`).not.toContain(word);
   });
 });

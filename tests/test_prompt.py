@@ -1,4 +1,5 @@
 import re
+from pathlib import Path
 
 import pytest
 
@@ -108,3 +109,47 @@ def test_system_prompt_requires_whole_sentence_or_clause_quotes():
     assert "完整的一句或一個子句" in SYSTEM_PROMPT
     assert "不要在句子中間斷開" in SYSTEM_PROMPT
     assert "逐字照抄" in SYSTEM_PROMPT  # 原本的規則還在
+
+
+# --- 規則 5、6 的新增文字（階段 5：索引從 0 開始、直接複製）：只能新增，不能放寬「引用必須逐字」 ---
+
+BASELINE = Path(__file__).parent / "fixtures" / "system_prompt_baseline.txt"  # 修改之前的規則文字
+ADDED_LINES = [
+    "   索引從 0 開始：第一則引用是 0，第二則是 1。只有一則引用時，cite 一律是 [0]。",
+    "   cite 不可以指向不存在的引用。",
+    "   請直接從 <document> 區塊複製整段文字，不要憑記憶重新打字，也不要替換、增減或調換任何一個字。",
+]
+# 任何一個都代表在放寬「引用必須逐字」或接受近似的引用
+LOOSENING_WORDS = [
+    "大致", "大約", "大概", "約略", "差不多", "相近", "近似", "類似", "意思相同", "意思一樣", "同義", "換句話說",
+    "可以改寫", "可改寫", "允許改寫", "可以摘要", "可以翻譯", "不必逐字", "不需要逐字", "不用逐字", "盡量逐字", "儘量逐字",
+    "從 1 開始", "從1開始", "不必照抄", "不用照抄",
+]
+
+
+def test_system_prompt_only_adds_lines_to_the_baseline():
+    baseline = BASELINE.read_text(encoding="utf-8").split("\n")
+    current = SYSTEM_PROMPT.split("\n")
+    # 修改前的每一行都還在，而且順序不變（沒有刪、沒有改、沒有換位置）
+    position = 0
+    for line in baseline:
+        assert line in current[position:], f"修改前的這一行不見了或被改了：{line!r}"
+        position = current.index(line, position) + 1
+    # 多出來的行剛好就是計畫列出的那三行
+    remaining = list(current)
+    for line in baseline:
+        remaining.remove(line)
+    assert remaining == ADDED_LINES
+
+
+def test_system_prompt_states_index_starts_at_zero_and_copy_directly():
+    for line in ADDED_LINES:
+        assert line in SYSTEM_PROMPT.split("\n")
+    assert "索引從 0 開始" in SYSTEM_PROMPT
+    assert "不要憑記憶重新打字" in SYSTEM_PROMPT
+
+
+def test_system_prompt_still_requires_verbatim_quotes_and_does_not_loosen_it():
+    assert "citations 的 quote 必須逐字照抄文件原文，不可翻譯、改寫或摘要。" in SYSTEM_PROMPT  # 原本的規則一字不差
+    for word in LOOSENING_WORDS:
+        assert word not in SYSTEM_PROMPT, f"規則文字出現放寬用語：{word}"

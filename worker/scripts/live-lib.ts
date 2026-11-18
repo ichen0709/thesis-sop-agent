@@ -568,7 +568,7 @@ async function dispatch(step: string | undefined, deps: LiveDeps): Promise<ExitC
   const reporter = createReporter(deps.out, apiKey);
 
   if (step === undefined || !(STEPS as readonly string[]).includes(step)) {
-    reporter.report("用法", { steps: ["step1", "step2", "step3", "step4", "step5", "report"], flags: ["yes", "max", "model", "set", "pass", "already_used", "retry_503", "retry_wait", "only"] });
+    reporter.report("用法", { steps: ["step1", "step2", "step3", "step4", "step5", "report"], flags: ["yes", "max", "model", "set", "pass", "already_used", "retry_503", "retry_wait", "only", "category"] });
     return 2;
   }
   if (step === "report") {
@@ -635,13 +635,14 @@ export interface CliOptions {
   retry503: number;
   retryWait: number;
   only: string[] | undefined;
+  categories: ("A" | "B" | "C")[] | undefined;
 }
 
-const FLAGS_WITH_VALUE = ["--max", "--model", "--set", "--pass", "--already-used", "--retry-503", "--retry-wait", "--only"] as const;
+const FLAGS_WITH_VALUE = ["--max", "--model", "--set", "--pass", "--already-used", "--retry-503", "--retry-wait", "--only", "--category"] as const;
 
 /** 解析命令列。出錯時只回傳「有錯」，不回傳或印出使用者輸入的文字。 */
 export function parseCliArgs(argv: readonly string[]): { ok: true; options: CliOptions } | { ok: false } {
-  const options: CliOptions = { step: undefined, yes: false, max: 50, model: undefined, set: "main", pass: 1, alreadyUsed: 0, retry503: 0, retryWait: 30, only: undefined };
+  const options: CliOptions = { step: undefined, yes: false, max: 50, model: undefined, set: "main", pass: 1, alreadyUsed: 0, retry503: 0, retryWait: 30, only: undefined, categories: undefined };
   const list = [...argv];
   while (list.length > 0) {
     const arg = list.shift()!;
@@ -679,6 +680,12 @@ export function parseCliArgs(argv: readonly string[]): { ok: true; options: CliO
       const ids = value.split(",");
       if (ids.length < 1 || ids.length > 10 || ids.some((id) => !/^[a-z][a-z0-9_]{0,30}$/.test(id) || questionById(id) === undefined) || new Set(ids).size !== ids.length) return { ok: false };
       options.only = ids;
+    } else if (name === "--category") {
+      // A、B、C，或逗號分隔（例如 B,C）；不重複；不能和 --only 一起用
+      const parts = value.split(",");
+      const valid = parts.length >= 1 && parts.length <= 3 && parts.every((c) => c === "A" || c === "B" || c === "C") && new Set(parts).size === parts.length;
+      if (!valid) return { ok: false };
+      options.categories = parts as ("A" | "B" | "C")[];
     } else if (name === "--set") {
       if (value !== "main" && value !== "compare") return { ok: false };
       options.set = value;
@@ -687,6 +694,7 @@ export function parseCliArgs(argv: readonly string[]): { ok: true; options: CliO
       options.model = value;
     }
   }
+  if (options.only !== undefined && options.categories !== undefined) return { ok: false };
   return { ok: true, options };
 }
 
@@ -705,7 +713,7 @@ export interface CliBase {
 export async function runCli(argv: readonly string[], base: CliBase): Promise<ExitCode> {
   const parsed = parseCliArgs(argv);
   if (!parsed.ok) {
-    createReporter(base.out).report("用法", { error: "bad_arguments", steps: ["step1", "step2", "step3", "step4", "step5", "report"], flags: ["yes", "max", "model", "set", "pass", "already_used", "retry_503", "retry_wait", "only"] });
+    createReporter(base.out).report("用法", { error: "bad_arguments", steps: ["step1", "step2", "step3", "step4", "step5", "report"], flags: ["yes", "max", "model", "set", "pass", "already_used", "retry_503", "retry_wait", "only", "category"] });
     return 2;
   }
   const { options } = parsed;
@@ -717,6 +725,6 @@ export async function runCli(argv: readonly string[], base: CliBase): Promise<Ex
     yes: options.yes,
     makeSignal: base.makeSignal,
     timers: base.timers,
-    e2e: { clock: base.clock, wait: base.wait, max: options.max, model: options.model, set: options.set, pass: options.pass, alreadyUsed: options.alreadyUsed, retry503: options.retry503, retryWaitSeconds: options.retryWait, only: options.only },
+    e2e: { clock: base.clock, wait: base.wait, max: options.max, model: options.model, set: options.set, pass: options.pass, alreadyUsed: options.alreadyUsed, retry503: options.retry503, retryWaitSeconds: options.retryWait, only: options.only, categories: options.categories },
   });
 }

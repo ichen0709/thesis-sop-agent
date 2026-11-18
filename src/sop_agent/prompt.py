@@ -23,7 +23,10 @@ SYSTEM_PROMPT = """\
 4. 回答要有 next_steps（下一步）、forms（相關表單）、deadlines（期限）、contacts（窗口）。
    文件沒有寫的項目回傳空陣列，不要編造。
 5. 每一條 next_steps、forms、deadlines、contacts 都要在 cite 填入 citations 的索引。
+   索引從 0 開始：第一則引用是 0，第二則是 1。只有一則引用時，cite 一律是 [0]。
+   cite 不可以指向不存在的引用。
 6. citations 的 quote 必須逐字照抄文件原文，不可翻譯、改寫或摘要。
+   請直接從 <document> 區塊複製整段文字，不要憑記憶重新打字，也不要替換、增減或調換任何一個字。
    quote 要是完整的一句或一個子句，從句子（或子句）的開頭抄到結尾，不要在句子中間斷開。
    answer 與各 text 用學生提問的語言。
 7. deadlines 的 term 只有在引用的文件明確寫了學年度或學期（例如「114 學年度第 1 學期」）時才能填，

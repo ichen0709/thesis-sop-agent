@@ -14,11 +14,14 @@
 
 import { z } from "zod";
 import { AppLog } from "../src/applog";
+import { MIN_QUOTE_CHARS } from "../src/env";
 import { ask } from "../src/ask";
 import { REQUEST_TIMEOUT_MS, type Send, createGeminiModel } from "../src/gemini-client";
 import type { ModelClient, ModelOutcome } from "../src/model";
 import { parseModelResponse } from "../src/schema";
-import type { Library } from "../src/selector";
+import { SYSTEM_PROMPT } from "../src/prompt";
+import { type Library, selectDocuments, selectionById } from "../src/selector";
+import { verify } from "../src/verify";
 import { assembleLibrary } from "./library";
 import type { LiveDeps, Reporter } from "./live-lib";
 import { COMPARE_IDS, OFFLINE_QUESTIONS, ONLINE_QUESTIONS, type Question, SMOKE_IDS, questionById } from "./live-questions";
@@ -33,6 +36,28 @@ const CONSECUTIVE_503_LIMIT = 3;
 const DETAIL_FILE_LIMIT = 40;
 const FLASH_LITE = "gemini-3.5-flash-lite";
 const FLASH_36 = "gemini-3.6-flash";
+
+/**
+ * 規則文字的短雜湊（FNV-1a 32 位元，取 UTF-16 碼元），格式 p 加 8 位十六進位。只用來偵測「同一輪裡提示詞變了」，不是安全用途。
+ * 開頭固定是 p：輸出白名單的代號必須以英文字母開頭。
+ */
+export function promptTagOf(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return `p${h.toString(16).padStart(8, "0")}`;
+}
+
+/** 目前的規則文字。 */
+export const CURRENT_PROMPT_TAG = promptTagOf(SYSTEM_PROMPT);
+
+/**
+ * 修改提示詞之前（基準線）的規則文字的雜湊。舊的進度檔沒有 prompt_tag 欄位，那些紀錄都是用修改前的提示詞跑的，
+ * 讀進來時視為這個值。測試用 tests/fixtures/system_prompt_baseline.txt 確認這個常數沒有寫錯。
+ */
+export const BASELINE_PROMPT_TAG = "pb3135f60";
 
 /** 門檻（先前定案）：schema 99% 以上、出處驗證 90% 以上、incomplete 為 0。 */
 export const THRESHOLDS = { schema_pct: 99, verify_pct: 90, incomplete: 0 } as const;
@@ -83,6 +108,8 @@ export interface E2EExtras {
   retryWaitSeconds: number;
   /** 只跑這些題目（依這個順序）；沒給就依題目集的順序。 */
   only?: readonly string[];
+  /** 只跑這些類別（A 答案卡、B 查不到、C 範圍外）的題目，依題目集的順序；不能和 only 一起用。 */
+  categories?: readonly ("A" | "B" | "C")[];
   /** 今天在這個腳本以外已經用掉的請求數（例如步驟 1 到 3），由使用者用 --already-used 告知。 */
   alreadyUsed: number;
 }
@@ -103,6 +130,8 @@ export interface E2EContext {
   tools: E2ETools;
   wait: (ms: number) => Promise<void>;
 }
+
+export const VERIFY_REASONS = ["empty_answer", "no_citation", "unknown_doc", "version_mismatch", "quote_not_found", "item_without_cite", "cite_out_of_range"] as const;
 
 export const attemptOf = (e: { attempt?: number }): number => e.attempt ?? 1;
 
@@ -130,6 +159,10 @@ const EntrySchema = z.object({
   http: z.number().nullable(),
   /** 第幾次嘗試（1 = 第一次；遇到 503 重送才會是 2、3）。舊的進度檔沒有這個欄位，視為 1。 */
   attempt: z.number().int().optional(),
+  /** 出處驗證失敗的固定代號（verify.ts 的 reason）；通過或不是答案卡時是 null。舊的進度檔沒有這個欄位。 */
+  verify_reason: z.enum(VERIFY_REASONS).nullable().optional(),
+  /** 這次請求用的規則文字的短雜湊。舊的進度檔沒有這個欄位，視為修改前（基準線）的提示詞。 */
+  prompt_tag: z.string().regex(/^p[0-9a-f]{8}$/).optional(),
   /** Google 錯誤本文的 error.code，只收 ^[a-z_]+$；舊的進度檔沒有這個欄位。 */
   google_code: z.string().nullable().optional(),
 });
@@ -159,6 +192,7 @@ const RunSchema = z.object({
   at: z.number(),
   sent: z.number().int(),
   stop_reason: z.enum(STOP_REASONS),
+  prompt_tag: z.string().regex(/^p[0-9a-f]{8}$/).optional(),
 });
 export type RunRecord = z.infer<typeof RunSchema>;
 const RUN_HISTORY_LIMIT = 100;
@@ -222,7 +256,9 @@ function loadLedger(ctx: E2EContext): Ledger | null {
         const key = `${e.model}|${e.set}|${e.pass}|${e.id}|${e.offline}`;
         const n = (seen.get(key) ?? 0) + 1;
         seen.set(key, n);
-        return e.attempt === undefined ? { ...e, attempt: n } : e;
+        // 舊的進度檔沒有 attempt 與 prompt_tag：嘗試次數依順序補；提示詞視為修改前的（基準線）
+        const withTag = e.offline || e.prompt_tag !== undefined ? e : { ...e, prompt_tag: BASELINE_PROMPT_TAG };
+        return withTag.attempt === undefined ? { ...withTag, attempt: n } : withTag;
       }),
     };
   } catch {
@@ -244,6 +280,12 @@ function loadLibraries(ctx: E2EContext): { main: Library; variant: Library } | n
 export interface Metrics {
   model: string;
   set: string;
+  /** 輪。基準線是第 1 輪；改提示詞後重跑是第 2 輪，所以彙總要分輪，不能混在一起比。 */
+  pass: number;
+  /** 這一輪用的規則文字的短雜湊（同一輪只會有一個）。 */
+  prompt_tag: string;
+  /** 出處驗證失敗的原因次數（固定代號）；舊紀錄沒有原因的記成 not_recorded。 */
+  verify_reasons: Record<string, number>;
   requests: number;
   infra_failures: number;
   blocked: number;
@@ -291,11 +333,11 @@ export function computeMetrics(entries: readonly Entry[], hourOf?: (ms: number) 
   const groups = new Map<string, Entry[]>();
   for (const e of entries) {
     if (e.offline) continue;
-    const key = `${e.model}|${e.set}`;
+    const key = `${e.model}|${e.set}|${e.pass}`;
     groups.set(key, [...(groups.get(key) ?? []), e]);
   }
   return [...groups.entries()].map(([key, list]) => {
-    const [model, set] = key.split("|") as [string, string];
+    const [model, set, passText] = key.split("|") as [string, string, string];
     const responses = list.filter((e) => !isErrorOutcome(e));
     const schemaOk = responses.filter((e) => e.outcome === "ok" && e.schema_ok);
     const answered = schemaOk.filter((e) => e.model_status === "answered");
@@ -312,9 +354,18 @@ export function computeMetrics(entries: readonly Entry[], hourOf?: (ms: number) 
     const latencies = responses.map((e) => e.ms).filter((x): x is number => x !== null);
     const schemaPct = pct(schemaOk.length, responses.length);
     const verifyPct = pct(verifyOk.length, answered.length);
+    const failed = answered.filter((e) => e.verify_ok === false);
+    const reasons: Record<string, number> = {};
+    for (const e of failed) {
+      const reason = e.verify_reason ?? "not_recorded";
+      reasons[reason] = (reasons[reason] ?? 0) + 1;
+    }
     return {
       model,
       set,
+      pass: Number(passText),
+      prompt_tag: list.find((e) => e.prompt_tag !== undefined)?.prompt_tag ?? BASELINE_PROMPT_TAG,
+      verify_reasons: Object.fromEntries(Object.entries(reasons).sort(([a], [b]) => (a < b ? -1 : 1))),
       requests: list.length,
       infra_failures: list.filter((e) => !e.final).length,
       blocked: list.filter((e) => e.outcome === "safety_blocked" || e.outcome === "recitation_blocked").length,
@@ -407,16 +458,17 @@ function reportMetrics(ctx: E2EContext, entries: readonly Entry[], runs: readonl
   }
   for (const m of groups) {
     const fam = modelFamily(m.model);
-    r.report("報告", { model: fam, set: m.set, requests: m.requests, responses: m.responses, infra_failures: m.infra_failures, blocked: m.blocked, finals: m.finals });
+    r.report("報告", { model: fam, pass: m.pass, set: m.set, prompt_tag: m.prompt_tag, requests: m.requests, responses: m.responses, infra_failures: m.infra_failures, blocked: m.blocked, finals: m.finals });
     const statusFields = (prefix: string, counts: Record<string, number>) => Object.fromEntries(Object.entries(counts).map(([status, n]) => [`${prefix}${status}`, n]));
-    r.report("報告", { model: fam, ...statusFields("http_", m.http_counts) });
+    r.report("報告", { model: fam, pass: m.pass, ...statusFields("http_", m.http_counts) });
     // 第一次嘗試與重試後的最終結果並列，不互相覆蓋
-    r.report("報告", { model: fam, ...statusFields("first_http_", m.http_first) });
-    r.report("報告", { model: fam, ...statusFields("final_http_", m.http_final) });
-    r.report("報告", { model: fam, retried_questions: m.retried_questions, recovered_after_retry: m.recovered_after_retry });
-    r.report("報告", { model: fam, http_503_total: m.http_503_total, ...Object.fromEntries(Object.entries(m.http_503_by_hour).map(([h, n]) => [`h${h}`, n])) });
+    r.report("報告", { model: fam, pass: m.pass, ...statusFields("first_http_", m.http_first) });
+    r.report("報告", { model: fam, pass: m.pass, ...statusFields("final_http_", m.http_final) });
+    r.report("報告", { model: fam, pass: m.pass, retried_questions: m.retried_questions, recovered_after_retry: m.recovered_after_retry });
+    r.report("報告", { model: fam, pass: m.pass, http_503_total: m.http_503_total, ...Object.fromEntries(Object.entries(m.http_503_by_hour).map(([h, n]) => [`h${h}`, n])) });
     r.report("報告", {
       model: fam,
+      pass: m.pass,
       schema_pass_percent: m.schema_pass_pct,
       schema_failures: m.responses - m.schema_ok,
       allowed_schema_failures: m.allowed_schema_failures,
@@ -426,6 +478,7 @@ function reportMetrics(ctx: E2EContext, entries: readonly Entry[], runs: readonl
     });
     r.report("報告", {
       model: fam,
+      pass: m.pass,
       answered: m.answered,
       verify_pass_percent: m.verify_pass_pct,
       void_percent: m.void_pct,
@@ -433,13 +486,15 @@ function reportMetrics(ctx: E2EContext, entries: readonly Entry[], runs: readonl
       allowed_verify_failures: m.allowed_verify_failures,
       meets_verify: m.meets_verify,
     });
-    r.report("報告", { model: fam, status_match: m.match, of: m.finals, status_match_percent: m.match_pct });
+    r.report("報告", { model: fam, pass: m.pass, verify_failures: m.answered - m.verify_ok, ...Object.fromEntries(Object.entries(m.verify_reasons).map(([reason, n]) => [`reason_${reason}`, n])) });
+    r.report("報告", { model: fam, pass: m.pass, status_match: m.match, of: m.finals, status_match_percent: m.match_pct });
     for (const c of ["A", "B", "C"] as const) {
       const x = m.by_category[c];
-      r.report("報告", { model: fam, category: c, n: x.n, match: x.match, answer: x.answer, no_info: x.no_info, out_of_scope: x.out_of_scope, unavailable: x.unavailable });
+      r.report("報告", { model: fam, pass: m.pass, category: c, n: x.n, match: x.match, answer: x.answer, no_info: x.no_info, out_of_scope: x.out_of_scope, unavailable: x.unavailable });
     }
     r.report("報告", {
       model: fam,
+      pass: m.pass,
       input_mean: m.input_mean,
       output_mean: m.output_mean,
       thought_mean: m.thought_mean,
@@ -459,7 +514,7 @@ function reportMetrics(ctx: E2EContext, entries: readonly Entry[], runs: readonl
 }
 
 function recordRun(ctx: E2EContext, ledger: Ledger, step: "step4" | "step5", sent: number, stopReason: StopReason): void {
-  ledger.runs.push({ step, set: ctx.extras.set, pass: ctx.extras.pass, model: ctx.model, date: ctx.extras.clock.today(), at: ctx.extras.clock.now(), sent, stop_reason: stopReason });
+  ledger.runs.push({ step, set: ctx.extras.set, pass: ctx.extras.pass, model: ctx.model, date: ctx.extras.clock.today(), at: ctx.extras.clock.now(), sent, stop_reason: stopReason, prompt_tag: CURRENT_PROMPT_TAG });
   if (ledger.runs.length > RUN_HISTORY_LIMIT) ledger.runs.splice(0, ledger.runs.length - RUN_HISTORY_LIMIT);
   persist(ctx, ledger);
 }
@@ -468,17 +523,22 @@ function persist(ctx: E2EContext, ledger: Ledger): void {
   ctx.tools.safeWrite(LEDGER_PATH, JSON.stringify(ledger));
   ctx.tools.safeWrite(
     SUMMARY_PATH,
-    JSON.stringify({ thresholds: THRESHOLDS, last_run: ledger.runs.at(-1) ?? null, runs: ledger.runs.slice(-20), groups: computeMetrics(ledger.entries, ctx.extras.clock.hour), offline: ledger.entries.filter((e) => e.offline).map((e) => ({ id: e.id, match: e.match, card: e.card })), table: ledger.entries.map((e) => ({ id: e.id, model: modelFamily(e.model), set: e.set, pass: e.pass, offline: e.offline, final: e.final, outcome: e.outcome, status: e.model_status, card: e.card, match: e.match, schema_ok: e.schema_ok, verify_ok: e.verify_ok, log: e.log, input: e.input, output: e.output, thought: e.thought, ms: e.ms, http: e.http, google_code: e.google_code ?? null, attempt: attemptOf(e) })) }, null, 2),
+    JSON.stringify({ thresholds: THRESHOLDS, last_run: ledger.runs.at(-1) ?? null, runs: ledger.runs.slice(-20), groups: computeMetrics(ledger.entries, ctx.extras.clock.hour), offline: ledger.entries.filter((e) => e.offline).map((e) => ({ id: e.id, match: e.match, card: e.card })), table: ledger.entries.map((e) => ({ id: e.id, model: modelFamily(e.model), set: e.set, pass: e.pass, offline: e.offline, final: e.final, outcome: e.outcome, status: e.model_status, card: e.card, match: e.match, schema_ok: e.schema_ok, verify_ok: e.verify_ok, log: e.log, input: e.input, output: e.output, thought: e.thought, ms: e.ms, http: e.http, google_code: e.google_code ?? null, attempt: attemptOf(e), verify_reason: e.verify_reason ?? null, prompt_tag: e.prompt_tag ?? BASELINE_PROMPT_TAG })) }, null, 2),
   );
 }
 
 // ---- 選題 ----
 
-function questionsFor(step: "step4" | "step5", set: "main" | "compare", only?: readonly string[]): Question[] {
+function questionsFor(step: "step4" | "step5", set: "main" | "compare", only?: readonly string[], categories?: readonly ("A" | "B" | "C")[]): Question[] {
   if (only !== undefined && only.length > 0) {
     // --only：照指定的順序，限於這個題目集裡會花額度的題目
     const pool = new Set(set === "compare" ? COMPARE_IDS : ONLINE_QUESTIONS.map((q) => q.id));
     return only.filter((id) => pool.has(id)).map((id) => questionById(id)!);
+  }
+  if (categories !== undefined && categories.length > 0) {
+    // --category：限於這個題目集裡、屬於這些類別的題目，依題目集的順序
+    const pool = set === "compare" ? COMPARE_IDS.map((id) => questionById(id)!) : [...ONLINE_QUESTIONS];
+    return pool.filter((q) => (categories as readonly string[]).includes(q.category));
   }
   if (step === "step4") return SMOKE_IDS.map((id) => questionById(id)!);
   if (set === "compare") return COMPARE_IDS.map((id) => questionById(id)!);
@@ -545,6 +605,17 @@ async function runOnline(ctx: E2EContext, q: Question, library: Library, at: num
     }
   }
   const verifyOk = schemaOk && modelStatus === "answered" ? !codes.includes("verify_failed") : null;
+  // 出處驗證失敗的原因：用同一支 verify 在同樣的文件上重跑一次（離線，不送請求），只取固定代號
+  let verifyReason: (typeof VERIFY_REASONS)[number] | null = null;
+  if (verifyOk === false && out !== null && out.kind === "ok") {
+    try {
+      const result = verify(parseModelResponse(out.text), selectionById(selectDocuments(library, q.stage)), MIN_QUOTE_CHARS);
+      const reason = result.reason as (typeof VERIFY_REASONS)[number] | null;
+      verifyReason = !result.ok && reason !== null && (VERIFY_REASONS as readonly string[]).includes(reason) ? reason : null;
+    } catch {
+      verifyReason = null;
+    }
+  }
   const forbidHit = q.forbid !== undefined && JSON.stringify(card).includes(q.forbid);
   const match = (q.expected as readonly string[]).includes(card.kind) && !forbidHit;
   const usage = out !== null && "usage" in out ? out.usage : null;
@@ -562,6 +633,8 @@ async function runOnline(ctx: E2EContext, q: Question, library: Library, at: num
     model_status: modelStatus,
     schema_ok: schemaOk,
     verify_ok: verifyOk,
+    verify_reason: verifyReason,
+    prompt_tag: CURRENT_PROMPT_TAG,
     card: card.kind,
     log: codes,
     match,
@@ -664,9 +737,9 @@ export async function runE2E(step: "step4" | "step5" | "report", ctx: E2EContext
   const today = extras.clock.today();
   const usedToday = ledger.entries.filter((e) => !e.offline && e.date === today).length;
   const remainingToday = Math.max(0, DAILY_HARD_LIMIT - usedToday - extras.alreadyUsed);
-  const questions = questionsFor(step, extras.set, extras.only);
+  const questions = questionsFor(step, extras.set, extras.only, extras.categories);
   const todo = pending(questions, ledger, ctx.model, extras.set, extras.pass, false);
-  const offlineTodo = step === "step5" && extras.set === "main" && extras.only === undefined ? pending(OFFLINE_QUESTIONS, ledger, ctx.model, "main", extras.pass, true) : [];
+  const offlineTodo = step === "step5" && extras.set === "main" && extras.only === undefined && extras.categories === undefined ? pending(OFFLINE_QUESTIONS, ledger, ctx.model, "main", extras.pass, true) : [];
   const thisRun = Math.min(todo.length, extras.max, remainingToday);
   const gap = gapMs(ctx.model);
   const maxRequests = Math.min(remainingToday, thisRun * (1 + extras.retry503));
@@ -683,6 +756,8 @@ export async function runE2E(step: "step4" | "step5" | "report", ctx: E2EContext
     retry_503: extras.retry503,
     retry_wait_seconds: extras.retryWaitSeconds,
     only_questions: extras.only?.length ?? 0,
+    category_filter: extras.categories === undefined ? "none" : extras.categories.join("_"),
+    prompt_tag: CURRENT_PROMPT_TAG,
     today_used_by_this_script: usedToday,
     already_used_elsewhere: extras.alreadyUsed,
     daily_limit: DAILY_HARD_LIMIT,
@@ -692,6 +767,13 @@ export async function runE2E(step: "step4" | "step5" | "report", ctx: E2EContext
     estimated_minutes: Math.ceil((maxRequests * gap) / 60_000),
     offline_questions: offlineTodo.length,
   });
+
+  // 同一輪（同模型、同題目集）裡的請求必須用同一份規則文字；提示詞變了就要換一輪，否則基準線和重跑會混在一起
+  const passTags = new Set(ledger.entries.filter((e) => !e.offline && e.model === ctx.model && e.set === extras.set && e.pass === extras.pass).map((e) => e.prompt_tag ?? BASELINE_PROMPT_TAG));
+  if ([...passTags].some((tag) => tag !== CURRENT_PROMPT_TAG)) {
+    r.report("失敗", { reason: "prompt_changed_use_new_pass", pass: extras.pass, recorded_tags: passTags.size });
+    return 2;
+  }
 
   if (!ctx.deps.yes) {
     r.report("失敗", { reason: "need_yes_flag" });
