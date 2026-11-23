@@ -18,6 +18,7 @@
 ### Worker 版（本 branch）
 
 - Node.js 與 npm；在 `worker/` 資料夾執行 `npm install`（相依套件版本固定）。
+- 每日計數的鹽值 `DAILY_COUNTER_SALT`：同樣由你自己填進 `worker/.dev.vars`（至少 16 個字元的隨機字串，不要用真實密碼）。沒填時，`npm run dev` 的每次提問都會回「現在無法回答」（紀錄 `config_missing`）；`npm run dev:demo` 有自己的假鹽值，不需要填。
 - Gemini API 金鑰：由你自己填進 `worker/.dev.vars`（被 git 忽略；範本 `worker/.dev.vars.example` 只有變數名稱，沒有值）。**不要把金鑰貼進對話、commit 或任何文件。**
 - Windows PowerShell 擋 `npm.ps1`、`npx.ps1` 時，改用 `npm.cmd`、`npx.cmd`。
 
@@ -55,7 +56,7 @@ Node 只是開發用工具；沒有安裝 Node 時這幾個測試會被略過，
 在 `worker/` 資料夾：
 
 ```text
-npm run dev:demo      # 假模型與假文件庫，不花額度、不需要金鑰
+npm run dev:demo      # 假模型與假文件庫，不花額度、不需要金鑰（每日上限放寬）
 npm run dev           # 真的呼叫 Google Gemini，會用掉免費額度，需要先填 worker/.dev.vars
 ```
 
@@ -208,7 +209,7 @@ uv run python -m sop_agent.library
 
 | 防護 | 檔案 |
 |---|---|
-| 1 暫存資料夾（沒有檔案系統與子行程，對應「每個請求獨立、不保存狀態」與「不公開文件進不了包」） | `worker/src/index.ts`、`worker/scripts/library.ts`、`worker/scripts/build-library.ts`（兩區） |
+| 1 暫存資料夾（沒有檔案系統與子行程，對應「每個請求獨立、問題與回答不保存」、「不公開文件進不了包」，以及「每日計數只存雜湊、次數、日期」） | `worker/src/index.ts`、`worker/src/daily-count.ts`、`worker/scripts/library.ts`、`worker/scripts/build-library.ts`（兩區） |
 | 2 權限限制（請求只有固定欄位、沒有任何工具；金鑰只在一處讀取） | `worker/src/gemini-client.ts`、`worker/src/gemini-env.ts` |
 | 3 問題當資料 | `worker/src/prompt.ts`、`worker/src/ask.ts` |
 | 4 輸出檢查 | `worker/src/schema.ts`、`worker/src/verify.ts`、`worker/src/gemini-client.ts`、`worker/src/ask.ts` |

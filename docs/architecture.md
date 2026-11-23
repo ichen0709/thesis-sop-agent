@@ -103,7 +103,7 @@ flowchart LR
 6. **模型端失敗轉成固定代號**：HTTP 503 → 「服務暫時忙線」卡；安全過濾 → 範圍外卡；`recitation` → 查不到卡；429、401／403、其他 5xx、逾時 → 「現在無法回答」。完整對應表見 `docs/cloudflare-plan.md` 第 5 節。
 7. **解析與出處驗證**：同本機版。格式不對或驗證沒過，走「文件中沒有這項資訊」卡。
 8. **瀏覽器顯示**：全部用 `textContent` 寫入，不解析 HTML、不轉 Markdown。
-9. 沒有暫存資料夾要清理，也不保存任何東西（沒有資料庫、KV、檔案）。
+9. 沒有暫存資料夾要清理；問題與回答不保存（沒有資料庫、KV、檔案）。唯一保存的是每日計數（Durable Object）：只有信箱的 HMAC 雜湊、次數、日期，兩天後刪除（見下方「Worker 版的每日次數上限」與 `docs/data-handling.md` 第 5 節）。
 
 ### 本機版（main）
 
@@ -245,6 +245,8 @@ claude -p
 2. **出現在該條目 `cite` 所指文件的內文裡：** 比對前兩邊都先標準化（和片段比對同一套：NFKC、刪空白），只看這個條目引用的文件，別份文件裡有不算。沒過的記為 `term_not_in_document`。
 
 沒過時**只把該條目的 term 當成沒有**：畫面上省略「適用」那一段，期限本身、版本日期、回答、出處都照常顯示，不會變成查不到卡。term 是 `null` 或空白視為沒有 term，不算錯誤，不記錄。紀錄檔只記固定代號 `term_not_a_semester` 或 `term_not_in_document`（步驟 `verify`），每個被拿掉的 term 記一次，**不記 term 的內容**。
+
+**Worker 版的每日次數上限**（`worker/src/daily-count.ts`）：每人每日 30 次、全站每日 200 次，日界線是台灣時間（UTC+8）。順序是每分鐘限流 → 輸入驗證 → 每日計數 → 呼叫模型；被分鐘限流擋下或輸入不合格的請求不扣次數，模型失敗（含 503）仍算一次。計數存在 Durable Object（SQLite），只存信箱的 HMAC-SHA256 雜湊、次數、日期，兩天後刪除。達上限顯示 unavailable 卡，文字為「今天的提問次數已用完，請明天再試，或直接洽系辦。」，附聯絡方式。細節、數字的理由與 workers.dev＋Access 的做法見 `docs/cloudflare-plan.md` 17.13。
 
 **Worker 版另有回答內容限制**（出處驗證之後）：回答太長（answer 400 字、項目 200 字，暫定）、含程式碼區塊、含不在引用文件或聯絡資料裡的網址（只偵測 `http(s)://` 與 `www.`），任一項都改顯示查不到卡。細節與已知限制見 `docs/cloudflare-plan.md` 17.12。
 
@@ -420,18 +422,20 @@ log = "logs/app.log"
 
 | 名稱 | 說明 | 目前的值 |
 |---|---|---|
-| `ALLOWED_HOSTS` | 允許的 `Host` | 本機開發值 `localhost:8787,127.0.0.1:8787`；部署時換成實際網域（階段 7） |
+| `ALLOWED_HOSTS` | 允許的 `Host` | 本機開發值 `localhost:8787,127.0.0.1:8787`；部署時換成實際主機名稱（沒有自訂網域時是 `<Worker 名稱>.<帳號子網域>.workers.dev`，不含 `https://`、不含埠號；做法見 `docs/cloudflare-plan.md` 17.13）（階段 7） |
 | `ACCESS_TEAM_DOMAIN`、`ACCESS_AUD` | Cloudflare Access 的團隊網域與 AUD | 空字串；沒填、或格式不對，一律 403 並記 `config_missing` |
 | `MAX_QUESTION_CHARS` | 問題字數上限 | 500 |
 | `MAX_BODY_BYTES` | 請求本文上限（位元組） | 8192 |
 | `GEMINI_MODEL` | 模型名稱 | `gemini-3.5-flash-lite` |
-| `USER_LIMITER`、`GLOBAL_LIMITER` | 次數限制 | 每位使用者 3 次／60 秒；全站 8 次／60 秒 |
+| `USER_LIMITER`、`GLOBAL_LIMITER` | 每分鐘次數限制 | 每位使用者 3 次／60 秒；全站 8 次／60 秒 |
+| `DAILY_COUNTER`（Durable Object binding，類別 `DailyCounter`，SQLite） | 每日次數上限 | 每人每日 30 次、全站每日 200 次，寫成程式常數（`worker/src/daily-count.ts`），不在 `vars`；日界線是台灣時間 |
+| `DAILY_COUNTER_SALT`（secret，不在 `vars`） | 每日計數的雜湊鹽值 | 至少 16 字元；本機放 `worker/.dev.vars`，部署放 Cloudflare Worker secret；由使用者自己填；沒設就拒絕並記 `config_missing` |
 | `observability` | Workers Logs | 關閉 |
 | `GEMINI_API_KEY`（secret，不在 `vars`） | Gemini API 金鑰 | 本機放 `worker/.dev.vars`（被 git 忽略）；部署放 Cloudflare Worker secret；都由使用者自己填，`.dev.vars.example` 只有變數名稱 |
 
 **紀錄**（`worker/src/applog.ts`）：只記三樣，由注入的函式輸出（Worker 內是 `console.log`）：時間、錯誤代號、失敗的步驟。
 
-- 代號（固定列舉）：`timeout`、`bad_format`、`verify_failed`、`library_empty`、`bad_origin`、`over_budget`、`internal_error`、`term_not_in_document`、`term_not_a_semester`、`api_auth`、`api_rate_limited`、`api_quota_exceeded`、`api_error`、`api_overloaded`（HTTP 503）、`safety_blocked`、`recitation_blocked`、`max_tokens`、`rate_limited`、`access_denied`、`access_unavailable`、`config_missing`、`content_too_long`、`content_has_code`、`content_url_rejected`（Worker 版的回答內容限制，見 `docs/cloudflare-plan.md` 17.12）。
+- 代號（固定列舉）：`timeout`、`bad_format`、`verify_failed`、`library_empty`、`bad_origin`、`over_budget`、`internal_error`、`term_not_in_document`、`term_not_a_semester`、`api_auth`、`api_rate_limited`、`api_quota_exceeded`、`api_error`、`api_overloaded`（HTTP 503）、`safety_blocked`、`recitation_blocked`、`max_tokens`、`rate_limited`、`access_denied`、`access_unavailable`、`config_missing`、`content_too_long`、`content_has_code`、`content_url_rejected`（Worker 版的回答內容限制，見 `docs/cloudflare-plan.md` 17.12）、`daily_limit_user`、`daily_limit_global`（每日次數上限，見 17.13）。
 - 步驟：`select_docs`、`call_model`、`parse`、`verify`、`request_check`、`access_check`、`rate_limit`。
 - **不記**：問題、階段、回答、設定值、信箱、IP、`Host`／`Origin` 的值、例外與 Google 的錯誤訊息、金鑰。紀錄函式只接受固定代號。
 
@@ -482,7 +486,7 @@ log = "logs/app.log"
 
 | 防護 | Worker 版的做法 | 位置 | 主要測試 |
 |---|---|---|---|
-| 1 暫存資料夾 | Worker 沒有檔案系統與子行程；每個請求獨立處理，不保存任何狀態（沒有 KV、D1、R2）；文件庫是打包進去的唯讀資料；不公開文件在打包時就被排除 | `worker/src/index.ts`（不保存狀態）、`worker/scripts/library.ts` 與 `worker/scripts/build-library.ts`（不公開文件不進包、路徑保護、自我檢查） | `bundle-dry-run`、`bundle-production`、`build-library` |
+| 1 暫存資料夾 | Worker 沒有檔案系統與子行程；每個請求獨立處理，問題與回答不保存（沒有 KV、D1、R2）；唯一保存的是每日計數（Durable Object，只存雜湊、次數、日期，兩天後刪除）；文件庫是打包進去的唯讀資料；不公開文件在打包時就被排除 | `worker/src/index.ts`（不保存問題與回答）、`worker/src/daily-count.ts`（每日計數只存雜湊、次數、日期）、`worker/scripts/library.ts` 與 `worker/scripts/build-library.ts`（不公開文件不進包、路徑保護、自我檢查） | `bundle-dry-run`、`bundle-production`、`build-library` |
 | 2 權限限制 | 送給 Gemini 的請求只有固定的六個欄位，沒有任何工具（搜尋、程式執行、函式、檔案）；金鑰只放標頭，整個專案只有一處讀金鑰 | `worker/src/gemini-client.ts`（`buildRequestBody`、`buildRequestHeaders`）、`worker/src/gemini-env.ts`（`modelFromEnv`） | `gemini-request`、`gemini-env`、`isolation`、`no-fake-switch` |
 | 3 問題當資料 | 與本機版相同（標記區塊、中和結束標記、階段白名單） | `worker/src/prompt.ts`、`worker/src/ask.ts` | `prompt`、`ask-vectors`（共用向量） |
 | 4 輸出檢查 | 格式（zod）、出處驗證、模型端失敗轉固定代號；沒過改成查不到卡 | `schema.ts`、`verify.ts`、`gemini-client.ts`、`ask.ts` | `schema`、`verify`、`gemini-errors`、`ask-pipeline` |
@@ -519,7 +523,7 @@ log = "logs/app.log"
 
 - 本機版（main）：不上線，不綁定 `127.0.0.1` 以外的位址，不做帳號、登入、權限。Worker 版：目前不公開，登入由 Cloudflare Access 的名單負責（我們不做自己的帳號系統）。
 - 不用 Discord。本機版不用 API 金鑰；Worker 版需要 Gemini API 金鑰（老師的要求），金鑰只放 `worker/.dev.vars`（被 git 忽略）與 Cloudflare Worker 的 secret，不啟用付費帳單。
-- 不儲存學生的問題、階段或任何個人資料；重新整理就清空。（Worker 版會把問題送到 Google Gemini 處理，資料處理見 `docs/data-handling.md`；我們自己不保存。）
+- 不儲存學生的問題、階段或任何個人資料；重新整理就清空。（Worker 版會把問題送到 Google Gemini 處理，資料處理見 `docs/data-handling.md`；我們自己不保存問題與回答，只保存每日計數：信箱的 HMAC 雜湊、次數、日期，兩天後刪除。）
 - 追問功能（每次提問獨立）。預計之後做。
 - 流程圖每一步的「問這一步」按鈕。預計之後做。
 - 出處文件名稱可點、開啟完整文件閱讀頁。預計之後做（取決於不可公開文件的處理）。

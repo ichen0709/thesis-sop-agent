@@ -52,7 +52,7 @@
 ## 4. 不會送到 Google 的資料
 
 - **個人身分與連線資訊：** 學生的信箱（Cloudflare Access 的身分）、IP 位址、Cookie、`Host`／`Origin` 標頭、Access 的 token，都不會放進請求。
-  信箱只用來算次數限制的鍵（SHA-256 雜湊），雜湊也只留在 Cloudflare 的次數限制機制裡。【設計】`worker/src/ratelimit.ts`、`worker/test/ratelimit-body.test.ts`。
+  信箱只用來算兩種鍵：每分鐘次數限制的鍵（SHA-256 雜湊，不落地，只留在 Cloudflare 的次數限制機制裡），以及每日計數的鍵（HMAC-SHA256 加鹽雜湊，**會被存起來**，見第 5 節）。原始信箱不會存。【設計】`worker/src/ratelimit.ts`、`worker/src/daily-count.ts`、`worker/test/ratelimit-body.test.ts`、`worker/test/daily-count.test.ts`。
 - **不公開的文件：** `public: false` 的文件在打包時就被排除，不會進 Worker，也不可能被送出；`raw_docs/` 不是打包的輸入。【設計】`worker/scripts/build-library.ts`、`worker/test/bundle-dry-run.test.ts`、`worker/test/bundle-production.test.ts`。
 - **紀錄內容：** 我們自己的紀錄不會送出，Google 也看不到。
 - **聯絡方式：** 只用來在畫面上顯示，不在 prompt 裡。
@@ -62,8 +62,18 @@
 
 ## 5. 我們自己保存什麼
 
-- **不保存學生的問題、階段、回答或個人資料。** 沒有資料庫、沒有 KV、沒有檔案；瀏覽器端也不存任何東西（沒有 localStorage、Cookie）；重新整理頁面就清空。
-  【設計】`worker/wrangler.jsonc` 沒有任何 KV、D1、R2 等儲存綁定（只有靜態檔與次數限制）；`tests/test_web_static.py` 有「前端不存任何東西」的檢查。
+- **不保存學生的問題、階段、回答或個人資料。** 沒有資料庫、沒有 KV、沒有檔案；瀏覽器端也不存任何東西（沒有 localStorage、Cookie）；重新整理頁面就清空。**唯一例外是下一條的每日計數**，它只有雜湊、次數、日期。
+  【設計】`worker/wrangler.jsonc` 沒有任何 KV、D1、R2 等儲存綁定（只有靜態檔、次數限制，以及下一條的每日計數用的 Durable Object）；`tests/test_web_static.py` 有「前端不存任何東西」的檢查；`worker/test/daily-count.test.ts` 確認設定檔沒有 KV、D1、R2、queues、vectorize。
+- **每日計數（唯一會保存的東西）：只存雜湊、次數、日期，兩天後刪除。** 為了限制每人每日 30 次、全站每日 200 次，Worker 在一個 Durable Object（SQLite 儲存）裡存一張表 `daily(day, k, n)`：
+  - `day`：台灣時間的日期（`2026-11-23` 這種格式）。
+  - `k`：使用者信箱的 **HMAC-SHA256 雜湊**（64 個十六進位字元），或固定字串 `global`（全站計數）。鹽值是 Worker secret `DAILY_COUNTER_SALT`（至少 16 字元，由使用者自己填，不進 repo）。加鹽是因為這個值會被存起來，校內信箱的格式固定、可以被猜；不加鹽的雜湊可以用字典反推。信箱先轉小寫、去頭尾空白。
+  - `n`：當天的次數。
+  - **不存**信箱、問題、階段、回答、IP、時間戳記。沒有設鹽值（或少於 16 字元）時整個每日計數拒絕運作，學生看到「現在無法回答」，紀錄記 `config_missing`。
+  - **兩天後刪除：** 每次計數時自動刪掉比昨天更早的列，所以最多只留今天與昨天兩天。
+  - 達上限時學生看到「今天的提問次數已用完，請明天再試，或直接洽系辦。」，紀錄只有固定代號 `daily_limit_user`／`daily_limit_global`。
+  【設計】`worker/src/daily-count.ts`、`worker/src/daily-counter-do.ts`、`worker/test/daily-count.test.ts`（用真的 SQLite 確認儲存的列只有日期、雜湊或 `global`、次數三欄，找不到信箱與問題；日界線；兩天後刪除）。
+  【官方】Durable Object 免費方案可用，但只限 SQLite 儲存後端（見第 9 節 C4）。
+  **【未確認】Cloudflare 那一側對 Durable Object 儲存資料的備份與刪除行為**：官方定價頁沒有寫備份、保留或我們刪除列之後實際何時從儲存空間清除；所以只能保證「我們的程式會刪掉兩天前的列」，不能保證 Cloudflare 側的底層儲存是否另有備份。這一點在換成真實使用者前要再查。
 - **Worker 的紀錄只有三樣：時間、固定的錯誤代號、失敗的步驟。** 不記問題、階段、回答、設定值、信箱、IP、`Host`／`Origin` 的值、例外訊息、Google 的錯誤訊息。
   紀錄函式只接受固定列舉的代號，從介面上就擋掉誤記。【設計】`worker/src/applog.ts`、`worker/test/logging.test.ts`（用標記字掃描所有情境的紀錄與回應）。
 - **Worker 的 observability 已關閉**（`worker/wrangler.jsonc` 的 `"observability": { "enabled": false }`），所以 Cloudflare 的 Workers Logs 不會保存我們的請求與 `console.log` 輸出。
@@ -75,7 +85,8 @@
   【未確認】該頁沒有寫保留期限；其他 Cloudflare 頁面的數字互相不一致，所以不採用。
 - **Cloudflare 會處理並保存網路層級的紀錄**（含 IP 位址等請求中繼資料）。【官方】見第 9 節 C3。
   【未確認】官方沒有寫客戶能不能完全關閉；我們在 Worker 設定裡**沒有能關閉它的選項**，所以不能保證「完全沒有請求層級紀錄」，只能說「我們自己的紀錄只有固定代號」。
-- 次數限制使用 Cloudflare 的 Rate Limiting 機制，鍵是信箱的雜湊。【未確認】該機制內部的保留方式沒有查。
+- 每分鐘次數限制使用 Cloudflare 的 Rate Limiting 機制，鍵是信箱的 SHA-256 雜湊。【未確認】該機制內部的保留方式沒有查。
+- 每日計數存放的 Durable Object，備份與刪除行為：**【未確認】**（見第 5 節）。
 
 ## 7. Google 那一側（免費額度）
 
@@ -108,6 +119,10 @@
 | C2 | Access authentication logs | https://developers.cloudflare.com/cloudflare-one/insights/logs/dashboard-logs/access-authentication-logs/ | 欄位包含使用者信箱、使用者 ID、IP 位址、時間、Ray ID、國家 | 保留期限（其他頁面的數字互相不一致，不採用） |
 | C3 | Cloudflare GDPR 說明、Cloudflare 隱私權政策 | https://www.cloudflare.com/gdpr/introduction/ 、 https://www.cloudflare.com/privacypolicy/ | Cloudflare 代客戶處理 IP 位址等中繼資料、保存網路上事件的紀錄，部分紀錄含訪客資訊 | 客戶能否關閉；請求層級紀錄的保留期限（隱私權政策沒寫） |
 
+| C4 | Durable Objects 定價（免費方案） | https://developers.cloudflare.com/durable-objects/platform/pricing/ （查閱日期 2026-11-23） | 免費方案可用，但只限 SQLite 儲存後端（KV 後端要付費）；免費額度每日 100,000 次請求、500 萬列讀、10 萬列寫；總儲存 5 GB | 備份、保留與刪除行為（頁面沒寫） |
+| C5 | Workers KV 限制 | https://developers.cloudflare.com/kv/platform/limits/ （查閱日期 2026-11-23） | 免費方案每日 1,000 次寫入、同一個 key 每秒 1 次寫入（所以我們沒有用 KV 做每日計數） | 寫入的傳播延遲（頁面沒寫） |
+| G5 | Gemini API rate limits | https://aistudio.google.com/docs/rate-limits （查閱日期 2026-11-23） | 每日額度（RPD）按專案計算、太平洋時間午夜重置 | 預設模型（gemini-3.5-flash-lite）的免費額度數字（官方頁這次查不到；500 次來自使用者從 AI Studio 取得的數字） |
+
 ## 10. 目前的使用範圍
 
 - **頁面不公開：** 只有 Cloudflare Access 名單內的信箱能開啟，名單只存在 Access 後台；目前是自己人與老師檢查用的內部測試版。若日後要公開，會先請老師檢查，並重新確認第 7 節的年齡與地區限制。
@@ -122,4 +137,6 @@
 4. Cloudflare Access 登入紀錄的保留期限。
 5. Cloudflare 請求層級紀錄能否由客戶完全關閉，以及保留期限。
 6. Cloudflare Rate Limiting 機制內部的保留方式。
-7. 以上全部都以官方頁面的現況為準，**查閱日期 2026-11-18 之後可能改變**。
+7. Cloudflare 對 Durable Object 儲存資料（每日計數）的備份與刪除行為（第 5 節）。
+8. 預設模型 gemini-3.5-flash-lite 的免費額度，官方頁面查不到數字（目前採用使用者從 AI Studio 取得的 15 次／分鐘、500 次／天）。
+9. 以上全部都以官方頁面的現況為準，**查閱日期 2026-11-18（第 9 節 C4、C5、G5 為 2026-11-23）之後可能改變**。

@@ -63,8 +63,8 @@
 - **若改用 `gemini-3.6-flash`（每分鐘 5 次、每天 20 次）：** 全站每分鐘次數要降到 4 以下（例如每位使用者 2 次、全站 4 次），而且每天 20 次很容易用完。
 - **每分鐘 token 也要顧：** 我們每次送出整份文件，全站每分鐘最多 8 次，所以每次請求的輸入要小於 250K ÷ 8 = 約 31,250 token。階段 5 用 `countTokens` 量真實文件，超過就先回報，不自行調整。
 - **每天 500 次（RPD）：** 全站每分鐘 8 次不能保證不超過每日 500 次；超過時 Google 回 429 `quota_exceeded`，畫面顯示「無法回答」。階段 5 的測試次數要算進這 500 次。
-- 不做每日計數、不做額度用完時自動換模型。每日額度（RPD）在太平洋時間午夜重置；用完時 Google 回 429，
-  畫面顯示「無法回答」，只在畫面與紀錄觀察。
+- 不做額度用完時自動換模型。每日額度（RPD）在太平洋時間午夜重置；用完時 Google 回 429，畫面顯示「無法回答」。
+  **每日計數已在階段 6 加入**（每人每日 30 次、全站每日 200 次，見 17.13）；它是我們自己的煞車，不取代 Google 的額度。
 - 我們的限制被觸發時，卡片文字為「提問太頻繁，請等約一分鐘再試」，下方附聯絡方式（沿用 `unavailable` 卡片類型，API 合約不變）。
 
 ## 5. 錯誤與卡片對應
@@ -85,6 +85,7 @@
 | 200 完成，但沒有文字、本文不是 JSON、結構不對、zod 驗證失敗 | 查不到卡 | `bad_format`（`parse`） |
 | 200，回應裡有非預期的步驟（例如函式呼叫） | 查不到卡 | `bad_format`（`parse`） |
 | 出處驗證沒過 | 查不到卡 | `verify_failed`（`verify`） |
+| 每人每日或全站每日次數用完 | 無法回答（文字「今天的提問次數已用完，請明天再試，或直接洽系辦。」） | `daily_limit_user`／`daily_limit_global`（`rate_limit`） |
 | 回答太長、含程式碼區塊、或含不在引用文件內的網址（內容限制） | 查不到卡 | `content_too_long`／`content_has_code`／`content_url_rejected`（`verify`） |
 | 我們自己的每分鐘限制 | 無法回答（文字「提問太頻繁，請等約一分鐘再試」） | `rate_limited`（`rate_limit`） |
 
@@ -95,7 +96,7 @@
   代號：`timeout`、`bad_format`、`verify_failed`、`library_empty`、`bad_origin`、`over_budget`、`internal_error`、
   `term_not_in_document`、`term_not_a_semester`、`api_auth`、`api_rate_limited`、`api_quota_exceeded`、`api_error`、`api_overloaded`、
   `safety_blocked`、`recitation_blocked`、`max_tokens`、`rate_limited`、`access_denied`、`access_unavailable`、`config_missing`、
-  `content_too_long`、`content_has_code`、`content_url_rejected`。
+  `content_too_long`、`content_has_code`、`content_url_rejected`、`daily_limit_user`、`daily_limit_global`。
   步驟：`select_docs`、`call_model`、`parse`、`verify`、`request_check`、`access_check`、`rate_limit`。
 
 ## 6. 金鑰規則
@@ -742,7 +743,7 @@ Worker 版原本只有防護 3、4、5 有「防護 N 開始／結束」註解�
 
 | 防護 | 位置 |
 |---|---|
-| 1 | `worker/src/index.ts`（模組層級不保存狀態）、`worker/scripts/library.ts`（不公開文件不載入）、`worker/scripts/build-library.ts`（路徑保護、自我檢查，兩區） |
+| 1 | `worker/src/index.ts`（模組層級不保存問題與回答）、`worker/src/daily-count.ts`（每日計數只存雜湊、次數、日期；17.13 新增）、`worker/scripts/library.ts`（不公開文件不載入）、`worker/scripts/build-library.ts`（路徑保護、自我檢查，兩區） |
 | 2 | `worker/src/gemini-client.ts`（固定欄位、沒有工具、轉址視為失敗、金鑰只放標頭）、`worker/src/gemini-env.ts`（唯一讀金鑰的地方） |
 | 3 | `worker/src/prompt.ts`、`worker/src/ask.ts`（既有） |
 | 4 | `worker/src/schema.ts`、`worker/src/verify.ts`、`worker/src/gemini-client.ts`、`worker/src/ask.ts`（既有） |
@@ -804,3 +805,45 @@ npm audit --omit=dev
 - **字數上限沒有實測佐證：** `.live-samples/clean/` 只有 token 數與延遲、沒有回答文字；整份 JSON 的輸出 token 最大 396，方向上遠小於上限，但不是字數的證明。上線後看紀錄裡 `content_too_long` 的次數再調整。
 - 共用向量 `tests/vectors/ask.json` 的 64 個案例用新規則跑過，結果全部不變。
 - 測試：`worker/test/content-limits.test.ts`（含提示注入：問題要求忽略規則、寫程式，模型附一句真實的文件原文當引用，仍被擋下）。
+
+### 17.13 每日次數上限、workers.dev 與 Access（講師審查後新增）
+
+查閱日期 2026-11-23。每一條官方陳述附網址；官方頁面寫不到的標「未確認」。
+
+**每日次數上限（程式與測試已完成，見 `worker/src/daily-count.ts`、`worker/test/daily-count.test.ts`）**
+
+- **數字：每人每日 30 次、全站每日 200 次**，寫成程式常數，不放 `vars`。
+- **為什麼全站是 200：** Google 的每日額度（RPD）按**專案**計算，在**太平洋時間午夜**重置（https://aistudio.google.com/docs/rate-limits），約台灣時間 15:00（夏令）或 16:00（冬令），和我們的台灣日界線不同。所以在 Google 的一個「日」裡，我們的全站上限最壞會被用到兩次：200 × 2 = 400，低於免費額度的 500，另留 100 次給手動實測與近似誤差。
+  （500 次是使用者從 AI Studio 取得的 gemini-3.5-flash-lite 免費額度；官方頁面這次查不到這個模型的數字，**未確認**。）
+- **每人 30 次的影響：** 200 ÷ 30 = 約 7 位學生用滿就會耗盡全站額度。學生人數若比這多，要重新討論（不自行調整）。
+- **日界線：** 台灣時間（UTC+8，台灣沒有日光節約時間）。
+- **順序：** 每分鐘限流 → 輸入驗證 → 每日計數 → 呼叫模型。被分鐘限流擋下、輸入不合格的請求不扣每日次數；一旦送出，模型失敗（含 503）仍算一次，因為額度可能已被消耗。（和最初「輸入驗證 → 每分鐘限流」的寫法不同：沒有搬動既有的每分鐘限流位置，兩個效果都成立。）
+- **達上限：** 回 unavailable 卡，文字固定為「今天的提問次數已用完，請明天再試，或直接洽系辦。」，附聯絡方式；紀錄 `daily_limit_user` 或 `daily_limit_global`（步驟 `rate_limit`），沒有任何個人資料。
+- **為什麼用 Durable Object 而不是 KV：**
+
+| 項目 | Durable Object（SQLite） | Workers KV |
+|---|---|---|
+| 免費方案 | 可用，但只限 SQLite 儲存後端（https://developers.cloudflare.com/durable-objects/platform/pricing/） | 可用 |
+| 免費額度 | 每日 100,000 次請求、500 萬列讀、10 萬列寫、總儲存 5 GB | 每日 1,000 次寫入（https://developers.cloudflare.com/kv/platform/limits/） |
+| 同一個 key 的寫入 | 單一執行緒，讀、判斷、寫在同一個同步區段就是原子的 | 每秒 1 次；先讀再寫不是原子的，併發時會少算 |
+| 傳播延遲 | 不適用 | 該頁沒寫，未確認 |
+
+  KV 每題要寫兩次（使用者與全站），免費的 1,000 次寫入只夠約 500 題，而且計數會少算，所以不用。
+- **只存什麼：** 表 `daily(day, k, n)`：日期、使用者信箱的 HMAC-SHA256 雜湊（鹽值是 secret `DAILY_COUNTER_SALT`，至少 16 字元）或 `global`、次數；兩天後自動刪除。不存信箱、問題、回答。細節見 `docs/data-handling.md` 第 5 節。**Cloudflare 側對 Durable Object 儲存的備份與刪除行為：未確認。**
+- **測試的限制：** Durable Object 外殼（`worker/src/daily-counter-do.ts`）在 Node 載入不了 `cloudflare:workers`，所以只有打包測試（`wrangler deploy --dry-run`）確認它被打進去，**沒有在 Node 執行過**；邏輯（`daily-count.ts`）用真的 SQLite（`node:sqlite`）測過。外殼要靠手動 `npm run dev` 驗證。專案沒有加 Vitest 的 Workers 專用測試套件。
+- **設定：** `wrangler.jsonc` 與示範設定都有 `durable_objects` binding `DAILY_COUNTER`（類別 `DailyCounter`）與 `migrations`（`new_sqlite_classes`，免費方案只能用 SQLite）。
+- **本機開發要多做的事：** 在 `worker/.dev.vars` 加 `DAILY_COUNTER_SALT=<至少 16 字元的隨機字串>`（由使用者自己填；範本檔也要自己補上變數名稱）。沒填時每次提問都會「現在無法回答」（`config_missing`）。
+- **部署時：** `DAILY_COUNTER_SALT` 要設成 Cloudflare Worker 的 secret（由使用者自己設；設定介面或 `wrangler secret put` 的步驟這次沒有查官方頁面，**未確認**）。第一次部署會執行 migration 建立 Durable Object 類別。
+
+**不用自訂網域、只用 workers.dev：Access、`ALLOWED_HOSTS`、`ACCESS_AUD` 怎麼設**
+
+1. **Access 怎麼套到 workers.dev：** 官方說 Cloudflare Access 可以保護 Worker 的 production workers.dev 網址、預覽網址，或兩者（https://developers.cloudflare.com/workers/configuration/routing/workers-dev/）。官方列了幾種做法（https://developers.cloudflare.com/workers/configuration/cloudflare-access/）：
+   - (a) 在該 Worker 的 Access 分頁選「Protect this Worker behind Access」，選「Previews only」或「All traffic」，選驗證政策後套用；涵蓋該 Worker 的所有網域，包含 workers.dev。
+   - (b) 在 Zero Trust 建一個以主機名稱為單位的 self-hosted 應用程式，只保護 workers.dev 那個網址。
+   - (c) 保護帳號下全部 Worker。
+   - 前提是帳號已啟用 Zero Trust。**Zero Trust 免費方案是否適用：官方這兩頁沒寫，未確認。**
+2. **`ACCESS_TEAM_DOMAIN`：** `https://<團隊名稱>.cloudflareaccess.com`（https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/）。這與 `worker/src/access.ts` 的格式檢查一致；格式不對一律 403 並記 `config_missing`。
+3. **`ACCESS_AUD`：** 官方寫在 Zero Trust → Access controls → Applications → 編輯該應用程式 → Additional settings → Application Audience (AUD) Tag（同上驗證頁）。**用 (a) 的「Protect this Worker behind Access」時，AUD 在哪裡看、是否會建立一個 self-hosted 應用程式：官方頁面沒寫，未確認。** 建議用 (b)，因為 AUD 的取得方式有官方文件。
+4. **`ALLOWED_HOSTS`：** 程式對 `Host` 標頭做小寫後的**完全比對**（`worker/src/guard.ts` 的 `hostAllowed`），所以要填 Worker 的實際主機名稱：`<Worker 名稱>.<帳號子網域>.workers.dev`，不含 `https://`，部署後沒有埠號。預覽網址與版本網址是不同的主機名稱，不在清單裡就會被擋，這是我們想要的。**本機開發值（`localhost:8787,127.0.0.1:8787`）不可以留在部署設定裡。**
+5. **`workers_dev` 設定的預設值：** 這次沒有查證，**未確認**，部署前要確認 workers.dev 網址確實會啟用。
+6. **這些值不是金鑰**（團隊網域、AUD、主機名稱），可以放 `wrangler.jsonc` 的 `vars`；`DAILY_COUNTER_SALT` 與 `GEMINI_API_KEY` 是 secret，不放。階段 7（部署）仍等使用者說可以。
