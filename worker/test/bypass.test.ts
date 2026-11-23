@@ -116,10 +116,10 @@ describe("它不可以出現在哪些地方", () => {
     expect(text.includes(V)).toBe(false);
   });
 
-  it("package.json 只有 dev 與 dev:demo 兩個指令含 ACCESS_LOCAL_BYPASS", () => {
+  it("package.json 只有 dev、dev:demo 與 dev:sample 三個指令含 ACCESS_LOCAL_BYPASS", () => {
     const scripts: Record<string, string> = JSON.parse(read("package.json")).scripts;
     const names = Object.entries(scripts).filter(([, v]) => v.includes("ACCESS_LOCAL_BYPASS")).map(([k]) => k);
-    expect(names.sort()).toEqual(["dev", "dev:demo"]);
+    expect(names.sort()).toEqual(["dev", "dev:demo", "dev:sample"]); // dev:sample 是 2026-11 新增的範例文件庫指令（預期值只增加不減少）
   });
 
   it("dev 與 dev:demo 都明確帶只含 localhost 的 ALLOWED_HOSTS、綁定 127.0.0.1、埠號一致", () => {

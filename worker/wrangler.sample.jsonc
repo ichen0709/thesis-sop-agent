@@ -1,0 +1,34 @@
+// ============================================================================
+// 警告：這是「範例文件庫」的本機設定，不可以部署（不可用於 wrangler deploy）。
+//   - 只給 npm run dev:sample 使用：文件庫是 tests/fixtures/library_ok 的範例，不是系辦文件。
+//   - 模型是真的 Gemini（會用掉免費額度），其餘設定與 wrangler.jsonc 相同：每分鐘 3／8 次、每日 30／200 次。
+//   - 和 wrangler.jsonc 只有 name、main、限流的 namespace_id 不同；測試會檢查兩邊沒有分歧。
+// 正式部署只用 wrangler.jsonc（npm run deploy 已明確指定 -c wrangler.jsonc）。
+// ============================================================================
+{
+  "name": "sop-agent-sample-local",
+  "main": "sample/entry.ts",
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    "directory": "../web",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "ratelimits": [
+    { "name": "USER_LIMITER", "namespace_id": "3001", "simple": { "limit": 3, "period": 60 } },
+    { "name": "GLOBAL_LIMITER", "namespace_id": "3002", "simple": { "limit": 8, "period": 60 } }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "DAILY_COUNTER", "class_name": "DailyCounter" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DailyCounter"] }],
+  "vars": {
+    "ALLOWED_HOSTS": "localhost:8787,127.0.0.1:8787",
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": "",
+    "MAX_QUESTION_CHARS": "500",
+    "MAX_BODY_BYTES": "8192",
+    "GEMINI_MODEL": "gemini-3.5-flash-lite"
+  },
+  "observability": { "enabled": false }
+}

@@ -103,6 +103,15 @@ describe("正式設定的打包輸出（wrangler deploy --dry-run）", () => {
     expect(bundle().text).toContain("withSecurityHeaders");
   });
 
+  it("找不到範例文件庫的任何痕跡（標記字串、範例文件、範例設定與入口）", (ctx) => {
+    skipIfLoginNeeded(ctx);
+    for (const word of ["SOP_SAMPLE_ONLY_MARKER", "SAMPLE_NOTICE", "使用範例文件庫", "library_ok", "dev:sample", "wrangler.sample", "sample/generated", "sample/entry", "thesis-oral-exam-sop", "NOT-FOR-STUDENTS"]) {
+      for (const f of run.files) {
+        expect(textForms(word).some((form) => f.text.includes(form)), `${word} 出現在 ${f.name}`).toBe(false);
+      }
+    }
+  });
+
   it("每日計數的 Durable Object 有被打進去，而且從進入點匯出（類別名稱與 binding 名稱都看得到）", (ctx) => {
     skipIfLoginNeeded(ctx);
     const names = [...sections(bundle().text).keys()];

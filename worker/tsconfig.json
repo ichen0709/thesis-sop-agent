@@ -14,5 +14,5 @@
     "types": ["node"]
   },
   "include": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts", "demo/demo-model.ts", "vitest.config.ts"],
-  "exclude": ["src/generated", "demo/generated", "demo/entry.ts"]
+  "exclude": ["src/generated", "demo/generated", "demo/entry.ts", "sample/generated", "sample/entry.ts"]
 }

@@ -847,3 +847,15 @@ npm audit --omit=dev
 4. **`ALLOWED_HOSTS`：** 程式對 `Host` 標頭做小寫後的**完全比對**（`worker/src/guard.ts` 的 `hostAllowed`），所以要填 Worker 的實際主機名稱：`<Worker 名稱>.<帳號子網域>.workers.dev`，不含 `https://`，部署後沒有埠號。預覽網址與版本網址是不同的主機名稱，不在清單裡就會被擋，這是我們想要的。**本機開發值（`localhost:8787,127.0.0.1:8787`）不可以留在部署設定裡。**
 5. **`workers_dev` 設定的預設值：** 這次沒有查證，**未確認**，部署前要確認 workers.dev 網址確實會啟用。
 6. **這些值不是金鑰**（團隊網域、AUD、主機名稱），可以放 `wrangler.jsonc` 的 `vars`；`DAILY_COUNTER_SALT` 與 `GEMINI_API_KEY` 是 secret，不放。階段 7（部署）仍等使用者說可以。
+
+### 17.14 展示用：真的 Gemini ＋ 範例文件庫（`npm run dev:sample`）
+
+- **為什麼需要：** `library/` 還是空的時，`npm run dev` 會回 `library_empty`；`npm run dev:demo` 用假模型，不適合展示真實回答。
+- **做法（方案 B，沿用 `dev:demo` 的模式）：** `build-library` 本來就支援 `--library` 與 `--out`，所以不用改建置腳本。`dev:sample` 把 `tests/fixtures/library_ok` 建到 `worker/sample/generated/`，用 `worker/wrangler.sample.jsonc`（`main` 是 `worker/sample/entry.ts`）啟動。`src/generated/` 與 `library/` 完全不碰。
+  不採用「把範例庫建到 `src/generated/`」的做法：那會覆蓋正式用的建置產出，忘了重建或直接 `wrangler deploy` 時，範例文件庫就會進正式包。
+- **和正式入口的差別只有文件庫：** `sample/entry.ts` 用同一個 `createHandler` 與 `modelFromEnv`（真的 Gemini），沒有任何假模型的開關；Host／Origin 檢查、每分鐘與每日限流、每日計數都相同。`wrangler.sample.jsonc` 與 `wrangler.jsonc` 只有 `name`、`main`、限流的 `namespace_id` 不同，測試會檢查兩邊沒有分歧。
+- **啟動提示：** `*** 使用範例文件庫，非系辦文件 ***`（前面有專屬標記字串 `SOP_SAMPLE_ONLY_MARKER_5c1e`，用來確認它沒進正式包）。
+- **不會被 `npm run deploy` 帶走：** 見 `worker/test/sample-config.test.ts`（指令不含 sample、`deploy` 固定先用 `library/` 重建、`src/` 沒有引用 `sample/`、建置產出被 git 忽略）與 `worker/test/bundle-production.test.ts`（正式 `--dry-run` 的輸出找不到範例的任何痕跡）。
+- **已知限制：** `sample/entry.ts` 不在 `tsc` 的檢查範圍（和 `demo/entry.ts` 相同，因為建置產出可能不存在），所以用測試檢查它與 `src/index.ts` 的 `createHandler` 欄位一致。
+- **會花額度：** 展示與彩排的每一題都會送到 Google，也會算進每日計數（每人 30、全站 200）。
+- **既有測試的一處預期值變更：** `worker/test/bypass.test.ts` 原本確認「只有 `dev` 與 `dev:demo` 含 ACCESS_LOCAL_BYPASS」，因為 `dev:sample` 也需要本機略過 Access，預期清單加入 `dev:sample`（只增加、仍是精確比對）；`sample-config.test.ts` 另外檢查 `dev:sample` 同樣只綁 localhost、127.0.0.1、埠號 8787。

@@ -58,9 +58,16 @@ Node 只是開發用工具；沒有安裝 Node 時這幾個測試會被略過，
 ```text
 npm run dev:demo      # 假模型與假文件庫，不花額度、不需要金鑰（每日上限放寬）
 npm run dev           # 真的呼叫 Google Gemini，會用掉免費額度，需要先填 worker/.dev.vars
+npm run dev:sample    # 真的 Gemini ＋ 範例文件庫（tests/fixtures/library_ok），給展示用；同樣會用掉額度
 ```
 
 打開 <http://127.0.0.1:8787>。兩個指令都只綁定 `127.0.0.1`，並帶著「本機免 Access」的設定（只在本機開發有效，部署時沒有）。`npm run dev` 的每一次提問都會真的送到 Google，請先讀 `docs/data-handling.md`。
+
+**`npm run dev:sample`（展示用）：** `library/` 還是空的時候，`npm run dev` 會回「無法回答」（`library_empty`）。`dev:sample` 用 `tests/fixtures/library_ok` 的範例文件（假資料，`public: false` 的那份會被自動排除）建置到 `worker/sample/generated/`（被 git 忽略），模型是真的 Gemini。
+- 啟動時會印出 `*** 使用範例文件庫，非系辦文件 ***`。網頁上的畫面沒有另外的警示，卡片下方仍是 `data/contact.json` 的真實系所聯絡方式。
+- Host／Origin 檢查、每分鐘限流（3／8 次）、每日限流（每人 30 次、全站 200 次）都和正式版相同，所以展示與彩排的每一題都會用掉 Gemini 的免費額度與每日計數；本機計數存在 `worker/.wrangler/`，刪掉就重設。
+- 需要 `worker/.dev.vars` 裡的 `GEMINI_API_KEY` 與 `DAILY_COUNTER_SALT`（至少 16 字元），由你自己填。
+- **它不會被部署帶走：** `npm run deploy` 先用 `library/` 重新建置到 `src/generated/`，再用 `wrangler.jsonc` 部署；範例檔案在 `worker/sample/`，`src/` 沒有任何引用，正式的打包輸出也找不到它（`worker/test/sample-config.test.ts`、`worker/test/bundle-production.test.ts`）。
 
 ## 啟動伺服器（本機版 main）
 

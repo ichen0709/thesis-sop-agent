@@ -235,6 +235,7 @@ worker/.wrangler/
 worker/dist/
 worker/src/generated/
 worker/demo/generated/
+worker/sample/generated/
 
 # 階段 5：真實呼叫的樣本（原始回應不得進 repo；去識別後的樣本由人工檢查後複製到 worker/test/fixtures/）
 worker/.live-samples/
