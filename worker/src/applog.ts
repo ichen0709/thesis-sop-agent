@@ -26,6 +26,9 @@ export const ERROR_TYPES = [
   "access_denied",
   "access_unavailable",
   "config_missing",
+  "content_too_long",
+  "content_has_code",
+  "content_url_rejected",
 ] as const;
 
 export const STEPS = [

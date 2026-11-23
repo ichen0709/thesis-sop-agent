@@ -6,6 +6,7 @@
 
 import type { AppLog, ErrorType, Step } from "./applog";
 import { type AnswerCard, type ContactBlock, type MessageCard, buildAnswerCard, cleanText, messageCard, overloadedCard } from "./cards";
+import { checkContent } from "./content-limits";
 import { MIN_QUOTE_CHARS } from "./env";
 import type { ModelClient } from "./model";
 import { SYSTEM_PROMPT, StageError, buildPrompt, validateStage } from "./prompt";
@@ -140,6 +141,12 @@ export async function ask(deps: AskDeps, question: string, stage: string | null)
       response = sanitized.response;
       for (const reason of sanitized.reasons) {
         note(reason === TERM_NOT_A_SEMESTER ? "term_not_a_semester" : "term_not_in_document");
+      }
+      // 內容限制（長度、程式碼區塊、網址）：不過就整則作廢，顯示查不到卡；紀錄只有固定代號
+      const problem = checkContent(response, docs, deps.contact?.lines ?? []);
+      if (problem !== null) {
+        note(problem);
+        return noInfo();
       }
     }
     // 防護 4 結束

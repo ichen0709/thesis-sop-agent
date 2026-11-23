@@ -246,6 +246,8 @@ claude -p
 
 沒過時**只把該條目的 term 當成沒有**：畫面上省略「適用」那一段，期限本身、版本日期、回答、出處都照常顯示，不會變成查不到卡。term 是 `null` 或空白視為沒有 term，不算錯誤，不記錄。紀錄檔只記固定代號 `term_not_a_semester` 或 `term_not_in_document`（步驟 `verify`），每個被拿掉的 term 記一次，**不記 term 的內容**。
 
+**Worker 版另有回答內容限制**（出處驗證之後）：回答太長（answer 400 字、項目 200 字，暫定）、含程式碼區塊、含不在引用文件或聯絡資料裡的網址（只偵測 `http(s)://` 與 `www.`），任一項都改顯示查不到卡。細節與已知限制見 `docs/cloudflare-plan.md` 17.12。
+
 第一關的關鍵字清單是目前的猜測，等拿到系辦文件（可能寫成「114-1」「114 上」之類）再調整；放太窄的後果只是少顯示「適用」，不會影響其他內容。
 
 ### 驗證證明了什麼、沒證明什麼
@@ -429,7 +431,7 @@ log = "logs/app.log"
 
 **紀錄**（`worker/src/applog.ts`）：只記三樣，由注入的函式輸出（Worker 內是 `console.log`）：時間、錯誤代號、失敗的步驟。
 
-- 代號（固定列舉）：`timeout`、`bad_format`、`verify_failed`、`library_empty`、`bad_origin`、`over_budget`、`internal_error`、`term_not_in_document`、`term_not_a_semester`、`api_auth`、`api_rate_limited`、`api_quota_exceeded`、`api_error`、`api_overloaded`（HTTP 503）、`safety_blocked`、`recitation_blocked`、`max_tokens`、`rate_limited`、`access_denied`、`access_unavailable`、`config_missing`。
+- 代號（固定列舉）：`timeout`、`bad_format`、`verify_failed`、`library_empty`、`bad_origin`、`over_budget`、`internal_error`、`term_not_in_document`、`term_not_a_semester`、`api_auth`、`api_rate_limited`、`api_quota_exceeded`、`api_error`、`api_overloaded`（HTTP 503）、`safety_blocked`、`recitation_blocked`、`max_tokens`、`rate_limited`、`access_denied`、`access_unavailable`、`config_missing`、`content_too_long`、`content_has_code`、`content_url_rejected`（Worker 版的回答內容限制，見 `docs/cloudflare-plan.md` 17.12）。
 - 步驟：`select_docs`、`call_model`、`parse`、`verify`、`request_check`、`access_check`、`rate_limit`。
 - **不記**：問題、階段、回答、設定值、信箱、IP、`Host`／`Origin` 的值、例外與 Google 的錯誤訊息、金鑰。紀錄函式只接受固定代號。
 

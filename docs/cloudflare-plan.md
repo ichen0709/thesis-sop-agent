@@ -85,6 +85,7 @@
 | 200 完成，但沒有文字、本文不是 JSON、結構不對、zod 驗證失敗 | 查不到卡 | `bad_format`（`parse`） |
 | 200，回應裡有非預期的步驟（例如函式呼叫） | 查不到卡 | `bad_format`（`parse`） |
 | 出處驗證沒過 | 查不到卡 | `verify_failed`（`verify`） |
+| 回答太長、含程式碼區塊、或含不在引用文件內的網址（內容限制） | 查不到卡 | `content_too_long`／`content_has_code`／`content_url_rejected`（`verify`） |
 | 我們自己的每分鐘限制 | 無法回答（文字「提問太頻繁，請等約一分鐘再試」） | `rate_limited`（`rate_limit`） |
 
 - 錯誤本文只用 `error.code`（轉小寫、只取最後一段）在上面的清單裡挑選；`message` 一個字都不讀，也不轉述給學生或寫進紀錄。
@@ -93,7 +94,8 @@
 - 紀錄只有時間、錯誤代號、失敗步驟，代號是固定列舉（`worker/src/applog.ts`），不記問題、階段、回答、設定值、例外訊息。
   代號：`timeout`、`bad_format`、`verify_failed`、`library_empty`、`bad_origin`、`over_budget`、`internal_error`、
   `term_not_in_document`、`term_not_a_semester`、`api_auth`、`api_rate_limited`、`api_quota_exceeded`、`api_error`、`api_overloaded`、
-  `safety_blocked`、`recitation_blocked`、`max_tokens`、`rate_limited`、`access_denied`、`access_unavailable`、`config_missing`。
+  `safety_blocked`、`recitation_blocked`、`max_tokens`、`rate_limited`、`access_denied`、`access_unavailable`、`config_missing`、
+  `content_too_long`、`content_has_code`、`content_url_rejected`。
   步驟：`select_docs`、`call_model`、`parse`、`verify`、`request_check`、`access_check`、`rate_limit`。
 
 ## 6. 金鑰規則
@@ -786,3 +788,19 @@ npm audit --omit=dev
 
 重新評估的條件：npm 上出現 4.0.7 之後的版本（或公告的 `first_patched_version` 有值），並且**發布超過兩週**，再評估用 `overrides` 固定或升級 vitest；
 改動前後都要跑 tsc、Vitest、pytest 與 `bundle-production` 測試。若 `--omit=dev` 不再是 0，立即重新評估（那代表它進了正式相依）。
+
+### 17.12 回答內容限制（講師審查後新增）
+
+出處驗證通過之後，再檢查回答內容（`worker/src/content-limits.ts`，在防護 4 的標記區裡，`ask.ts` 的 `sanitizeTerms` 之後）。任何一條不過，整則回答作廢、改顯示查不到卡，紀錄只有固定代號。
+
+| 規則 | 內容 | 代號 |
+|---|---|---|
+| 長度 | `answer` 不超過 400 字、每個項目 `text` 不超過 200 字（以 Unicode 字元計）。兩個數字是**暫定值**，寫成程式常數 | `content_too_long` |
+| 程式碼區塊 | 回答或項目文字含 ` ``` ` 或 `~~~` | `content_has_code` |
+| 網址 | 只偵測 `http(s)://` 與 `www.` 開頭的字串；必須出現在「被引用文件」的內文（只算 `citations` 引用到的文件）或畫面上的聯絡資料裡 | `content_url_rejected` |
+
+- 限制放在驗證之後，**不放進送給 Gemini 的 schema**（schema 沒有 `maxLength`／`pattern`）；不改 verify 的引用規則、提示詞與共用向量。
+- **已知限制：** 沒有 `http(s)://` 或 `www.` 前綴的網域（例如 `example.test/path`）不會被偵測，也就不會被擋；電子郵件地址不在範圍；聯絡資料檔的 `sources` 只供維護核對、畫面不顯示，所以不算聯絡資料。
+- **字數上限沒有實測佐證：** `.live-samples/clean/` 只有 token 數與延遲、沒有回答文字；整份 JSON 的輸出 token 最大 396，方向上遠小於上限，但不是字數的證明。上線後看紀錄裡 `content_too_long` 的次數再調整。
+- 共用向量 `tests/vectors/ask.json` 的 64 個案例用新規則跑過，結果全部不變。
+- 測試：`worker/test/content-limits.test.ts`（含提示注入：問題要求忽略規則、寫程式，模型附一句真實的文件原文當引用，仍被擋下）。
