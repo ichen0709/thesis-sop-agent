@@ -8,6 +8,8 @@
     "build:library": "tsx scripts/build-library.ts",
     "dev": "npm run build:library && wrangler dev --ip 127.0.0.1 --port 8787 --var \"ALLOWED_HOSTS:localhost:8787,127.0.0.1:8787\" --var ACCESS_LOCAL_BYPASS:local-dev-only",
     "dev:demo": "tsx scripts/build-library.ts --library ../tests/fixtures/library_xss --out demo/generated && wrangler dev -c wrangler.demo.jsonc --ip 127.0.0.1 --port 8787 --var \"ALLOWED_HOSTS:localhost:8787,127.0.0.1:8787\" --var ACCESS_LOCAL_BYPASS:local-dev-only",
+    "deploy": "npm run build:library && wrangler deploy -c wrangler.jsonc",
+    "deploy:dry-run": "npm run build:library && wrangler deploy -c wrangler.jsonc --dry-run",
     "typecheck": "npm run build:library && tsc --noEmit",
     "test": "vitest run",
     "check": "npm run typecheck && npm run test"

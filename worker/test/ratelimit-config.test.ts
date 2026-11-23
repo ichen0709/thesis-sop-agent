@@ -11,6 +11,9 @@ import { describe, expect, it } from "vitest";
 const WORKER = fileURLToPath(new URL("..", import.meta.url));
 const read = (rel: string) => readFileSync(path.join(WORKER, rel), "utf-8");
 
+/** 去掉 // 開頭的整行註解後才能用 JSON.parse（示範設定檔頂端有警告註解）。 */
+const stripJsoncComments = (text: string) => text.split(/\r?\n/).filter((line) => !/^\s*\/\//.test(line)).join("\n");
+
 // 免費層的數字（AI Studio 顯示，使用者提供）
 const FREE_TIER = {
   "gemini-3.5-flash-lite": { rpm: 15, rpd: 500, tpm: 250_000 },
@@ -50,7 +53,7 @@ describe("wrangler.jsonc 的次數限制", () => {
   });
 
   it("示範設定的限制放寬（不會被正式設定的數字影響）", () => {
-    const demo = JSON.parse(read("wrangler.demo.jsonc"));
+    const demo = JSON.parse(stripJsoncComments(read("wrangler.demo.jsonc")));
     expect(demo.ratelimits.map((r: { simple: { limit: number } }) => r.simple.limit)).toEqual([1000, 1000]);
   });
 });
