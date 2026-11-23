@@ -6,8 +6,9 @@ import { AccessVerifier } from "./access";
 import { AppLog, type ErrorType, type Step } from "./applog";
 import { InputError, ask, validateInput } from "./ask";
 import { readLimitedBody, parseJsonObject } from "./body";
-import { DISCLAIMER, UI_TEXT, UNAVAILABLE_TEXT, contactBlock, rateLimitedCard, messageCard } from "./cards";
+import { DISCLAIMER, UI_TEXT, UNAVAILABLE_TEXT, contactBlock, dailyLimitCard, rateLimitedCard, messageCard } from "./cards";
 import type { Contact } from "./contact";
+import { DEFAULT_DAILY_LIMITS, type DailyEnv, type DailyLimits, checkDaily, taiwanDay } from "./daily-count";
 import { type Env, localBypassState, parseConfig } from "./env";
 import { hostAllowed, originAllowed, withSecurityHeaders } from "./guard";
 import type { ModelClient } from "./model";
@@ -26,6 +27,8 @@ export interface HandlerDeps {
   /** 紀錄輸出（Worker 內是 console.log；測試是陣列）。只會收到固定格式的三欄位 JSON。 */
   logSink: (line: string) => void;
   now?: () => Date;
+  /** 每日次數上限。沒給就用 daily-count.ts 的常數（正式入口不傳）。 */
+  dailyLimits?: DailyLimits;
 }
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
@@ -40,6 +43,8 @@ const badRequest = (code: string) => json({ error: code }, 400);
 export function createHandler(deps: HandlerDeps): (request: Request, env: Env) => Promise<Response> {
   const log = new AppLog(deps.logSink, deps.now);
   const contact = contactBlock(deps.contact);
+  const now = deps.now ?? (() => new Date());
+  const dailyLimits = deps.dailyLimits ?? DEFAULT_DAILY_LIMITS;
 
   const meta = (maxQuestionChars: number) => ({
     stages: [...deps.stages.names],
@@ -96,6 +101,21 @@ export function createHandler(deps: HandlerDeps): (request: Request, env: Env) =
       } catch (e) {
         if (e instanceof InputError) return badRequest(e.code);
         throw e;
+      }
+      // c. 每日次數（台灣時間的日界線）。排在每分鐘限制與輸入驗證之後：被擋下或格式不對的請求不扣次數；
+      //    一旦送出，不論模型成功或失敗（含 503）都算一次，因為額度可能已被消耗。
+      const daily = await checkDaily(env as Env & DailyEnv, identity, taiwanDay(now()), dailyLimits);
+      if (daily === "user_limit" || daily === "global_limit") {
+        note(daily === "user_limit" ? "daily_limit_user" : "daily_limit_global", "rate_limit");
+        return json(dailyLimitCard(contact));
+      }
+      if (daily === "unconfigured") {
+        note("config_missing", "rate_limit");
+        return json(messageCard("unavailable", contact));
+      }
+      if (daily === "error") {
+        note("internal_error", "rate_limit");
+        return json(messageCard("unavailable", contact));
       }
       const card = await ask({ library: deps.library, contact, model: deps.model, log }, input.question, input.stage);
       return json(card);

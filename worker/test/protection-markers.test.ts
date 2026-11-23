@@ -100,6 +100,7 @@ describe("Worker 版：五項防護都有成對的開始與結束標記", () => 
     expect(regions(1, "worker/src/index.ts")).toBe(1);
     expect(regions(1, "worker/scripts/library.ts")).toBe(1);
     expect(regions(1, "worker/scripts/build-library.ts")).toBe(2);
+    expect(regions(1, "worker/src/daily-count.ts")).toBe(1); // 每日計數：只存雜湊、次數、日期
     // 防護 2：送給模型的請求沒有任何工具、金鑰只在一處讀取
     expect(regions(2, "worker/src/gemini-client.ts")).toBe(1);
     expect(regions(2, "worker/src/gemini-env.ts")).toBe(1);

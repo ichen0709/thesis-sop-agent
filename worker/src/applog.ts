@@ -29,6 +29,8 @@ export const ERROR_TYPES = [
   "content_too_long",
   "content_has_code",
   "content_url_rejected",
+  "daily_limit_user",
+  "daily_limit_global",
 ] as const;
 
 export const STEPS = [

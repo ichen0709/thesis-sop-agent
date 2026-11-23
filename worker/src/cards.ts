@@ -133,6 +133,16 @@ export function overloadedCard(contact: ContactBlock | null = null): MessageCard
   return card;
 }
 
+/** 每日次數用完時的文字（每人每日或全站每日都用同一句，不透露是哪一種）。 */
+export const DAILY_LIMIT_TEXT = "今天的提問次數已用完，請明天再試，或直接洽系辦。";
+
+/** 每日上限被觸發時的卡片。沿用 unavailable 類型（API 合約不變），只是文字不同。 */
+export function dailyLimitCard(contact: ContactBlock | null = null): MessageCard {
+  const card: MessageCard = { kind: "unavailable", message: DAILY_LIMIT_TEXT };
+  if (contact !== null) card.contact = contact;
+  return card;
+}
+
 export interface CardItem {
   label: string | null;
   text: string;

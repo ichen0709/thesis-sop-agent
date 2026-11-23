@@ -18,6 +18,10 @@
     { "name": "USER_LIMITER", "namespace_id": "2001", "simple": { "limit": 1000, "period": 60 } },
     { "name": "GLOBAL_LIMITER", "namespace_id": "2002", "simple": { "limit": 1000, "period": 60 } }
   ],
+  "durable_objects": {
+    "bindings": [{ "name": "DAILY_COUNTER", "class_name": "DailyCounter" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DailyCounter"] }],
   "vars": {
     "ALLOWED_HOSTS": "localhost:8787,127.0.0.1:8787",
     "ACCESS_TEAM_DOMAIN": "",

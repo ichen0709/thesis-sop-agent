@@ -6,6 +6,8 @@ import { AccessVerifier } from "../src/access";
 import { parseContactText, type Contact } from "../src/contact";
 import type { Env, RateLimiter } from "../src/env";
 import { LOCAL_BYPASS_VALUE } from "../src/env";
+import type { DailyEnv } from "../src/daily-count";
+import { TEST_SALT, fakeCounter, type FakeCounter } from "./daily-helpers";
 import { createHandler, type HandlerDeps } from "../src/handler";
 import type { ModelClient, ModelOutcome, ModelRequest } from "../src/model";
 import type { Library, LibraryDoc } from "../src/selector";
@@ -107,15 +109,19 @@ export class AssetsRecorder {
 }
 
 /** 預設是本機開發的設定：只有 localhost、本機免 Access 生效。 */
-export function makeEnv(overrides: Partial<Env> = {}): Env & { ASSETS: AssetsRecorder; USER_LIMITER: RecordingLimiter; GLOBAL_LIMITER: RecordingLimiter } {
+export function makeEnv(
+  overrides: Partial<Env & DailyEnv> = {},
+): Env & DailyEnv & { ASSETS: AssetsRecorder; USER_LIMITER: RecordingLimiter; GLOBAL_LIMITER: RecordingLimiter; DAILY_COUNTER: FakeCounter } {
   return {
     ASSETS: new AssetsRecorder(),
     USER_LIMITER: limiter(),
     GLOBAL_LIMITER: limiter(),
+    DAILY_COUNTER: fakeCounter(),
+    DAILY_COUNTER_SALT: TEST_SALT,
     ALLOWED_HOSTS: HOST,
     ACCESS_LOCAL_BYPASS: LOCAL_BYPASS_VALUE,
     ...overrides,
-  } as Env & { ASSETS: AssetsRecorder; USER_LIMITER: RecordingLimiter; GLOBAL_LIMITER: RecordingLimiter };
+  } as Env & DailyEnv & { ASSETS: AssetsRecorder; USER_LIMITER: RecordingLimiter; GLOBAL_LIMITER: RecordingLimiter; DAILY_COUNTER: FakeCounter };
 }
 
 /** 永遠不該被呼叫的 http：用來確認沒有任何對外連線。 */

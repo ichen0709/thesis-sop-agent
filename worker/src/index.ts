@@ -11,7 +11,10 @@ import { CONTACT, STAGES } from "./generated/data";
 import { LIBRARY } from "./generated/library";
 import { createHandler } from "./handler";
 
-// 防護 1 開始：暫存資料夾（Worker 沒有檔案系統與子行程：每個請求獨立處理，不保存任何狀態；模組層級只有 Access 公鑰快取與處理函式，沒有檔案、KV、D1、R2）
+// Durable Object 的類別必須從主程式匯出，wrangler 才找得到（每日計數，見 daily-count.ts）
+export { DailyCounter } from "./daily-counter-do";
+
+// 防護 1 開始：暫存資料夾（Worker 沒有檔案系統與子行程：每個請求獨立處理；問題與回答不保存；唯一會保存的是每日計數（Durable Object）：只存雜湊、次數、日期；模組層級只有 Access 公鑰快取與處理函式，沒有檔案、KV、D1、R2）
 // 對外連線只有兩處：取得 Access 公鑰、呼叫 Gemini。兩邊用同一個網路函式的「參考」
 // （綁定 globalThis，避免 Workers 的 this 錯誤），access.ts 與 gemini-client.ts 自己都不直接碰網路，也方便測試替換。
 const http = fetch.bind(globalThis);

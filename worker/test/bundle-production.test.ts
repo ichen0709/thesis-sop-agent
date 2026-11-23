@@ -103,6 +103,16 @@ describe("正式設定的打包輸出（wrangler deploy --dry-run）", () => {
     expect(bundle().text).toContain("withSecurityHeaders");
   });
 
+  it("每日計數的 Durable Object 有被打進去，而且從進入點匯出（類別名稱與 binding 名稱都看得到）", (ctx) => {
+    skipIfLoginNeeded(ctx);
+    const names = [...sections(bundle().text).keys()];
+    expect(names).toContain("src/daily-counter-do.ts");
+    expect(names).toContain("src/daily-count.ts");
+    const text = bundle().text;
+    expect(text.slice(text.lastIndexOf("export {"))).toContain("DailyCounter");
+    expect(run.output).toContain("DAILY_COUNTER");
+  });
+
   it("找不到示範程式的任何專屬字串（原文或跳脫寫法都算）", (ctx) => {
     skipIfLoginNeeded(ctx);
     for (const word of ["SOP_DEMO_ONLY_MARKER", "DemoModel", "DEMO_HELP", "demo-model", "library_xss", "demo-oral-exam", "demo-xss", "dev:demo", "wrangler.demo"]) {
