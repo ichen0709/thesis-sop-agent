@@ -35,7 +35,7 @@ describe("請求（攔截實際送出的內容）", () => {
   it("方法是 POST，不跟隨重新導向，帶一個逾時用的 AbortSignal", async () => {
     const { call } = await intercept();
     expect(call.init.method).toBe("POST");
-    expect(call.init.redirect).toBe("error");
+    expect(call.init.redirect).toBe("manual"); // 原為 "error"：workerd 不實作 "error"，改為 manual 並在客戶端把 3xx 當失敗（見 gemini-redirect.test.ts）
     expect(call.init.signal).toBeInstanceOf(AbortSignal);
     expect(Object.keys(call.init).sort()).toEqual(["body", "headers", "method", "redirect", "signal"]);
   });

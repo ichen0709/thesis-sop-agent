@@ -231,7 +231,7 @@
   `index.ts` 把已經存在的那個 `fetch.bind(globalThis)` 參考（Access 驗證器用的同一個）也交給它。測試傳入替身。
 - **請求：** `POST https://generativelanguage.googleapis.com/v1beta/interactions`；標頭剛好三個（`x-goog-api-key`、`Content-Type`、`Api-Revision`）；
   本文剛好六個欄位（`model`、`system_instruction`、`input`、`generation_config`（只有 `max_output_tokens` 4096 與 `thinking_level` `low`）、`response_format`、`store: false`）；
-  `redirect: "error"`。測試攔截實際送出的內容，遞迴確認沒有任何不該送的欄位。
+  `redirect: "manual"`（收到 3xx 就當作失敗；原本寫 `"error"`，但 workerd 不實作，見 17.15）。測試攔截實際送出的內容，遞迴確認沒有任何不該送的欄位。
 - **金鑰：** 只有 `worker/src/gemini-env.ts` 讀 `env.GEMINI_API_KEY`（有測試確認恰好一處），只放進 `x-goog-api-key` 標頭。沒有、形狀不對（要可見 ASCII、1 到 200 字元）或模型名稱不合格（`gemini-` 開頭的小寫英數字、點、連字號）都視為沒有金鑰，模型為 `null`，不說明原因。
   哨兵金鑰測試：在每一種情境（成功、每個 HTTP 錯誤、各種例外、本文中途出錯…）讓替身把哨兵混進各處，整串與任何連續 12 個字元都不得出現在回應、標頭、紀錄、console、模型結果或卡片。
 - **逾時與重試：** 60 秒，同一個 `AbortSignal` 管「送出請求」與「讀完本文」；不自動重試（失敗後 `send` 只被呼叫 1 次）。
@@ -859,3 +859,17 @@ npm audit --omit=dev
 - **已知限制：** `sample/entry.ts` 不在 `tsc` 的檢查範圍（和 `demo/entry.ts` 相同，因為建置產出可能不存在），所以用測試檢查它與 `src/index.ts` 的 `createHandler` 欄位一致。
 - **會花額度：** 展示與彩排的每一題都會送到 Google，也會算進每日計數（每人 30、全站 200）。
 - **既有測試的一處預期值變更：** `worker/test/bypass.test.ts` 原本確認「只有 `dev` 與 `dev:demo` 含 ACCESS_LOCAL_BYPASS」，因為 `dev:sample` 也需要本機略過 Access，預期清單加入 `dev:sample`（只增加、仍是精確比對）；`sample-config.test.ts` 另外檢查 `dev:sample` 同樣只綁 localhost、127.0.0.1、埠號 8787。
+
+### 17.15 `redirect: "error"` 在 workerd 不能用（Node 與 workerd 的差異）
+
+查閱日期 2026-11-23。
+
+- **現象：** `npm run dev:sample` 呼叫 Gemini 時，每次都記 `{"error":"api_error","step":"call_model"}`；實測腳本（在 Node 裡執行）卻都成功。
+- **原因：** `gemini-client.ts` 送請求時帶 `redirect: "error"`。Node（undici）支援這個值，但 Workers 的執行環境 workerd 不實作：官方說明 Workers 只支援 `follow` 與 `manual`，傳入 `redirect: "error"` 會丟 `TypeError`（https://developers.cloudflare.com/workers/runtime-apis/request/ ，我讀到的內容；另有搜尋摘要把 `error` 列為有效值，兩者不一致，所以以下面的實測為準）。
+  **實測（沒有呼叫 Gemini）：** 在專案外的暫存 Worker 裡，用專案同一版 wrangler（4.153.0）的本機 workerd 對不存在的本機埠發請求，`redirect: "error"` 丟出 `TypeError: Invalid redirect value, must be one of "follow" or "manual" ("error" won't be implemented since it does not make sense at the edge; use "manual" and check the response status code)`；`manual`、`follow`、`signal: AbortSignal.timeout(...)` 都沒有被拒絕。
+  這個 TypeError 發生在送出請求之前，被 `call` 的 `catch` 對應成 `api_error`，所以每次都失敗；正式部署也會一樣。
+- **修正：** 改用 `redirect: "manual"`，並在讀回應本文之前，狀態碼 300 到 399 或 `response.type === "opaqueredirect"` 就取消本文、回傳 `api_error`。`manual` 模式不會跟隨轉址，請求只送一次，所以「遇到轉址就失敗」「金鑰標頭不會轉發到別處」「不自動重試」都維持。
+- **既有測試的一處預期值變更（已獲使用者同意）：** `worker/test/gemini-request.test.ts` 的 `expect(call.init.redirect).toBe("error")` 改成 `"manual"`（保證仍在、寫法不同）。新增 `worker/test/gemini-redirect.test.ts`（`src/` 任何地方都找不到 `redirect: "error"`；301、302、303、307、308 與 `opaqueredirect` 都是 `api_error`，`send` 只被呼叫一次，轉址回應的本文不讀，哨兵金鑰不外洩）。
+- **為什麼自動測試抓不到：** 所有自動測試都在 Node 裡跑，專案沒有加 Workers 專用的測試環境（先前決定），所以 workerd 專屬的限制測不到。**要確認真實環境，必須用 `npm run dev:sample` 真的問一題**（會用掉一次 Gemini 額度與一次每日計數）。
+- **尚未在 workerd 驗證的部分：** 修正後仍可能有其他 workerd 與 Node 的差異（例如回應本文的串流讀取）；我只確認了 `redirect`、`signal`、`fetch.bind(globalThis)` 沒有被拒絕。若真實提問仍是 `api_error`，下一步是暫時加上只印狀態碼、`error.status`（大寫英文與底線）與例外類別名稱的診斷行（不印金鑰、請求內容、回應本文、問題或回答），診斷完還原。
+- **實測腳本沒有改：** `worker/scripts/live-lib.ts` 自己發的請求仍用 `"error"`（Node 支援）。

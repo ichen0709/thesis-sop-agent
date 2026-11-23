@@ -129,8 +129,11 @@ export interface SendInit {
   headers: Record<string, string>;
   body: string;
   signal: AbortSignal;
-  /** 遇到重新導向就當作失敗，避免把金鑰標頭轉發到別處。 */
-  redirect: "error";
+  /**
+   * 不跟隨重新導向：收到 3xx 就當作失敗，避免把金鑰標頭轉發到別處。
+   * 用 "manual" 而不是 "error"：Workers 的執行環境（workerd）不實作 "error"，傳入會直接丟 TypeError（Node 才支援）。
+   */
+  redirect: "manual";
 }
 export type Send = (url: string, init: SendInit) => Promise<Response>;
 
@@ -272,6 +275,10 @@ async function readBounded(response: Response, limit: number, signal: AbortSigna
   return new TextDecoder("utf-8").decode(all);
 }
 
+function isRedirect(response: Response): boolean {
+  return (response.status >= 300 && response.status <= 399) || response.type === "opaqueredirect";
+}
+
 function isTimeout(error: unknown, signal: AbortSignal): boolean {
   if (signal.aborted) return true;
   return error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
@@ -298,9 +305,14 @@ export function createGeminiModel(settings: GeminiSettings): ModelClient {
           headers: buildRequestHeaders(apiKey),
           body: JSON.stringify(buildRequestBody(model, request)),
           signal,
-          redirect: "error",
+          redirect: "manual",
         };
         const response = await abortable(send(GEMINI_ENDPOINT, init), signal);
+        // manual 模式不會跟隨轉址，只會把 3xx 交給我們：一律當作失敗，連本文都不讀
+        if (isRedirect(response)) {
+          void response.body?.cancel().catch(() => undefined);
+          return fail("api_error");
+        }
         const text = await readBounded(response, maxBytes, signal);
 
         if (!response.ok) return fail(classifyHttpFailure(response.status, text ?? ""));

@@ -73,8 +73,11 @@ export interface LiveInit {
   headers: Record<string, string>;
   body?: string;
   signal: AbortSignal;
-  /** 遇到重新導向就當作失敗，避免把金鑰標頭轉發到別處。 */
-  redirect: "error";
+  /**
+   * 遇到重新導向就當作失敗，避免把金鑰標頭轉發到別處。
+   * 腳本自己發的請求用 "error"（Node 支援）；轉交正式客戶端發的請求是 "manual"（workerd 不支援 "error"），所以型別兩種都收。
+   */
+  redirect: "error" | "manual";
 }
 export type LiveSend = (url: string, init: LiveInit) => Promise<Response>;
 
