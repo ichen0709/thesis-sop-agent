@@ -1,0 +1,237 @@
+# 部署手冊（Worker 版，階段 7）
+
+> 適用範圍：本 branch（`cloudflare-backend`）的 Worker 版，部署到 Cloudflare Workers 的 `workers.dev`，前面用 Cloudflare Access 擋住。
+> 官方文件查閱日期：**2026-11-23**。官方頁面會改版，部署前請重新確認第 10 節的「未確認」項目。
+> **這次部署的目的是「基礎設施驗證」，不是正式上線：** `library/` 目前是空的，部署後所有提問都會顯示「現在無法回答」（紀錄 `library_empty`）。
+> 範例文件庫（`npm run dev:sample` 用的）**絕對不可以**進正式包；部署前檢查與測試會守住這一點（見第 9 節）。
+
+## 標記方式
+
+每一步前面標明誰做：
+
+- **【後台】** 你在 Cloudflare 或 Google 的網頁後台操作。
+- **【程式】** Claude Code 在程式、測試或文件裡做（不執行 wrangler 或 deploy）。
+- **【終端機】** 你在自己的 Windows PowerShell 執行；金鑰與鹽值由你自己輸入，不經過 Claude Code，也不貼進對話。
+
+**【未確認】** 表示官方頁面沒寫、或我們還沒實測。不拿記憶或推測補上。
+
+**email 名單：** 只存在 Cloudflare 後台的 Access policy（具名 email 規則）。**不寫進 repo、文件、測試或 commit 訊息。** 這份文件也不列任何實際 email。
+
+PowerShell 擋 `npm.ps1`、`npx.ps1` 時，改用 `npm.cmd`、`npx.cmd`。下面所有終端機指令都先進到 worker 資料夾：
+
+```powershell
+Set-Location C:\Users\PC02\thesis-sop-agent\worker
+```
+
+## 1. 前提與已知事實
+
+- Cloudflare 帳號已有；Zero Trust 免費方案已啟用；team 網域是 `icy-violet-4e2b.cloudflareaccess.com`；Workers 目前是空的。
+- 不使用自訂網域，只用 `workers.dev`。Worker 名稱是 `sop-agent`，網址是 `https://sop-agent.<帳號子網域>.workers.dev`（官方：`<Worker 名稱>.<子網域>.workers.dev`，https://developers.cloudflare.com/workers/configuration/routing/workers-dev/ ，查閱日期 2026-11-23）。
+- Google 後台已確認：專案專用、無帳單帳戶、金鑰限制為 Gemini API、每日配額已調為 300。金鑰目前只靠 `x-goog-api-key` 標頭運作；日後換金鑰若被要求綁服務帳戶，要先在本機驗證再部署。
+- 兩位老師都已同意部署。Access 只用「具名 email 名單」，**不使用**網域規則、Everyone 或任意 email 的一次性驗證碼。
+- 初始名單 4 人（你、組員、講師、陳老師）。組員的 email 還沒拿到，之後在後台補上。
+- Worker 的保護機制（程式與測試保證）：
+  - `ALLOWED_HOSTS`、`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD` 任一個沒填或格式不對，所有請求（含靜態檔）一律 403（fail closed）。
+  - 每個請求都驗證 Access 簽發的憑證（只收 RS256，簽發者、受眾 `aud`、到期時間都必須相符）；沒有憑證或驗證失敗一律 403。所以即使 Access 應用程式還沒建好，也沒有人能通過。
+  - Worker **不檢查 email 名單**，名單完全靠 Access policy。名單外的人能不能進來，只能在後台設定與部署後驗證（第 5 節）。
+- **本機已發現 workerd 與 Node 的差異**（`redirect: "error"` 在 workerd 不被支援，已修正，見 `docs/cloudflare-plan.md` 17.15）。所以部署前要先用 `npm run dev:sample` 在 workerd 上真的問一題。**正式環境因為文件庫是空的，測不到真實的 Gemini 路徑。**
+
+## 2. Cloudflare 後台步驟（部署前）
+
+兩條路線，**優先走路線 A**。
+
+### 路線 A：先建 Access 應用程式，再部署
+
+| 步驟 | 誰 | 做什麼 | 預期看到什麼 |
+|---|---|---|---|
+| A1 | 後台 | Workers & Pages 頁面確認「Your subdomain」已設定（帳號的 workers.dev 子網域）。沒有就先設一個，**記下它**。第一次 `wrangler deploy` 會不會提示註冊子網域：【未確認】 | 看到 `<子網域>.workers.dev` |
+| A2 | 後台 | Zero Trust → Integrations → Identity providers，新增 **One-time PIN**。官方寫新建立的 Zero Trust 組織**不會自動加入** OTP，要自己新增（https://developers.cloudflare.com/cloudflare-one/identity/one-time-pin/ ，2026-11-23） | 清單裡有 One-time PIN |
+| A3 | 後台 | Zero Trust → Access controls → Policies，建立**可重複使用**的政策：動作 Allow；Include 只用 **Emails**（具名 email）逐一列出名單；**不要**加網域規則、Everyone、或「任意 email」。Session Duration 設 **24 小時**（官方：政策層與應用程式層都可設，預設 24 小時，https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/ ，2026-11-23） | 政策存在，Include 只有 Emails 規則 |
+| A4 | 後台 | Zero Trust → Access controls → Applications → Create new application → Self-hosted and private → Add public hostname，主機名稱填 `sop-agent.<帳號子網域>.workers.dev`；Policies 套用 A3 的政策；Authentication 只勾 One-time PIN；Session Duration 24 小時 | 建立成功 |
+| A5 | 後台 | 取得 **Application Audience (AUD) Tag**：編輯該應用程式 → Additional settings（官方：https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/ ，2026-11-23） | 看到一串英數字 |
+| A6 | 後台 | 把**帳號子網域**與 **AUD** 交給 Claude Code（這兩個值不是金鑰，可以進 `wrangler.jsonc`；**不要**傳任何 email 或金鑰） | — |
+
+**路線 A 的未確認事項：**
+- 官方的 self-hosted 建立頁寫「網域必須屬於帳號內的有效 zone」，**沒有寫是否接受 workers.dev 主機名稱**；另一頁（https://developers.cloudflare.com/workers/configuration/cloudflare-access/ ）說可以用 workers.dev 主機名稱建 self-hosted 應用程式。兩頁沒有互相交代，**【未確認】**。在 A4 如果被拒絕，改走路線 B，並把被拒的畫面訊息告訴 Claude Code。
+- AUD 的確切格式：**【未確認】**（官方頁面沒寫）。檢查腳本只做寬鬆檢查（32 個以上英數字）。
+- Zero Trust 免費方案是否適用 self-hosted 應用程式：官方這幾頁沒寫，**【未確認】**。
+
+### 路線 B：A4 被拒時（先全空部署，再一鍵保護）
+
+1. 【程式】`wrangler.jsonc` 目前就是「ACCESS 三個值全空」的狀態，部署後 Worker 對所有請求回 403，不會有人通過。
+2. 【終端機】照第 3 節做第一次部署（跳過「填入設定」）。
+3. 【後台】Workers & Pages → `sop-agent` → Access 分頁 → **Protect this Worker behind Access** → 選 **All traffic** → 在 Authentication policy 選 A3 建好的可重複使用政策 → Session Duration 24 小時 → Apply Access（官方：https://developers.cloudflare.com/workers/configuration/cloudflare-access/ ，2026-11-23）。
+4. 取得 AUD。**這一步【未確認】**：官方沒寫一鍵保護流程是否會建立 self-hosted 應用程式、AUD 在 Worker 的 Access 分頁或 Zero Trust 的應用程式清單的哪裡看。先到 Zero Trust → Access controls → Applications 找找看有沒有這個應用程式，再照 A5 找 AUD；找不到就停下，把畫面回報給 Claude Code。
+5. 官方說明一鍵保護只列出「Cloudflare account」與「Email domain」兩種政策類型，**不一定能選到具名 email 的可重複使用政策**（官方寫「pick an existing policy or configure one」）。如果選不到，**不要**改用網域規則或 Cloudflare account；停下回報。
+6. 之後同路線 A 的 A6，接著第 3 節的「填入設定」與第二次部署。
+
+## 3. 填入設定、本機檢查、部署
+
+| 步驟 | 誰 | 做什麼 | 預期看到什麼 |
+|---|---|---|---|
+| 3-1 | 程式 | 在 `worker/wrangler.jsonc` 的 `vars` 填入三個值（另開一個 commit）：`ALLOWED_HOSTS` 是 `sop-agent.<帳號子網域>.workers.dev`（完全比對，不含 `https://` 與埠號）；`ACCESS_TEAM_DOMAIN` 是 `https://icy-violet-4e2b.cloudflareaccess.com`；`ACCESS_AUD` 是 A5 取得的值。**不得**出現 `ACCESS_LOCAL_BYPASS`；`GEMINI_API_KEY` 與 `DAILY_COUNTER_SALT` **不得**放在 `vars` | `git diff` 只有這三行 |
+| 3-2 | 終端機 | `npm run check:config` | 印出「部署前檢查通過：…都已填好，格式正確」。失敗會列出原因（只有鍵名，沒有值），**不要部署** |
+| 3-3 | 終端機 | `npm run typecheck`、`npx vitest run`（測試內部會做 `wrangler deploy --dry-run`，不登入、不上傳）、`npm audit --omit=dev` | 全部通過；audit 為 0 個漏洞 |
+| 3-4 | 終端機 | `npx wrangler login`：開瀏覽器做 OAuth，把 token 存在本機的設定檔（預設是純文字；官方也有 `--use-keyring` 加密選項，https://developers.cloudflare.com/workers/wrangler/commands/general/ ，2026-11-23） | 瀏覽器顯示授權成功 |
+| 3-5 | 終端機 | `npx wrangler whoami` | 顯示帳號與 token 存放位置；**確認是有 Zero Trust 的那個帳號** |
+| 3-6 | 終端機 | `npm run deploy:dry-run`：先跑 `check:config`，再用 `library/`（空的）重新建置，再執行 `wrangler deploy -c wrangler.jsonc --dry-run`（只編譯，不上傳） | 看到打包成功、列出 `env.DAILY_COUNTER (DailyCounter) Durable Object`、兩個 ratelimit binding |
+| 3-7 | 終端機 | `npm run deploy`：同上，但真的上傳。會建立 Worker `sop-agent`、workers.dev 路由、Durable Object 的 migration、限流 binding。**不帶任何金鑰** | 印出網址 `https://sop-agent.<子網域>.workers.dev` 與版本 ID |
+
+**第一次部署若出現錯誤：**
+- **Rate Limiting binding 在免費方案是否可用：【未確認】**（官方頁面沒寫方案限制，https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/ ）。
+- **Durable Object 的 SQLite migration 在免費方案是否可執行：【未確認】**。官方定價頁寫免費方案只能用 SQLite 儲存後端（https://developers.cloudflare.com/durable-objects/platform/pricing/ ），但沒有寫 migration 的實際行為。
+- 任何一項被拒，**停下並回報錯誤訊息，不要自行修改設定或程式**，會重新規劃。部署失敗不會留下半套的 Worker，但請用 `npx wrangler versions list` 與後台確認。
+
+`npm run deploy` 的行為：`check:config` 失敗就不會建置也不會部署。`wrangler deploy` 會覆蓋後台改過的 `vars`（官方說明需 `--keep-vars` 才保留），所以這些值**只改 `wrangler.jsonc`，不要在後台改**。
+
+## 4. 設定兩個 secret（由你自己在終端機輸入）
+
+兩個 secret 都**只能**用 `wrangler secret put`，不得放在 `vars`、不得貼進對話、不得寫進任何檔案。**【終端機】**
+
+```powershell
+# 1. Gemini API 金鑰：互動輸入，指令會提示你貼上，貼上的內容不會顯示在畫面上
+npx wrangler secret put GEMINI_API_KEY
+
+# 2. 每日計數的鹽值：用「新的」隨機值，不要和本機 .dev.vars 的相同。
+#    下面這串指令產生 32 位元組的隨機值，直接交給 wrangler，不會顯示在畫面上，也不會存成檔案
+$bytes = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes); [Convert]::ToBase64String($bytes) | npx wrangler secret put DAILY_COUNTER_SALT
+
+# 3. 確認兩個名稱都在（只列名稱與類型，不顯示值）
+npx wrangler secret list
+```
+
+- 官方說明 `wrangler secret put` 會建立新版本並立即部署；secret 不會被之後的 `wrangler deploy` 刪除（https://developers.cloudflare.com/workers/wrangler/commands/workers/ ，2026-11-23）。
+- 官方說明 `secret put` 可接受管線輸入，但是否會把結尾的換行一起存進去：**【未確認】**。對鹽值沒有影響（每次用同一個值）；金鑰要互動輸入，避免換行混進去。
+- Worker 還不存在時 `secret put` 的行為：**【未確認】**，所以放在第一次部署之後。
+- 沒設鹽值或少於 16 字元：每次提問都回「現在無法回答」（`config_missing`）；沒設金鑰：模型為空，同樣回「現在無法回答」。這是安全的失敗。
+- 日後輪換鹽值：重新執行第 2 條。舊的每日計數會被視為不同使用者，等於所有人的每日額度重置，沒有資料外洩問題。
+
+## 5. 部署後驗證清單
+
+`<網址>` 代表 `https://sop-agent.<帳號子網域>.workers.dev`。每一項都寫了預期看到什麼；**任何一項不符就停下，回報實際看到什麼**。
+
+### 不需要打 Gemini 的
+
+| # | 誰 | 怎麼做 | 預期看到什麼 |
+|---|---|---|---|
+| V1 | 終端機或程式 | 未登入打首頁：`curl.exe -s -o NUL -w '%{http_code} %{redirect_url}' <網址>/` | 狀態碼 `302`，轉址網址含 `icy-violet-4e2b.cloudflareaccess.com`；**不是** `200`。實際行為（302 或 403）：【未確認】，兩者都算被擋，`200` 不行 |
+| V2 | 終端機或程式 | 未登入打 API：`curl.exe -s -o NUL -w '%{http_code}' <網址>/api/meta` | `302` 或 `403`，**不是** `200` |
+| V3 | 終端機或程式 | 未登入送提問（不會呼叫 Gemini，因為在 Access 就被擋）：`curl.exe -s -o NUL -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' <網址>/api/ask` | `302` 或 `403`，**不是** `200`，也沒有 JSON 卡片 |
+| V4 | 後台 | Workers & Pages → `sop-agent` → Settings → Domains & Routes | workers.dev 為啟用；**預覽網址（Preview URLs）為停用**。`preview_urls` 沒有寫時的預設值【未確認】，所以我們明確寫了 `false`，這一項要肉眼確認 |
+| V5 | 後台＋你的信箱 | 用一個**不在名單內**的 email 在登入頁請求驗證碼 | 頁面顯示一般訊息（不透露名單）；信箱**收不到信**（官方：被政策擋下的人不會收到 email）。這是確認名單正確的唯一方法，**不能省** |
+| V6 | 後台＋你的信箱 | 用**名單內**的 email 登入 | 收到驗證碼（官方：10 分鐘內有效、單次使用）；輸入後看到問答頁面 |
+| V7 | 瀏覽器 | 登入後開 `<網址>/api/meta` | JSON：`stages` 是 4 個階段（口試前、口試後、論文上傳、離校）、`stages_placeholder` 是 `true`、`library_updated` 是 `null`、`max_question_chars` 是 500、`contact` 有系所聯絡方式 |
+| V8 | 後台 | Workers & Pages → `sop-agent` → Settings → Variables and Secrets | 看到 `ALLOWED_HOSTS`、`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD`、`GEMINI_MODEL` 等 vars；有兩個 secret（`GEMINI_API_KEY`、`DAILY_COUNTER_SALT`）；**沒有** `ACCESS_LOCAL_BYPASS` |
+| V9 | 後台 | Settings → Observability | 顯示關閉。關閉在後台是否確實生效：**【未確認】**（官方只寫新建立的 Worker 預設啟用，沒寫設成 `false` 的效果） |
+| V10 | 後台 | Zero Trust → Access controls → Applications，開啟該應用程式 | Session Duration 是 24 小時；政策的 Include 只有 Emails 規則 |
+| V11 | 終端機 | `npx wrangler secret list` | 列出 `GEMINI_API_KEY` 與 `DAILY_COUNTER_SALT` 兩個名稱（不顯示值） |
+
+錯的 `Host` 與錯的 `Origin` 在正式網址上**測不了**：未登入的請求在 Access 就被擋掉到不了 Worker，而 `Host` 由網址決定。這兩項靠本機的自動測試（`guard.ts`、`handler` 測試）與 `npm run dev:sample` 的實測（錯的 Host 與 Origin 都回 403）。
+
+### 需要登入後（會經過 Worker，但文件庫是空的，**不會呼叫 Gemini**）
+
+| # | 誰 | 怎麼做 | 預期看到什麼 |
+|---|---|---|---|
+| V12 | 瀏覽器 | 登入後選階段、輸入任何問題、送出 | 顯示「現在無法回答，請稍後再試，或直接洽系辦。」，下方有系所聯絡方式。**這是 `library_empty` 的預期結果，不是錯誤**。每次提問都會算進每日計數（每人 30 次、全站 200 次） |
+| V13 | 瀏覽器 | 一分鐘內連續送出超過 3 次 | 出現「提問太頻繁，請等約一分鐘再試」。Rate Limiting binding 是近似值（各資料中心各自計算），不保證在第 4 次剛好出現，也可能稍晚出現；**binding 在免費方案是否可用：【未確認】**，若 V12 就看到「現在無法回答」且 `tail` 顯示 `config_missing`，原因可能就是它 |
+| V14 | 終端機 | 在做 V6 到 V13 的同時，另開一個 PowerShell 視窗執行 `npx wrangler tail`。官方：即時顯示 console 與例外紀錄。observability 關閉時 `tail` 能不能用：**【未確認】** | 看到 `{"time":"…","error":"library_empty","step":"select_docs"}`（V12），V13 時另有 `{"…"error":"rate_limited","step":"rate_limit"}`。**不得**看到 `config_missing`（`ACCESS_*` 或鹽值或 binding 有缺）、`access_unavailable`（Worker 抓不到 Access 公鑰）、`internal_error`；也不得看到 `exceededCpu`（超過 CPU 時間）或 Error 1102。紀錄裡只會有時間、固定代號、步驟，沒有 email、問題或回答 |
+| V15 | 終端機 | 隔天（超過 24 小時後）再開頁面 | 被要求重新登入（驗證 Session Duration） |
+
+**V14 看到 `access_unavailable` 的意思：** 這是**第一次在 workerd 實測**Worker 向 `https://icy-violet-4e2b.cloudflareaccess.com/cdn-cgi/access/certs` 取公鑰的路徑（本機因為免 Access 沒走到這一段）。看到就停下回報。
+
+**真實的 Gemini 路徑在這次部署測不到。** 文件庫是空的，V12 在選文件那一步就結束了，根本不會呼叫 Gemini。金鑰是否可用、Gemini 回應在 workerd 的解析，要等 `library/` 有真實文件之後才能在正式環境驗證。在那之前只有 `npm run dev:sample` 的本機實測（會用掉免費額度）。
+
+**CPU 時間：** 官方寫免費方案每個請求 10 ms CPU，超過回 Error 1102；等待 `fetch()` 的時間不算 CPU（https://developers.cloudflare.com/workers/platform/limits/ ，2026-11-23）。**我們夠不夠：【未確認】。** 空文件庫的路徑只會測到 Access 憑證驗證與處理函式，測不到最吃 CPU 的「模型回應解析加出處驗證」。真實文件庫上線後必須再觀察一次（`tail` 看 `exceededCpu`）。
+
+## 6. 日後補人與移除
+
+只在 **Access policy 的具名 email 規則**操作；**不改成網域規則，不需要重新部署**。
+
+| 要做什麼 | 誰 | 怎麼做 |
+|---|---|---|
+| 加人（例如組員、陳老師的 email 確認後） | 後台 | Zero Trust → Access controls → Policies → 編輯 A3 的政策 → 在 Include 的 Emails 加入該 email。所有套用它的應用程式同步生效 |
+| 移除 | 後台 | 同一處刪除該 email；再到 Zero Trust → Team & Resources → Users，選該使用者 → Action → Revoke，立即撤銷其現有登入（官方說明，https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/ ，2026-11-23） |
+| 撤銷所有人的登入 | 後台 | Applications → 編輯該應用程式 → Revoke existing tokens |
+| 加人後驗證 | 後台＋信箱 | 重做 V5（名單外收不到信）與 V6（名單內收得到） |
+
+- 名單只列必要的人。官方帳號限制頁沒有寫 Zero Trust 免費方案的人數上限與超過後怎麼處理（https://developers.cloudflare.com/cloudflare-one/account-limits/ ，2026-11-23），「超過 50 人收費」**【未確認】**。做法：名單只放具名 email、人數維持在個位數；每次加人前看 Zero Trust 後台的使用者與帳單頁；後台是否綁了付款方式請自己確認。
+- 登入紀錄（Access authentication logs）會記錄登入者的 email、IP、時間等，保留期限【未確認】，見 `docs/data-handling.md` 第 6 節。
+
+## 7. 最後一步：登出
+
+部署與設定都完成後，**【終端機】** 執行：
+
+```powershell
+npx wrangler logout
+```
+
+官方說明這會讓目前的 OAuth token 失效並刪除本機儲存的憑證（https://developers.cloudflare.com/workers/wrangler/commands/general/ ，2026-11-23）。之後再次部署要重新 `wrangler login`。
+
+## 8. 回復與關閉
+
+| 要做什麼 | 誰 | 怎麼做 | 備註 |
+|---|---|---|---|
+| 讓所有人進不來（最快） | 後台 | 刪除該 Access 應用程式，或把政策改成不允許任何人；再 Revoke existing tokens | Worker 自己驗證憑證，沒有憑證一律 403 |
+| 回到上一版程式 | 終端機 | `npx wrangler versions list` 看版本，再 `npx wrangler rollback`（不給版本 ID 就回到前一版）。官方：回復後成為所有路由與網域的啟用部署 | 只回復程式，不回復 secret |
+| 立刻下線 | 終端機 | 先 `npx wrangler delete --dry-run` 看會刪什麼，再 `npx wrangler delete`。官方：刪除 Worker 與相關資源 | **Durable Object 的資料是否一併刪除：【未確認】**（官方沒寫） |
+| 刪除金鑰 | 終端機 | `npx wrangler secret delete GEMINI_API_KEY` | 之後模型為空，所有提問回「現在無法回答」，是安全的失敗 |
+| 金鑰洩漏或可疑 | 後台＋終端機 | 先到 Google AI Studio 輪換或撤銷金鑰（後台），再 `npx wrangler secret put GEMINI_API_KEY` 設新的（終端機） | Google 每日配額 300、無帳單帳戶是最後一道上限 |
+| 輪換鹽值 | 終端機 | 見第 4 節 | 每日額度重置，沒有外洩問題 |
+| 關閉 workers.dev 網址 | 程式＋終端機 | 把 `workers_dev` 改成 `false` 並重新部署（官方說只在後台關、設定檔沒改，下一次部署會再開回來）。**注意：** 檢查腳本要求 `workers_dev` 是 `true`（沒有自訂網域），改成 `false` 會讓 `npm run deploy` 失敗，需要同時調整檢查腳本與測試，所以不是緊急手段 | 緊急用上面「讓所有人進不來」 |
+
+## 9. 已知差異（不假裝已滿足）
+
+**講師清單要求「停用 workers.dev」，我們目前做不到。** 我們沒有自訂網域，Worker 只能透過 `workers.dev` 對外，停用它等於整個服務下線。替代做法：
+
+1. **`workers.dev` 後面放 Access**，名單只有具名 email，登入只用 One-time PIN。
+2. **Worker 自己驗證 Access JWT**（只收 RS256，簽發者、受眾 `aud`、到期時間都必須相符），不信任 Access 在前面這件事；沒有憑證一律 403。
+3. **只放行單一主機**：`ALLOWED_HOSTS` 完全比對 `sop-agent.<子網域>.workers.dev`，其他主機名稱（含預覽與版本網址）都回 403。
+4. **預覽網址關閉**（`preview_urls: false`）。注意官方說明關掉 `workers.dev` 路由**不會**關閉預覽網址，所以兩件事是分開的。
+5. 使用自訂網域才能真正停用 `workers.dev`。自訂網域需要自己擁有網域（通常有費用，金額與方案我們沒有查證）；**若老師要求，再評估**。
+
+### 講師清單逐條對照（二 Cloudflare Access、三 Cloudflare Worker）
+
+| 項目 | 由程式或測試保證 | 只能靠後台手動 | 部署後怎麼確認 |
+|---|---|---|---|
+| **二：policy 用白名單** | 無（Worker 不檢查 email 名單，只驗憑證） | 具名 email 的 Allow 政策；不用網域、Everyone、任意 OTP | V5、V6 |
+| **二：涵蓋所有 hostname** | `ALLOWED_HOSTS` 只放行單一主機（`worker/src/guard.ts` 與測試）；`preview_urls: false`（`check:config` 與 `deploy-gate.test.ts`）；Worker 驗證 `aud`，其他應用程式的憑證不能通過 | 應用程式要綁 workers.dev 主機名稱（路線 A），或一鍵保護（路線 B，涵蓋 Worker 全部網域）。路線 B 是否能用具名 email 政策：【未確認】 | V1、V2、V4 |
+| **二：session 不超過 24 小時** | 無（Worker 只驗 `exp`，不檢查總時長） | 應用程式與政策的 Session Duration 設 24 小時（預設也是 24 小時） | V10、V15 |
+| **二：名單只列必要的人** | 無 | 初始 4 人，之後人為控制 | 第 6 節 |
+| **三：`GEMINI_API_KEY` 用 secret put** | `check:config` 禁止 `vars` 出現名稱含 KEY、SALT、TOKEN、SECRET 的鍵；`no-secrets.test.ts` 掃描 repo；`deploy-config.test.ts` 禁止部署指令帶值 | 實際執行 `secret put`（第 4 節） | V8、V11 |
+| **三：設定 ALLOWED_HOSTS、ACCESS_TEAM_DOMAIN、ACCESS_AUD** | 空的時候 fail closed；填好時 `check:config` 檢查格式與一致性 | 值要和後台一致（我們無法自動比對） | V6、V14 |
+| **三：不使用 ACCESS_LOCAL_BYPASS** | `bypass.test.ts` 與 `check:config`；就算有人在後台加上，三個條件（變數值正確、清單全是 localhost、請求主機是 localhost）也無法在正式網址啟動 | 無 | V8 |
+| **三：observability 關閉** | `check:config` 與 `deploy-gate.test.ts` 確認設定檔是 `false` | 後台是否確實生效：【未確認】 | V9 |
+| **三：只部署 wrangler.jsonc，不部署 demo 或 sample** | `deploy` 固定帶 `-c wrangler.jsonc`；`check:config` 拒絕 sample／demo 字樣；`sample-config.test.ts`；`bundle-production.test.ts`（正式打包輸出找不到範例的任何痕跡） | 有人手動執行 `wrangler deploy -c wrangler.sample.jsonc` 沒有東西能阻止，只有設定檔頂端的警告 | 部署輸出的 Worker 名稱是 `sop-agent` |
+| **（衝突）停用 workers.dev** | 不滿足；上面的替代做法有測試守住 | — | 已知差異 |
+
+## 10. 【未確認】項目與官方網址
+
+查閱日期 2026-11-23（除非另有標示）。
+
+| # | 項目 | 官方頁面 | 狀態 |
+|---|---|---|---|
+| 1 | Rate Limiting binding 在免費方案是否可用 | https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/ | 頁面沒寫方案限制：**未確認**；第一次部署時確認 |
+| 2 | Durable Object 的 SQLite migration 在免費方案是否可執行 | https://developers.cloudflare.com/durable-objects/platform/pricing/ 、 https://developers.cloudflare.com/durable-objects/best-practices/access-durable-objects-storage/ | 定價頁寫免費方案只能用 SQLite；migration 的實際行為：**未確認** |
+| 3 | 10 ms CPU 對我們是否足夠 | https://developers.cloudflare.com/workers/platform/limits/ | 官方數字已確認（10 ms；等待 `fetch()` 不算）；**我們夠不夠：未確認**，空文件庫測不到最重的路徑 |
+| 4 | 路線 A：self-hosted 應用程式是否接受 workers.dev 主機名稱 | https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/ 、 https://developers.cloudflare.com/workers/configuration/cloudflare-access/ | 兩頁沒有互相交代：**未確認** |
+| 5 | 路線 B：一鍵保護是否建立 self-hosted 應用程式、AUD 在哪裡看、能否選具名 email 的政策 | https://developers.cloudflare.com/workers/configuration/cloudflare-access/ | **未確認** |
+| 6 | AUD 的確切格式 | https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/ | 頁面沒寫格式：**未確認**；只做「32 個以上英數字」的寬鬆檢查 |
+| 7 | observability 設成 `false` 在後台是否確實生效 | https://developers.cloudflare.com/workers/observability/logs/workers-logs/ | 官方沒寫設成 `false` 的效果：**未確認**（查閱日期 2026-11-18） |
+| 8 | `preview_urls` 沒寫時的預設值 | https://developers.cloudflare.com/workers/wrangler/configuration/ | 預設值**未確認**，所以明確寫 `false` |
+| 9 | 第一次 `wrangler deploy` 是否提示註冊 workers.dev 子網域 | https://developers.cloudflare.com/workers/configuration/routing/workers-dev/ | **未確認**，所以 A1 要先在後台確認 |
+| 10 | Zero Trust 免費方案是否適用 self-hosted 應用程式；人數上限與超過後的處理 | https://developers.cloudflare.com/cloudflare-one/account-limits/ | **未確認** |
+| 11 | `secret put` 管線輸入是否帶入結尾換行；Worker 不存在時的行為 | https://developers.cloudflare.com/workers/wrangler/commands/workers/ | **未確認** |
+| 12 | `wrangler tail` 在 observability 關閉時能否使用 | 同上 | **未確認** |
+| 13 | `wrangler delete` 是否刪除 Durable Object 的資料；Cloudflare 側對 Durable Object 儲存的備份與刪除行為 | 同上；https://developers.cloudflare.com/durable-objects/platform/pricing/ | **未確認** |
+| 14 | 未登入請求被 Access 擋下時，實際回 302 還是 403 | — | **未確認**（V1 到 V3 兩者都接受） |
+| 15 | Access 登入紀錄的保留期限 | https://developers.cloudflare.com/cloudflare-one/insights/logs/dashboard-logs/access-authentication-logs/ （2026-11-18） | **未確認** |
+| 16 | 正式環境的真實 Gemini 路徑（workerd 解析回應、金鑰可用） | — | 空文件庫**測不到**，要等真實文件庫 |
+
+## 11. 遇到下列情況：停下並回報，不要自行修
+
+- `npm run check:config` 失敗。
+- `wrangler deploy` 因 Rate Limiting binding 或 Durable Object migration 被拒。
+- 路線 A 的 A4 被拒絕（改走路線 B 前先回報畫面訊息）。
+- 路線 B 找不到 AUD，或一鍵保護選不到具名 email 的政策。
+- 驗證清單任何一項與預期不符（特別是 V1 到 V3 看到 `200`、V5 名單外收到信、V14 看到 `config_missing`、`access_unavailable`、`exceededCpu`）。
+- 任何需要用到網域規則、Everyone 或任意 email 的做法。

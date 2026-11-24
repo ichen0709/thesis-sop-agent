@@ -422,8 +422,8 @@ log = "logs/app.log"
 
 | 名稱 | 說明 | 目前的值 |
 |---|---|---|
-| `ALLOWED_HOSTS` | 允許的 `Host` | 本機開發值 `localhost:8787,127.0.0.1:8787`；部署時換成實際主機名稱（沒有自訂網域時是 `<Worker 名稱>.<帳號子網域>.workers.dev`，不含 `https://`、不含埠號；做法見 `docs/cloudflare-plan.md` 17.13）（階段 7） |
-| `ACCESS_TEAM_DOMAIN`、`ACCESS_AUD` | Cloudflare Access 的團隊網域與 AUD | 空字串；沒填、或格式不對，一律 403 並記 `config_missing` |
+| `ALLOWED_HOSTS` | 允許的 `Host` | 本機開發值 `localhost:8787,127.0.0.1:8787`；部署時換成實際主機名稱（沒有自訂網域時是 `<Worker 名稱>.<帳號子網域>.workers.dev`，不含 `https://`、不含埠號；做法見 `docs/cloudflare-plan.md` 17.13；部署步驟與驗證見 `docs/deployment.md`）（階段 7）。正式的 `wrangler.jsonc` 目前是空字串，Worker 會 fail closed（所有請求 403） |
+| `ACCESS_TEAM_DOMAIN`、`ACCESS_AUD` | Cloudflare Access 的團隊網域與 AUD | 空字串；沒填、或格式不對，一律 403 並記 `config_missing`。部署前由 `npm run check:config`（`worker/scripts/check-deploy-config.ts`）檢查：這兩個值加上 `ALLOWED_HOSTS` 要嘛全空、要嘛全填好且格式正確；`workers_dev` 與 `preview_urls` 也寫在 `wrangler.jsonc`（部署見 `docs/deployment.md`） |
 | `MAX_QUESTION_CHARS` | 問題字數上限 | 500 |
 | `MAX_BODY_BYTES` | 請求本文上限（位元組） | 8192 |
 | `GEMINI_MODEL` | 模型名稱 | `gemini-3.5-flash-lite` |

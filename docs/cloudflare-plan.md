@@ -147,7 +147,7 @@
 | 4 Gemini 串接（不消耗額度） | 請求組裝、HTTP 錯誤對應、逾時與大小上限、哨兵金鑰測試 | 完成（已 commit：408365e） |
 | 5 消耗免費額度的手動驗證 | 先 `countTokens` 量實際 token，再做穩定度實測；前置條件：使用者提供 AI Studio 的 RPM／TPM／RPD 並填好 `.dev.vars` | 完成：第 1 到 5 步的真實呼叫、兩輪穩定度實測（見第 15 到 17 節） |
 | 6 文件更新 | requirements、architecture、README、CLAUDE.md、資料處理聲明、正式程式的紀錄把 HTTP 503 分成獨立的固定代號（例如 `api_overloaded`） | 進行中：a 塊（503 代號與忙線卡，be3267f）、b 塊（前端載入狀態，11372fa）已 commit；c 塊（文件，見 17.7、17.8 與 `docs/data-handling.md`）已寫完，待驗證 |
-| 7 部署（等使用者說可以） | Access 設定、部署前清單、部署後檢查 | 未開始 |
+| 7 部署（等使用者說可以） | Access 設定、部署前清單、部署後檢查 | 準備中，**尚未部署**：區塊 1（部署前檢查腳本，c39e4ce）已 commit；區塊 2（`docs/deployment.md` 與文件同步）已寫完，待驗證；之後依序是填入正式值、部署、設定兩個 secret、部署後驗證 |
 
 階段 5 每一步開始前先問使用者。階段 5 的步驟順序：先對真文件庫做 `countTokens`（量實際 token），再做穩定度實測；
 各步驟消耗的免費額度（請求次數與 token 量）在階段 5 開始前列給使用者確認。
@@ -873,3 +873,15 @@ npm audit --omit=dev
 - **為什麼自動測試抓不到：** 所有自動測試都在 Node 裡跑，專案沒有加 Workers 專用的測試環境（先前決定），所以 workerd 專屬的限制測不到。**要確認真實環境，必須用 `npm run dev:sample` 真的問一題**（會用掉一次 Gemini 額度與一次每日計數）。
 - **尚未在 workerd 驗證的部分：** 修正後仍可能有其他 workerd 與 Node 的差異（例如回應本文的串流讀取）；我只確認了 `redirect`、`signal`、`fetch.bind(globalThis)` 沒有被拒絕。若真實提問仍是 `api_error`，下一步是暫時加上只印狀態碼、`error.status`（大寫英文與底線）與例外類別名稱的診斷行（不印金鑰、請求內容、回應本文、問題或回答），診斷完還原。
 - **實測腳本沒有改：** `worker/scripts/live-lib.ts` 自己發的請求仍用 `"error"`（Node 支援）。
+
+### 17.16 階段 7 的部署準備（尚未部署）
+
+查閱日期 2026-11-23。完整步驟、驗證清單與回復方法見 **`docs/deployment.md`**；這裡只記決定與狀態。
+
+- **目的：** 基礎設施驗證，不是正式上線。`library/` 是空的，部署後所有提問都回「現在無法回答」（`library_empty`）；**正式環境測不到真實的 Gemini 路徑**。範例文件庫（`dev:sample`）絕對不能進正式包。
+- **Access：** 只用「具名 email 名單」（名單只存在 Access policy，不進 repo、文件、測試或 commit），登入只用 One-time PIN（官方寫它不是新組織的預設，要自己新增），Session Duration 24 小時。不使用網域規則、Everyone 或任意 email。
+- **順序：** 路線 A 優先（先在 Access 建 self-hosted 應用程式、取得 AUD，再填設定與部署）；被拒時走路線 B（先以空的 ACCESS 設定部署，所有請求 403，再用「Protect this Worker behind Access」取得 AUD 後重新部署）。
+- **設定：** 全部放 `worker/wrangler.jsonc`（`workers_dev: true`、`preview_urls: false`、observability 關閉、沒有 `ACCESS_LOCAL_BYPASS`）。`ALLOWED_HOSTS`、`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD` 目前是空的（fail closed），取得值之後用另一個 commit 填入。`GEMINI_API_KEY` 與 `DAILY_COUNTER_SALT` 只能用 `wrangler secret put`，由使用者自己輸入。
+- **部署前檢查：** `worker/scripts/check-deploy-config.ts`（`npm run check:config`），`deploy` 與 `deploy:dry-run` 會先跑它。三個 ACCESS 值只允許全空或全填好；AUD 只做「32 個以上英數字」的寬鬆檢查（**格式未確認**）。測試是 `worker/test/deploy-gate.test.ts`。
+- **已知差異：** 講師清單要求停用 workers.dev，我們沒有自訂網域做不到；替代做法是 workers.dev 後面放 Access、Worker 自己驗證 Access JWT、只放行單一主機、預覽網址關閉。自訂網域需要自己擁有網域（費用與方案未查證），若老師要求再評估。
+- **未確認（部署時才會知道）：** Rate Limiting binding 與 Durable Object migration 在免費方案是否可用（被拒就停下回報、重新規劃，不自行修）、10 ms CPU 是否足夠、路線 B 的一鍵保護是否建立 self-hosted 應用程式與 AUD 在哪裡看、observability 關閉是否在後台確實生效、AUD 的確切格式。完整清單（16 項，含官方網址）見 `docs/deployment.md` 第 10 節。

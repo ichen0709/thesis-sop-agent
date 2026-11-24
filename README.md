@@ -69,6 +69,15 @@ npm run dev:sample    # 真的 Gemini ＋ 範例文件庫（tests/fixtures/libra
 - 需要 `worker/.dev.vars` 裡的 `GEMINI_API_KEY` 與 `DAILY_COUNTER_SALT`（至少 16 字元），由你自己填。
 - **它不會被部署帶走：** `npm run deploy` 先用 `library/` 重新建置到 `src/generated/`，再用 `wrangler.jsonc` 部署；範例檔案在 `worker/sample/`，`src/` 沒有任何引用，正式的打包輸出也找不到它（`worker/test/sample-config.test.ts`、`worker/test/bundle-production.test.ts`）。
 
+## 部署 Worker 版（階段 7，尚未部署）
+
+部署到 Cloudflare 的 `workers.dev`，前面用 Cloudflare Access 的具名 email 名單擋住。**目前只完成部署前的準備，還沒有部署**；這次部署是基礎設施驗證，`library/` 是空的，所有提問都會顯示「現在無法回答」。
+
+- 完整步驟（後台設定、填入設定、`wrangler login`、`deploy:dry-run`、`deploy`、兩個 secret、部署後驗證清單、補人、登出、回復）見 [`docs/deployment.md`](docs/deployment.md)。
+- `npm run deploy` 與 `npm run deploy:dry-run` 會先跑 `npm run check:config`：`ALLOWED_HOSTS`、`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD` 要嘛全空（Worker 會 fail closed，所有請求 403）、要嘛全填好且格式正確，同時檢查預覽網址已關閉、沒有本機略過驗證、`vars` 裡沒有金鑰、沒有範例或示範的痕跡。
+- 金鑰與鹽值只能用 `wrangler secret put`，由你自己在終端機輸入；email 名單只存在 Cloudflare 後台的 Access policy，不進 repo。
+- 範例文件庫（`npm run dev:sample`）絕對不會被部署帶走。
+
 ## 啟動伺服器（本機版 main）
 
 ```text
