@@ -206,26 +206,26 @@ npx wrangler logout
 
 ## 10. 【未確認】項目與官方網址
 
-查閱日期 2026-11-23（除非另有標示）。
+查閱日期 2026-11-23（除非另有標示）。2026-11-25 完成實際部署，第 1、2、4、12 項已確認，第 10 項部分確認；其餘仍未確認，**特別是第 3 項（10 ms CPU）、第 7 項（observability 關閉是否在後台生效）、第 16 項（正式環境的真實 Gemini 路徑）**。
 
 | # | 項目 | 官方頁面 | 狀態 |
 |---|---|---|---|
-| 1 | Rate Limiting binding 在免費方案是否可用 | https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/ | 頁面沒寫方案限制：**未確認**；第一次部署時確認 |
-| 2 | Durable Object 的 SQLite migration 在免費方案是否可執行 | https://developers.cloudflare.com/durable-objects/platform/pricing/ 、 https://developers.cloudflare.com/durable-objects/best-practices/access-durable-objects-storage/ | 定價頁寫免費方案只能用 SQLite；migration 的實際行為：**未確認** |
+| 1 | Rate Limiting binding 在免費方案是否可用 | https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/ | 頁面沒寫方案限制；**已確認（日期 2026-11-25）**，依據：2026-11-25 的實際部署（部署版本 ID 5b39fc8f-be2c-46d5-9fc6-69a858c6a8ad），由使用者回報。免費方案部署成功，V12、V13 通過 |
+| 2 | Durable Object 的 SQLite migration 在免費方案是否可執行 | https://developers.cloudflare.com/durable-objects/platform/pricing/ 、 https://developers.cloudflare.com/durable-objects/best-practices/access-durable-objects-storage/ | 定價頁寫免費方案只能用 SQLite；官方沒寫 migration 的實際行為；**已確認（日期 2026-11-25）**，依據：2026-11-25 的實際部署（部署版本 ID 5b39fc8f-be2c-46d5-9fc6-69a858c6a8ad），由使用者回報。免費方案的 SQLite migration 部署成功 |
 | 3 | 10 ms CPU 對我們是否足夠 | https://developers.cloudflare.com/workers/platform/limits/ | 官方數字已確認（10 ms；等待 `fetch()` 不算）；**我們夠不夠：未確認**，空文件庫測不到最重的路徑 |
-| 4 | 路線 A：self-hosted 應用程式是否接受 workers.dev 主機名稱 | https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/ 、 https://developers.cloudflare.com/workers/configuration/cloudflare-access/ | 兩頁沒有互相交代：**未確認** |
-| 5 | 路線 B：一鍵保護是否建立 self-hosted 應用程式、AUD 在哪裡看、能否選具名 email 的政策 | https://developers.cloudflare.com/workers/configuration/cloudflare-access/ | **未確認** |
+| 4 | 路線 A：self-hosted 應用程式是否接受 workers.dev 主機名稱 | https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/ 、 https://developers.cloudflare.com/workers/configuration/cloudflare-access/ | 兩頁沒有互相交代；**已確認（日期 2026-11-25）**，依據：2026-11-25 的實際部署（部署版本 ID 5b39fc8f-be2c-46d5-9fc6-69a858c6a8ad），由使用者回報。路線 A 成功，Access 接受 workers.dev 主機名稱。補充：建立時 Worker 區塊選不到這個 Worker，把該列刪掉後仍能建立 |
+| 5 | 路線 B：一鍵保護是否建立 self-hosted 應用程式、AUD 在哪裡看、能否選具名 email 的政策 | https://developers.cloudflare.com/workers/configuration/cloudflare-access/ | **未實測**：這次走路線 A，沒有用到路線 B；日後若走路線 B 仍是未確認 |
 | 6 | AUD 的確切格式 | https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/ | 頁面沒寫格式：**未確認**；只做「32 個以上英數字」的寬鬆檢查 |
 | 7 | observability 設成 `false` 在後台是否確實生效 | https://developers.cloudflare.com/workers/observability/logs/workers-logs/ | 官方沒寫設成 `false` 的效果：**未確認**（查閱日期 2026-11-18） |
 | 8 | `preview_urls` 沒寫時的預設值 | https://developers.cloudflare.com/workers/wrangler/configuration/ | 預設值**未確認**，所以明確寫 `false` |
 | 9 | 第一次 `wrangler deploy` 是否提示註冊 workers.dev 子網域 | https://developers.cloudflare.com/workers/configuration/routing/workers-dev/ | **未確認**，所以 A1 要先在後台確認 |
-| 10 | Zero Trust 免費方案是否適用 self-hosted 應用程式；人數上限與超過後的處理 | https://developers.cloudflare.com/cloudflare-one/account-limits/ | **未確認** |
+| 10 | Zero Trust 免費方案是否適用 self-hosted 應用程式；人數上限與超過後的處理 | https://developers.cloudflare.com/cloudflare-one/account-limits/ | self-hosted 應用程式：**已確認（日期 2026-11-25）**，依據：2026-11-25 的實際部署（部署版本 ID 5b39fc8f-be2c-46d5-9fc6-69a858c6a8ad），由使用者回報。此帳號建立成功、名單 4 人。人數上限與超過後的處理：**仍未確認** |
 | 11 | `secret put` 管線輸入是否帶入結尾換行；Worker 不存在時的行為 | https://developers.cloudflare.com/workers/wrangler/commands/workers/ | **未確認** |
-| 12 | `wrangler tail` 在 observability 關閉時能否使用 | 同上 | **未確認** |
+| 12 | `wrangler tail` 在 observability 關閉時能否使用 | 同上 | **已確認（日期 2026-11-25）**，依據：2026-11-25 的實際部署（部署版本 ID 5b39fc8f-be2c-46d5-9fc6-69a858c6a8ad），由使用者回報。`tail` 可用，看得到 `library_empty`（V14）。後台設定本身是否生效仍是第 7 項 |
 | 13 | `wrangler delete` 是否刪除 Durable Object 的資料；Cloudflare 側對 Durable Object 儲存的備份與刪除行為 | 同上；https://developers.cloudflare.com/durable-objects/platform/pricing/ | **未確認** |
 | 14 | 未登入請求被 Access 擋下時，實際回 302 還是 403 | — | **未確認**（V1 到 V3 兩者都接受） |
 | 15 | Access 登入紀錄的保留期限 | https://developers.cloudflare.com/cloudflare-one/insights/logs/dashboard-logs/access-authentication-logs/ （2026-11-18） | **未確認** |
-| 16 | 正式環境的真實 Gemini 路徑（workerd 解析回應、金鑰可用） | — | 空文件庫**測不到**，要等真實文件庫 |
+| 16 | 正式環境的真實 Gemini 路徑（workerd 解析回應、金鑰可用） | — | **仍未確認**：空文件庫測不到（提問只走到 `library_empty`），要等真實文件庫 |
 
 ## 11. 遇到下列情況：停下並回報，不要自行修
 
@@ -235,3 +235,15 @@ npx wrangler logout
 - 路線 B 找不到 AUD，或一鍵保護選不到具名 email 的政策。
 - 驗證清單任何一項與預期不符（特別是 V1 到 V3 看到 `200`、V5 名單外收到信、V14 看到 `config_missing`、`access_unavailable`、`exceededCpu`）。
 - 任何需要用到網域規則、Everyone 或任意 email 的做法。
+
+## 12. 部署結果紀錄（2026-11-25）
+
+以下是使用者實際操作後回報的結果，照實記錄，不是 Claude Code 的推論。
+
+- **網址：** https://sop-agent.ndhu-sop.workers.dev
+- **部署版本 ID：** 5b39fc8f-be2c-46d5-9fc6-69a858c6a8ad
+- **路線：** A。Access 接受 workers.dev 主機名稱；建立時 Worker 區塊選不到 Worker，刪掉該列後可建立。
+- **免費方案：** Rate Limiting 綁定與 Durable Object 的 SQLite migration 部署成功。
+- **驗證（使用者回報通過）：** V1 未登入被擋；名單外的信箱收不到驗證碼；名單內可登入；`/api/meta` 回 JSON；提問回「現在無法回答」卡片；連續提問出現限流提示；`wrangler tail` 可用並看到 `library_empty`。其餘 V 項未在這次回報中逐項列出，不在此推定。
+- **名單：** 4 人，只存在 Access policy，不在 repo。
+- **目前狀態：** 已部署，文件庫為空；這是基礎設施驗證，不是正式上線。正式上線前必須放入真實文件庫，並重新觀察 CPU 時間與真實 Gemini 路徑（第 10 節第 3、16 項）。
