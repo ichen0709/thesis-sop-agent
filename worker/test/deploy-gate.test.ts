@@ -14,7 +14,16 @@ const read = (rel: string) => readFileSync(path.join(WORKER, rel), "utf-8");
 const scripts: Record<string, string> = JSON.parse(read("package.json")).scripts;
 
 type Cfg = Record<string, any>;
-const real = (): Cfg => JSON.parse(JSON.stringify(parseConfigText(read("wrangler.jsonc"))));
+// 以現行的 wrangler.jsonc 為基礎，但在記憶體裡把三個 ACCESS 值清成空字串（不寫回檔案），
+// 這樣「全空」的各種情境不會因為檔案現在填了什麼而改變。現行檔本身的狀態另外在第一個 describe 斷言。
+const current = (): Cfg => JSON.parse(JSON.stringify(parseConfigText(read("wrangler.jsonc"))));
+const real = (): Cfg => {
+  const c = current();
+  c.vars.ALLOWED_HOSTS = "";
+  c.vars.ACCESS_TEAM_DOMAIN = "";
+  c.vars.ACCESS_AUD = "";
+  return c;
+};
 
 // 格式正確的測試值（都不是真實的設定）
 const HOST = "sop-agent.example-sub.workers.dev";
@@ -31,10 +40,10 @@ const check = (c: Cfg, text = JSON.stringify(c)) => checkConfig(c, text);
 const problemsOf = (c: Cfg, text?: string) => check(c, text).problems.join("\n");
 
 describe("現行的 wrangler.jsonc", () => {
-  it("通過檢查，目前是 closed（三個 ACCESS 值都空，Worker 會 fail closed）", () => {
+  it("通過檢查：現行檔三個 ACCESS 值都填好（filled）；把三個值清空後是 closed（Worker 會 fail closed）", () => {
     const text = read("wrangler.jsonc");
-    const result = checkConfig(parseConfigText(text), text);
-    expect(result).toEqual({ ok: true, access: "closed", problems: [] });
+    expect(checkConfig(parseConfigText(text), text)).toEqual({ ok: true, access: "filled", problems: [] });
+    expect(check(real())).toEqual({ ok: true, access: "closed", problems: [] });
   });
 
   it("明確寫了 workers_dev: true、preview_urls: false、observability 關閉，沒有本機略過驗證", () => {

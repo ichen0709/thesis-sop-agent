@@ -18,9 +18,9 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DailyCounter"] }],
   "vars": {
-    "ALLOWED_HOSTS": "",
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": "",
+    "ALLOWED_HOSTS": "sop-agent.ndhu-sop.workers.dev",
+    "ACCESS_TEAM_DOMAIN": "https://icy-violet-4e2b.cloudflareaccess.com",
+    "ACCESS_AUD": "d715101cfa7723242b543a231bc415a1d4373e3375de0318e0c99038bcc22347",
     "MAX_QUESTION_CHARS": "500",
     "MAX_BODY_BYTES": "8192",
     "GEMINI_MODEL": "gemini-3.5-flash-lite"
