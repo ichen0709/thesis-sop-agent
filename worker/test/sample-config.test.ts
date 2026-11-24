@@ -33,7 +33,7 @@ describe("部署不會帶到範例文件庫", () => {
   });
 
   it("deploy 先用 library/ 重新建置（build:library 沒帶參數 → 預設 library/ 與 src/generated），再用 wrangler.jsonc 部署", () => {
-    expect(scripts["deploy"]).toBe("npm run build:library && wrangler deploy -c wrangler.jsonc");
+    expect(scripts["deploy"]).toBe("npm run check:config && npm run build:library && wrangler deploy -c wrangler.jsonc"); // 預期值變更：前面多了部署前檢查（階段 7）
     expect(scripts["build:library"]).toBe("tsx scripts/build-library.ts");
   });
 
@@ -101,11 +101,16 @@ describe("範例設定與正式設定沒有分歧", () => {
   const prod = JSON.parse(read("wrangler.jsonc"));
   const sample = JSON.parse(stripComments(read("wrangler.sample.jsonc")));
 
-  it("只有 name、main、限流的 namespace_id 不同，其餘逐項相同", () => {
+  // 預期值變更（階段 7）：正式設定多了 workers_dev、preview_urls，ALLOWED_HOSTS 與 ACCESS 兩個值會依部署環境填入，
+  // 這些項目現在也列為「允許不同」；其餘（限流、Durable Object、migration、其他 vars、observability）仍逐項相同。
+  it("只有 name、main、workers_dev、preview_urls、ALLOWED_HOSTS 與 ACCESS 兩個值、限流的 namespace_id 不同，其餘逐項相同", () => {
     const normalize = (c: Record<string, any>) => ({
       ...c,
       name: "-",
       main: "-",
+      workers_dev: "-",
+      preview_urls: "-",
+      vars: { ...c["vars"], ALLOWED_HOSTS: "-", ACCESS_TEAM_DOMAIN: "-", ACCESS_AUD: "-" },
       ratelimits: c["ratelimits"].map((r: Record<string, unknown>) => ({ ...r, namespace_id: "-" })),
     });
     expect(normalize(sample)).toEqual(normalize(prod));

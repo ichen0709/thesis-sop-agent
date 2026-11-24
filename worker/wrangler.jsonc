@@ -2,6 +2,8 @@
   "name": "sop-agent",
   "main": "src/index.ts",
   "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "preview_urls": false,
   "assets": {
     "directory": "../web",
     "binding": "ASSETS",
@@ -16,7 +18,7 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DailyCounter"] }],
   "vars": {
-    "ALLOWED_HOSTS": "localhost:8787,127.0.0.1:8787",
+    "ALLOWED_HOSTS": "",
     "ACCESS_TEAM_DOMAIN": "",
     "ACCESS_AUD": "",
     "MAX_QUESTION_CHARS": "500",
