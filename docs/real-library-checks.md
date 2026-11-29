@@ -6,7 +6,7 @@
 
 - 文件庫是 `library/` 的 9 份系辦公開文件（來源與公開依據在本機 `raw_docs/sources.txt`，不進 git）。檔案清單與版本日期見 `worker/src/generated/manifest.json`（`npm run build:library` 產生，被 git 忽略）。
 - 2026-11-25 部署的版本當時文件庫是空的。**要驗證真實文件庫，要先在本機用 `npm run dev`，或重新部署之後**（部署由你自己執行，見 `docs/deployment.md`）。
-- 每一題都會真的送到 Google Gemini，並用掉免費額度與每日計數（每人每天 30 次、每分鐘 3 次；全站每天 200 次）。**題數 19，建議分兩天或每分鐘最多問 3 題。**
+- 每一題都會真的送到 Google Gemini，並用掉免費額度與每日計數（每人每天 30 次、每分鐘 3 次；全站每天 200 次）。**題數 20，建議分兩天或每分鐘最多問 3 題。**
 - 頁面底部的「文件庫最後更新日期」應該是 2026-11-27。
 
 ## 怎麼填
@@ -47,10 +47,11 @@
 | 17 | 口試前 | 今天的天氣如何？ | 範圍外 | （無） | 與離校辦理無關 |  |  |
 | 18 | 論文上傳 | I am an international master's student in the Business Administration program. Which phone extension should I call? | 回答卡 | contact-office-hours | 英文提問、中文文件；分機與組別的對應要和原文件一致 |  |  |
 | 19 | （不選階段） | 從申請口試到拿到畢業證書，整個流程大概怎麼走？ | 回答卡 | 至少兩份，例如 master-final-defense-ba-gslm、ba-phd-final-defense、registrar-leaving-diploma-115-1 | 沒選階段時會把所有文件放進去；每個重點都要有出處 |  |  |
+| 20 | 論文上傳 | 論文書背最下方要留多少空白？ | 回答卡 | thesis-format-guide | 核對重點：留白的長度與書標；這一段在原 PDF「附件：書背樣式」的圖片說明裡，已轉錄進文件庫（不是 PDF 的一般文字） |  |  |
 
 ## 涵蓋對照
 
-- **每份文件各至少一題：** `ba-phd-final-defense`（01、02）、`master-final-defense-ba-gslm`（03、12、13）、`degree-exam-regulations`（04）、`thesis-format-guide`（05）、`thesis-upload-guide`（06）、`thesis-system-ndltd`（07）、`registrar-leaving-diploma-115-1`（08、09）、`contact-office-hours`（10、18）、`program-and-process-note`（11）。
+- **每份文件各至少一題：** `ba-phd-final-defense`（01、02）、`master-final-defense-ba-gslm`（03、12、13）、`degree-exam-regulations`（04）、`thesis-format-guide`（05、20）、`thesis-upload-guide`（06）、`thesis-system-ndltd`（07）、`registrar-leaving-diploma-115-1`（08、09）、`contact-office-hours`（10、18）、`program-and-process-note`（11）。
 - **跨階段：** 14。
 - **運籌所與企管系的差異（封面紙色與色號）：** 12、13。
 - **文件裡沒有的題目（預期查不到）：** 15、16。
