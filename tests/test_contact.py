@@ -79,7 +79,7 @@ def test_shipped_contact_json_is_valid():
     assert result.notes == (), result.notes
     c = result.contact
     assert c is not None and c.phones and c.emails and c.sources and c.checked_on
-    assert c.office_hours == ""  # 辦公時間還沒確認，不猜
+    assert c.office_hours == "周一至周五上午8:30-12:00/下午1:30-17:00"  # 預期值變更（改前：== ""，辦公時間還沒確認）；來源：系辦來信 2026-11-27
 
 
 def test_missing_file_means_no_contact_and_a_note(tmp_path):
@@ -224,12 +224,44 @@ def test_html_in_contact_stays_plain_text_data(tmp_path):
     assert f"地點：{evil}" in contact_block(c)["lines"]  # 原樣當文字交給前端；前端只用 textContent
 
 
-def test_shipped_file_apostrophe_and_fullwidth_brackets_survive_clean_text():
-    """出廠 data/contact.json 的 Int'l 撇號與全形括號，經過 clean_text 後仍完整顯示。"""
-    lines = contact_block(load_contact(ROOT / "data").contact)["lines"]
+def test_apostrophe_and_fullwidth_brackets_survive_clean_text(tmp_path):
+    """Int'l 撇號與全形括號，經過 clean_text 後仍完整顯示。
+    預期值變更：出廠的 data/contact.json 換成系辦 2026-11-27 的正式內容後，已經沒有這幾個字串，
+    所以原本三項斷言（逐字不變）改對「舊出廠內容的複本」檢查，涵蓋範圍沒有縮小。"""
+    old_shipped = {
+        "phones": [
+            {"number": "03-890-3012", "for": ["碩專 MBA", "國際生（Int'l students）"]},
+            {"number": "03-890-3013", "for": ["碩士班（Master Program）", "博士班（Ph.D. Program）"]},
+        ],
+        "emails": [{"address": "ibm@gms.ndhu.edu.tw", "unit": "企研所"}],
+        "location": "管理學院 A205 室",
+        "office_hours": "",
+        "sources": ["https://ibm.ndhu.edu.tw/?Lang=zh-tw"],
+        "checked_on": "2026-11-02",
+    }
+    lines = contact_block(load_contact(write(tmp_path, old_shipped)).contact)["lines"]
     assert any("國際生（Int'l students）" in line for line in lines)
     assert any("碩士班（Master Program）" in line and "博士班（Ph.D. Program）" in line for line in lines)
     assert any(line.startswith("電話 03-890-3012：碩專 MBA、") for line in lines)
+
+
+def test_shipped_file_phones_by_program_and_office_hours_are_shown():
+    """新增：出廠 data/contact.json 依班別與組別列兩支分機，並顯示服務時間；不放助理姓名。"""
+    result = load_contact(ROOT / "data")
+    assert result.notes == ()
+    lines = contact_block(result.contact)["lines"]
+    assert any(
+        line.startswith("電話 03-890-3012：")
+        and all(k in line for k in ("企管系碩士班國際組", "企管系博士班經營管理國際組(外籍生)", "運籌所碩士班國際組", "企管系碩士在職專班"))
+        for line in lines
+    )
+    assert any(
+        line.startswith("電話 03-890-3013：")
+        and all(k in line for k in ("企管系碩士班一般組", "企管系博士班經營管理國際組(中文生)", "運籌所碩士班一般組"))
+        for line in lines
+    )
+    assert any("周一至周五上午8:30-12:00/下午1:30-17:00" in line for line in lines)
+    assert all("助理" not in line for line in lines)
 
 
 # --- 整合：/api/meta、/api/ask ---

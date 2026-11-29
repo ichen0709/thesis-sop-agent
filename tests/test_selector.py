@@ -84,9 +84,12 @@ def test_library_with_only_private_documents_is_empty(tmp_path):
     assert select_documents(load_library(tmp_path), None).status is SelectionStatus.LIBRARY_EMPTY
 
 
-def test_empty_real_library_folder_gives_library_empty():
+def test_real_library_folder_is_selectable_and_not_empty():  # 預期值變更：真的 library/ 已放入系辦文件（改前：LIBRARY_EMPTY）
     real = Path(__file__).resolve().parents[1] / "library"
-    assert select_documents(load_library(real), None).status is SelectionStatus.LIBRARY_EMPTY
+    selection = select_documents(load_library(real), None)
+    assert selection.status is SelectionStatus.OK
+    assert len(selection.docs) == 9
+    assert select_documents(load_library(real), "論文上傳").status is SelectionStatus.OK
 
 
 # --- 超量（尚未實作挑段落） ---

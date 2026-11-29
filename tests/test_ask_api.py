@@ -525,10 +525,10 @@ def test_guard_still_applies_to_ask_and_meta(test_config, library):
 
 # --- 階段資料 ---
 
-def test_default_stages_file_is_a_marked_placeholder():
+def test_default_stages_file_is_the_final_four_stages():  # 預期值變更：拿到系辦文件後，階段是正式的，不再是占位
     stages = load_stages(Path(__file__).resolve().parents[1] / "data")
-    assert stages.placeholder is True
-    assert len(stages.names) >= 1
+    assert stages.placeholder is False  # 改前：is True
+    assert stages.names == ("口試前", "口試後", "論文上傳", "離校")  # 新增：階段名稱逐一核對（改前只檢查 len >= 1）
 
 
 def test_missing_stages_file_means_no_stages(tmp_path):

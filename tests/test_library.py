@@ -298,10 +298,28 @@ def test_only_private_documents_gives_empty_library(tmp_path):
     assert lib.docs == () and lib.skipped_private == 1
 
 
-def test_real_library_folder_is_empty_except_gitkeep():
+REAL_LIBRARY_IDS = {
+    "ba-phd-final-defense",
+    "contact-office-hours",
+    "degree-exam-regulations",
+    "master-final-defense-ba-gslm",
+    "program-and-process-note",
+    "registrar-leaving-diploma-115-1",
+    "thesis-format-guide",
+    "thesis-system-ndltd",
+    "thesis-upload-guide",
+}
+
+
+def test_real_library_folder_holds_exactly_the_registered_documents():
+    # 預期值變更：真的 library/ 已放入系辦文件（改前：只有 .gitkeep、docs == ()）
     real = Path(__file__).resolve().parents[1] / "library"
-    assert [p.name for p in real.rglob("*") if p.is_file()] in ([], [".gitkeep"])
-    assert load_library(real).docs == ()
+    names = sorted(p.name for p in real.rglob("*") if p.is_file())
+    assert names == sorted([".gitkeep"] + [f"{i}.md" for i in REAL_LIBRARY_IDS])  # 沒有多餘的檔案
+    lib = load_library(real)
+    assert {d.id for d in lib.docs} == REAL_LIBRARY_IDS
+    assert lib.skipped_private == 0
+    assert all(d.version_date <= "2026-11-27" for d in lib.docs)
 
 
 # --- 檢查指令 ---
