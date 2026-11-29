@@ -63,7 +63,7 @@ npm run dev:sample    # 真的 Gemini ＋ 範例文件庫（tests/fixtures/libra
 
 打開 <http://127.0.0.1:8787>。兩個指令都只綁定 `127.0.0.1`，並帶著「本機免 Access」的設定（只在本機開發有效，部署時沒有）。`npm run dev` 的每一次提問都會真的送到 Google，請先讀 `docs/data-handling.md`。
 
-**`npm run dev:sample`（展示用）：** `library/` 還是空的時候，`npm run dev` 會回「無法回答」（`library_empty`）。`dev:sample` 用 `tests/fixtures/library_ok` 的範例文件（假資料，`public: false` 的那份會被自動排除）建置到 `worker/sample/generated/`（被 git 忽略），模型是真的 Gemini。
+**`npm run dev:sample`（展示用）：** `library/` 已放入系辦的公開文件（9 份，見 `docs/real-library-checks.md`），`npm run dev` 用的是這些真文件；`dev:sample` 用 `tests/fixtures/library_ok` 的範例文件（假資料，`public: false` 的那份會被自動排除）建置到 `worker/sample/generated/`（被 git 忽略），模型是真的 Gemini。
 - 啟動時會印出 `*** 使用範例文件庫，非系辦文件 ***`。網頁上的畫面沒有另外的警示，卡片下方仍是 `data/contact.json` 的真實系所聯絡方式。
 - Host／Origin 檢查、每分鐘限流（3／8 次）、每日限流（每人 30 次、全站 200 次）都和正式版相同，所以展示與彩排的每一題都會用掉 Gemini 的免費額度與每日計數；本機計數存在 `worker/.wrangler/`，刪掉就重設。
 - 需要 `worker/.dev.vars` 裡的 `GEMINI_API_KEY` 與 `DAILY_COUNTER_SALT`（至少 16 字元），由你自己填。
@@ -88,7 +88,7 @@ uv run python -m sop_agent.server
 
 - 啟動時載入文件庫一次，**換新版文件要重啟伺服器**。
 - 文件庫是空的，伺服器照常啟動（學生提問會看到「無法回答」訊息）；只有文件檔頭有錯才會停下來並列出檔名與問題。
-- 階段選單來自 `data/stages.json`。目前是占位內容（`"placeholder": true`），畫面上標「範例資料，非正式規定」；拿到系辦文件、決定階段後再換掉並改成 `false`。
+- 階段選單來自 `data/stages.json`。已是正式的四個階段（口試前、口試後、論文上傳、離校），不再有 `placeholder` 旗標（沒有這個旗標就等於 `false`，畫面不標「範例資料，非正式規定」）。`placeholder` 這個機制仍在：日後若又放占位內容，標 `"placeholder": true` 即可。
 - 系所聯絡方式來自 `data/contact.json`，顯示在查不到卡、範圍外卡、無法回答訊息下方（回答卡不顯示）。**只放系所層級的公開資訊，不放承辦人個人的姓名或個人信箱。** 資料取自系所官網，**網站改版時要重新核對**，並更新 `checked_on`。`office_hours` 留空就整行不顯示；`sources`（來源網址）只供核對，畫面不顯示。
 - **改完 `contact.json` 要重啟伺服器，並看終端機的啟動說明。** 資料有任何問題（找不到檔案、JSON 壞掉、欄位空白或格式錯誤），整份聯絡方式不顯示，畫面上不會有任何錯誤提示，卡片只剩「請洽系辦」；伺服器照常啟動，只有終端機會印「警告：…」，指出是哪個欄位。
 - 文件檔頭的 `stages` 有不在階段選單裡的名稱時，啟動時會印警告（那些文件選了階段後會選不到）。

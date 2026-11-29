@@ -887,3 +887,5 @@ npm audit --omit=dev
 - **未確認（部署時才會知道）：** Rate Limiting binding 與 Durable Object migration 在免費方案是否可用（被拒就停下回報、重新規劃，不自行修）、10 ms CPU 是否足夠、路線 B 的一鍵保護是否建立 self-hosted 應用程式與 AUD 在哪裡看、observability 關閉是否在後台確實生效、AUD 的確切格式。完整清單（16 項，含官方網址）見 `docs/deployment.md` 第 10 節。
 
 **部署結果（2026-11-25，使用者回報）：** 已部署到 https://sop-agent.ndhu-sop.workers.dev（版本 ID 5b39fc8f-be2c-46d5-9fc6-69a858c6a8ad）。路線 A 成功；Rate Limiting 綁定與 Durable Object SQLite migration 在免費方案部署成功；V1 與提問、限流、`tail` 等驗證通過；名單 4 人只存在 Access policy。**仍未確認：** 10 ms CPU 是否足夠、observability 關閉是否在後台生效、正式環境的真實 Gemini 路徑（空文件庫測不到）。逐項狀態見 `docs/deployment.md` 第 10、12 節。
+
+**文件庫（2026-11-30）：** 文件庫已放入系辦公開文件（9 份），來源與公開依據記在本機 `raw_docs/sources.txt`，不進 git。2026-11-25 部署的版本當時文件庫是空的，需重新部署才會帶入這 9 份；人工驗證清單見 `docs/real-library-checks.md`。

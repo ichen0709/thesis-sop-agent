@@ -120,7 +120,7 @@ npx wrangler secret list
 | V4 | 後台 | Workers & Pages → `sop-agent` → Settings → Domains & Routes | workers.dev 為啟用；**預覽網址（Preview URLs）為停用**。`preview_urls` 沒有寫時的預設值【未確認】，所以我們明確寫了 `false`，這一項要肉眼確認 |
 | V5 | 後台＋你的信箱 | 用一個**不在名單內**的 email 在登入頁請求驗證碼 | 頁面顯示一般訊息（不透露名單）；信箱**收不到信**（官方：被政策擋下的人不會收到 email）。這是確認名單正確的唯一方法，**不能省** |
 | V6 | 後台＋你的信箱 | 用**名單內**的 email 登入 | 收到驗證碼（官方：10 分鐘內有效、單次使用）；輸入後看到問答頁面 |
-| V7 | 瀏覽器 | 登入後開 `<網址>/api/meta` | JSON：`stages` 是 4 個階段（口試前、口試後、論文上傳、離校）、`stages_placeholder` 是 `true`、`library_updated` 是 `null`、`max_question_chars` 是 500、`contact` 有系所聯絡方式 |
+| V7 | 瀏覽器 | 登入後開 `<網址>/api/meta` | JSON：`stages` 是 4 個階段（口試前、口試後、論文上傳、離校）、`stages_placeholder` 是 `false`、`library_updated` 是 `"2026-11-27"`、`max_question_chars` 是 500、`contact` 有系所聯絡方式與服務時間（`office_hours`）。**這是放入系辦文件之後、重新部署的版本應該看到的值**；2026-11-25 部署的版本當時文件庫是空的，看到的是 `true` 與 `null`。兩個欄位的值來自 `data/stages.json` 與 `library/` 的檔頭（`worker/src/handler.ts`），實際值以重新部署後為準 |
 | V8 | 後台 | Workers & Pages → `sop-agent` → Settings → Variables and Secrets | 看到 `ALLOWED_HOSTS`、`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD`、`GEMINI_MODEL` 等 vars；有兩個 secret（`GEMINI_API_KEY`、`DAILY_COUNTER_SALT`）；**沒有** `ACCESS_LOCAL_BYPASS` |
 | V9 | 後台 | Settings → Observability | 顯示關閉。關閉在後台是否確實生效：**【未確認】**（官方只寫新建立的 Worker 預設啟用，沒寫設成 `false` 的效果） |
 | V10 | 後台 | Zero Trust → Access controls → Applications，開啟該應用程式 | Session Duration 是 24 小時；政策的 Include 只有 Emails 規則 |
