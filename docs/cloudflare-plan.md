@@ -147,7 +147,7 @@
 | 4 Gemini 串接（不消耗額度） | 請求組裝、HTTP 錯誤對應、逾時與大小上限、哨兵金鑰測試 | 完成（已 commit：408365e） |
 | 5 消耗免費額度的手動驗證 | 先 `countTokens` 量實際 token，再做穩定度實測；前置條件：使用者提供 AI Studio 的 RPM／TPM／RPD 並填好 `.dev.vars` | 完成：第 1 到 5 步的真實呼叫、兩輪穩定度實測（見第 15 到 17 節） |
 | 6 文件更新 | requirements、architecture、README、CLAUDE.md、資料處理聲明、正式程式的紀錄把 HTTP 503 分成獨立的固定代號（例如 `api_overloaded`） | 進行中：a 塊（503 代號與忙線卡，be3267f）、b 塊（前端載入狀態，11372fa）已 commit；c 塊（文件，見 17.7、17.8 與 `docs/data-handling.md`）已寫完，待驗證 |
-| 7 部署（等使用者說可以） | Access 設定、部署前清單、部署後檢查 | **已部署，文件庫為空**（2026-11-25，版本 ID 5b39fc8f-be2c-46d5-9fc6-69a858c6a8ad）。基礎設施驗證完成；真實 Gemini 路徑、10 ms CPU 是否足夠仍未確認，要等真實文件庫 |
+| 7 部署（等使用者說可以） | Access 設定、部署前清單、部署後檢查 | **已部署，文件庫 9 份**（2026-12-01，版本 ID a12674aa-c2ec-4b26-a9a1-3c34417fb949；2026-11-25 的第一次部署文件庫為空）。真實 Gemini 路徑已在正式環境確認；10 ms CPU 是否足夠仍未確認（7 次提問沒出現 `exceededCpu`，但看不到實際 CPU 用量）。已知限制：偶發 `verify_failed`、`api_overloaded`（7 次中各 1 次），重新送出即可 |
 
 階段 5 每一步開始前先問使用者。階段 5 的步驟順序：先對真文件庫做 `countTokens`（量實際 token），再做穩定度實測；
 各步驟消耗的免費額度（請求次數與 token 量）在階段 5 開始前列給使用者確認。
@@ -874,7 +874,7 @@ npm audit --omit=dev
 - **尚未在 workerd 驗證的部分：** 修正後仍可能有其他 workerd 與 Node 的差異（例如回應本文的串流讀取）；我只確認了 `redirect`、`signal`、`fetch.bind(globalThis)` 沒有被拒絕。若真實提問仍是 `api_error`，下一步是暫時加上只印狀態碼、`error.status`（大寫英文與底線）與例外類別名稱的診斷行（不印金鑰、請求內容、回應本文、問題或回答），診斷完還原。
 - **實測腳本沒有改：** `worker/scripts/live-lib.ts` 自己發的請求仍用 `"error"`（Node 支援）。
 
-### 17.16 階段 7 的部署（已部署，文件庫為空）
+### 17.16 階段 7 的部署（已部署，文件庫 9 份）
 
 查閱日期 2026-11-23。完整步驟、驗證清單與回復方法見 **`docs/deployment.md`**；這裡只記決定與狀態。
 
@@ -889,3 +889,5 @@ npm audit --omit=dev
 **部署結果（2026-11-25，使用者回報）：** 已部署到 https://sop-agent.ndhu-sop.workers.dev（版本 ID 5b39fc8f-be2c-46d5-9fc6-69a858c6a8ad）。路線 A 成功；Rate Limiting 綁定與 Durable Object SQLite migration 在免費方案部署成功；V1 與提問、限流、`tail` 等驗證通過；名單 4 人只存在 Access policy。**仍未確認：** 10 ms CPU 是否足夠、observability 關閉是否在後台生效、正式環境的真實 Gemini 路徑（空文件庫測不到）。逐項狀態見 `docs/deployment.md` 第 10、12 節。
 
 **文件庫（2026-11-30）：** 文件庫已放入系辦公開文件（9 份），來源與公開依據記在本機 `raw_docs/sources.txt`，不進 git。2026-11-25 部署的版本當時文件庫是空的，需重新部署才會帶入這 9 份；人工驗證清單見 `docs/real-library-checks.md`。
+
+**第二次部署（2026-12-01，使用者回報）：** 版本 ID a12674aa-c2ec-4b26-a9a1-3c34417fb949，文件庫 9 份（`library_updated` 為 2026-11-27）。`/api/meta` 已是新版（`stages_placeholder` 為 `false`、聯絡資料依班別分組）。正式環境提問 7 次，沒有 `exceededCpu`、`config_missing`、`access_unavailable`、`over_budget`，`DailyCounter` 每次正常；本機真 Gemini 跑 `docs/real-library-checks.md` 20 題全數通過。**已知限制：** 7 次中 1 次 `verify_failed`（不指定階段的流程題，重問成功）、1 次 `api_overloaded`（Gemini 503），使用者重新送出即可；10 ms CPU 是否足夠仍未確認，日誌看不到實際 CPU 用量。逐項見 `docs/deployment.md` 第 10、12 節。

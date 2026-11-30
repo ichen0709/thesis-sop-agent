@@ -120,7 +120,7 @@ npx wrangler secret list
 | V4 | 後台 | Workers & Pages → `sop-agent` → Settings → Domains & Routes | workers.dev 為啟用；**預覽網址（Preview URLs）為停用**。`preview_urls` 沒有寫時的預設值【未確認】，所以我們明確寫了 `false`，這一項要肉眼確認 |
 | V5 | 後台＋你的信箱 | 用一個**不在名單內**的 email 在登入頁請求驗證碼 | 頁面顯示一般訊息（不透露名單）；信箱**收不到信**（官方：被政策擋下的人不會收到 email）。這是確認名單正確的唯一方法，**不能省** |
 | V6 | 後台＋你的信箱 | 用**名單內**的 email 登入 | 收到驗證碼（官方：10 分鐘內有效、單次使用）；輸入後看到問答頁面 |
-| V7 | 瀏覽器 | 登入後開 `<網址>/api/meta` | JSON：`stages` 是 4 個階段（口試前、口試後、論文上傳、離校）、`stages_placeholder` 是 `false`、`library_updated` 是 `"2026-11-27"`、`max_question_chars` 是 500、`contact` 有系所聯絡方式與服務時間（`office_hours`）。**這是放入系辦文件之後、重新部署的版本應該看到的值**；2026-11-25 部署的版本當時文件庫是空的，看到的是 `true` 與 `null`。兩個欄位的值來自 `data/stages.json` 與 `library/` 的檔頭（`worker/src/handler.ts`），實際值以重新部署後為準 |
+| V7 | 瀏覽器 | 登入後開 `<網址>/api/meta` | JSON：`stages` 是 4 個階段（口試前、口試後、論文上傳、離校）、`stages_placeholder` 是 `false`、`library_updated` 是 `"2026-11-27"`、`max_question_chars` 是 500、`contact` 有系所聯絡方式與服務時間（`office_hours`）。**2026-12-01 第二次部署後，使用者回報實際看到的就是這些值**（聯絡資料 3012／3013 依班別分組、服務時間已填）；2026-11-25 部署的版本當時文件庫是空的，看到的是 `true` 與 `null`。兩個欄位的值來自 `data/stages.json` 與 `library/` 的檔頭（`worker/src/handler.ts`） |
 | V8 | 後台 | Workers & Pages → `sop-agent` → Settings → Variables and Secrets | 看到 `ALLOWED_HOSTS`、`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD`、`GEMINI_MODEL` 等 vars；有兩個 secret（`GEMINI_API_KEY`、`DAILY_COUNTER_SALT`）；**沒有** `ACCESS_LOCAL_BYPASS` |
 | V9 | 後台 | Settings → Observability | 顯示關閉。關閉在後台是否確實生效：**【未確認】**（官方只寫新建立的 Worker 預設啟用，沒寫設成 `false` 的效果） |
 | V10 | 後台 | Zero Trust → Access controls → Applications，開啟該應用程式 | Session Duration 是 24 小時；政策的 Include 只有 Emails 規則 |
@@ -212,7 +212,7 @@ npx wrangler logout
 |---|---|---|---|
 | 1 | Rate Limiting binding 在免費方案是否可用 | https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/ | 頁面沒寫方案限制；**已確認（日期 2026-11-25）**，依據：2026-11-25 的實際部署（部署版本 ID 5b39fc8f-be2c-46d5-9fc6-69a858c6a8ad），由使用者回報。免費方案部署成功，V12、V13 通過 |
 | 2 | Durable Object 的 SQLite migration 在免費方案是否可執行 | https://developers.cloudflare.com/durable-objects/platform/pricing/ 、 https://developers.cloudflare.com/durable-objects/best-practices/access-durable-objects-storage/ | 定價頁寫免費方案只能用 SQLite；官方沒寫 migration 的實際行為；**已確認（日期 2026-11-25）**，依據：2026-11-25 的實際部署（部署版本 ID 5b39fc8f-be2c-46d5-9fc6-69a858c6a8ad），由使用者回報。免費方案的 SQLite migration 部署成功 |
-| 3 | 10 ms CPU 對我們是否足夠 | https://developers.cloudflare.com/workers/platform/limits/ | 官方數字已確認（10 ms；等待 `fetch()` 不算）；**我們夠不夠：未確認**，空文件庫測不到最重的路徑 |
+| 3 | 10 ms CPU 對我們是否足夠 | https://developers.cloudflare.com/workers/platform/limits/ | 官方數字已確認（10 ms；等待 `fetch()` 不算）；**我們夠不夠：未確認**。2026-12-01 第二次部署（文件庫 9 份）後，正式環境提問 7 次（含不指定階段的最大提示）沒有出現 `exceededCpu`；但日誌看不到實際 CPU 用量，**不能保證餘裕，不能寫成已確認足夠** |
 | 4 | 路線 A：self-hosted 應用程式是否接受 workers.dev 主機名稱 | https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/ 、 https://developers.cloudflare.com/workers/configuration/cloudflare-access/ | 兩頁沒有互相交代；**已確認（日期 2026-11-25）**，依據：2026-11-25 的實際部署（部署版本 ID 5b39fc8f-be2c-46d5-9fc6-69a858c6a8ad），由使用者回報。路線 A 成功，Access 接受 workers.dev 主機名稱。補充：建立時 Worker 區塊選不到這個 Worker，把該列刪掉後仍能建立 |
 | 5 | 路線 B：一鍵保護是否建立 self-hosted 應用程式、AUD 在哪裡看、能否選具名 email 的政策 | https://developers.cloudflare.com/workers/configuration/cloudflare-access/ | **未實測**：這次走路線 A，沒有用到路線 B；日後若走路線 B 仍是未確認 |
 | 6 | AUD 的確切格式 | https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/ | 頁面沒寫格式：**未確認**；只做「32 個以上英數字」的寬鬆檢查 |
@@ -225,7 +225,7 @@ npx wrangler logout
 | 13 | `wrangler delete` 是否刪除 Durable Object 的資料；Cloudflare 側對 Durable Object 儲存的備份與刪除行為 | 同上；https://developers.cloudflare.com/durable-objects/platform/pricing/ | **未確認** |
 | 14 | 未登入請求被 Access 擋下時，實際回 302 還是 403 | — | **未確認**（V1 到 V3 兩者都接受） |
 | 15 | Access 登入紀錄的保留期限 | https://developers.cloudflare.com/cloudflare-one/insights/logs/dashboard-logs/access-authentication-logs/ （2026-11-18） | **未確認** |
-| 16 | 正式環境的真實 Gemini 路徑（workerd 解析回應、金鑰可用） | — | **仍未確認**：空文件庫測不到（提問只走到 `library_empty`），要等真實文件庫 |
+| 16 | 正式環境的真實 Gemini 路徑（workerd 解析回應、金鑰可用） | — | **已確認（日期 2026-12-01）**，依據：2026-12-01 第二次部署（版本 ID a12674aa-c2ec-4b26-a9a1-3c34417fb949，文件庫 9 份）後，使用者在正式環境實際提問 7 次，Gemini 回應能被解析、金鑰可用、`DailyCounter` 每次正常；其中 1 次 `verify_failed`、1 次 `api_overloaded`（見第 12 節「已觀察到的偶發情況」）。由使用者回報 |
 
 ## 11. 遇到下列情況：停下並回報，不要自行修
 
@@ -236,9 +236,11 @@ npx wrangler logout
 - 驗證清單任何一項與預期不符（特別是 V1 到 V3 看到 `200`、V5 名單外收到信、V14 看到 `config_missing`、`access_unavailable`、`exceededCpu`）。
 - 任何需要用到網域規則、Everyone 或任意 email 的做法。
 
-## 12. 部署結果紀錄（2026-11-25）
+## 12. 部署結果紀錄
 
 以下是使用者實際操作後回報的結果，照實記錄，不是 Claude Code 的推論。
+
+### 12.1 第一次部署（2026-11-25，文件庫為空）
 
 - **網址：** https://sop-agent.ndhu-sop.workers.dev
 - **部署版本 ID：** 5b39fc8f-be2c-46d5-9fc6-69a858c6a8ad
@@ -246,4 +248,20 @@ npx wrangler logout
 - **免費方案：** Rate Limiting 綁定與 Durable Object 的 SQLite migration 部署成功。
 - **驗證（使用者回報通過）：** V1 未登入被擋；名單外的信箱收不到驗證碼；名單內可登入；`/api/meta` 回 JSON；提問回「現在無法回答」卡片；連續提問出現限流提示；`wrangler tail` 可用並看到 `library_empty`。其餘 V 項未在這次回報中逐項列出，不在此推定。
 - **名單：** 4 人，只存在 Access policy，不在 repo。
-- **目前狀態：** 已部署，文件庫為空；這是基礎設施驗證，不是正式上線。正式上線前必須放入真實文件庫，並重新觀察 CPU 時間與真實 Gemini 路徑（第 10 節第 3、16 項）。
+- **當時狀態：** 已部署，文件庫為空；這是基礎設施驗證，不是正式上線。已由 12.2 的第二次部署取代。
+
+### 12.2 第二次部署（2026-12-01，文件庫 9 份）
+
+- **部署日期：** 2026-12-01
+- **部署版本 ID：** a12674aa-c2ec-4b26-a9a1-3c34417fb949
+- **文件庫：** 9 份，`library_updated` 為 2026-11-27。
+- **`/api/meta`（使用者回報）：** `stages_placeholder` 為 `false`、`library_updated` 為 `2026-11-27`、聯絡資料已是新版（3012／3013 依班別分組、服務時間已填）。
+- **正式環境提問 7 次：** 含不指定階段的整個流程題 3 次、短答案題、範圍外、查不到、論文上傳題各一。
+  - 沒有出現 `exceededCpu`、`config_missing`、`access_unavailable`、`over_budget`。
+  - 1 次 `verify_failed`（不指定階段的流程題）：使用者看到「現在無法回答」類卡片；同一題之後重問成功。
+  - 1 次 `api_overloaded`（Gemini 503）。
+  - `DailyCounter` 每次都正常。
+- **本機真 Gemini 驗證：** 使用者回報 `docs/real-library-checks.md` 的 20 題全數通過（逐題結果見該檔）。
+- **對第 10 節的影響：** 第 16 項改為已確認；第 3 項（10 ms CPU）**仍未確認**，只能說 7 次沒出現 `exceededCpu`，日誌看不到實際 CPU 用量，不能保證餘裕；其餘項目維持原狀。
+
+**已觀察到的偶發情況：** `verify_failed` 與 `api_overloaded` 各 1/7（只有 7 次，不能推算比例）。前者是模型回應沒通過逐字出處驗證，被系統擋下；後者是 Gemini 暫時過載。兩者使用者重新送出即可，目前沒有要處理的程式問題；若日後頻率明顯變高，再回報檢查。
