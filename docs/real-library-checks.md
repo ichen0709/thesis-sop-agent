@@ -80,3 +80,14 @@
 
 - 預期的文件 id 是依 `library/` 的內容與檔頭事先推測，**不是保證**；模型可能引用其他同樣相關的文件。引用到不同的文件但內容正確，請寫「一致」並在實測結果註明。
 - 這份清單只驗證答案與出處，不驗證效能（10 ms CPU 是否足夠）。那一項要在正式環境用 `wrangler tail` 觀察（見 `docs/deployment.md` 第 5、10 節）。
+
+## 輸出長度量測工具
+
+`worker/scripts/measure-output.ts`（在 `worker/` 資料夾用 `npx.cmd tsx --env-file=.dev.vars scripts/measure-output.ts --yes ...` 執行，不放進 `package.json`）：用真的 Gemini 跑這份清單的題目，**只輸出數字與固定代號**（題號、階段、狀態、`answer` 字數、四類項目各自最長一項、`term`、引文數量、套用 400／200 會不會被擋），結尾列出每欄的最大值、中位數與會被擋的題號。題目文字、回答、引文、文件內容都不會輸出或存檔；數字另存到 `worker/.live-samples/clean/measure-output.json`（已被 git 忽略）。目的是替 `MAX_ANSWER_CHARS`、`MAX_ITEM_CHARS` 的調整提供依據，工具本身不改任何規則。
+
+- 只由使用者手動執行；金鑰由 `--env-file=.dev.vars` 載入，工具不開檔、不印、不寫金鑰。沒加 `--yes` 只印計畫。
+- 第 28 題（不選階段）不送；階段是「（不限）」的第 10、11 題用離校、口試後，輸出裡會標 `stage_default=true`。
+- `--only 12,13` 只跑指定題號；`--question "<題目>" --stage <階段> [--repeat N]` 單獨量一個自訂題（`--repeat` 最多 5）；`--gap <秒>` 調整請求間隔（預設 25 秒）。
+- 這些請求不經過 Worker 的限流與每日計數，只用掉 Gemini 免費層的額度。
+- 離線測試：`worker/test/measure-output.test.ts`。
+
