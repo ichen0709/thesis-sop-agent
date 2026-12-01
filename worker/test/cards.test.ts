@@ -3,6 +3,7 @@ import {
   CONTACT_CHECKED_PREFIX,
   CONTACT_HINT,
   CONTACT_TITLE,
+  DISCLAIMER,
   PRIVACY_HINT,
   OVERLOADED_TEXT,
   RATE_LIMITED_TEXT,
@@ -82,9 +83,32 @@ describe("答案卡（共用向量）", () => {
 describe("Worker 版新增的文字與卡片", () => {
   it("個資提示用你指定的短版", () => {
     expect(PRIVACY_HINT).toBe(
-      "請勿輸入姓名、學號、電話等個人資料。問題會送到 Google Gemini（免費額度）處理，可能被用於改進產品或由人工審閱。",
+      "請勿輸入姓名、學號、電話等個人資料。問題會送到 Google Gemini 處理，可能被用於改進產品或由人工審閱。",
     );
     expect(UI_TEXT["privacy_hint"]).toBe(PRIVACY_HINT);
+  });
+
+  it("揭露保護：個資提示一定要說明送到 Google Gemini，以及可能被用於改進產品或由人工審閱", () => {
+    expect(PRIVACY_HINT).toContain("Google Gemini");
+    expect(PRIVACY_HINT).toContain("可能被用於改進產品或由人工審閱");
+    expect(PRIVACY_HINT).toContain("請勿輸入姓名、學號、電話等個人資料");
+  });
+
+  it("免責聲明沒有被弱化：仍寫明正式規定以系辦公告為準", () => {
+    expect(DISCLAIMER).toContain("正式規定以系辦公告為準");
+    expect(DISCLAIMER).toContain("僅供參考");
+  });
+
+  it("字眼保護：使用者看得到的固定文字不含「免費」「測試」「原型」「prototype」；「範例」只允許出現在占位標籤", async () => {
+    const mod = (await import("../src/cards")) as Record<string, unknown>;
+    const visible: Record<string, string> = {};
+    for (const [k, v] of Object.entries(mod)) if (typeof v === "string") visible[k] = v;
+    for (const [k, v] of Object.entries(UI_TEXT)) visible[`UI_TEXT.${k}`] = v;
+    expect(Object.keys(visible).length).toBeGreaterThan(20); // 確認真的有掃到東西
+    for (const [name, text] of Object.entries(visible)) {
+      expect(text, name).not.toMatch(/免費|測試|原型|prototype/i);
+      if (name !== "PLACEHOLDER_LABEL" && name !== "UI_TEXT.placeholder_label") expect(text, name).not.toContain("範例");
+    }
   });
 
   it("次數限制卡：文字不同、仍是 unavailable 類型、附聯絡方式", () => {

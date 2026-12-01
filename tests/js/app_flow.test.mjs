@@ -403,7 +403,7 @@ test("連不上伺服器且 meta 沒有聯絡資料：只顯示「無法回答�
 });
 
 // ---- 個資提示（Worker 版新增；本機版的 /api/meta 沒有這個欄位，就必須完全不顯示） ----
-const PRIVACY = "請勿輸入姓名、學號、電話等個人資料。問題會送到 Google Gemini（免費額度）處理，可能被用於改進產品或由人工審閱。";
+const PRIVACY = "請勿輸入姓名、學號、電話等個人資料。問題會送到 Google Gemini 處理，可能被用於改進產品或由人工審閱。";
 
 // 和 boot 相同，只是照 index.html 的寫法，讓 privacy-hint 一開始就是 hidden
 async function bootPrivacy(text) {

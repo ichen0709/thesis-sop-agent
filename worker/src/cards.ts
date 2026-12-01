@@ -30,9 +30,11 @@ export const CONTACT_TITLE = "系所聯絡方式";
 export const CONTACT_HINT = "（請依你的班別或所屬單位選擇）";
 export const CONTACT_CHECKED_PREFIX = "聯絡資訊取自系所官網，查閱日期 ";
 
-// 輸入框旁的個資提示（Worker 版新增：免費額度的內容可能被 Google 用於改進產品）。
+// 輸入框旁的個資提示（Worker 版新增）。畫面上不寫「免費額度」（使用者文字要像產品）；
+// 但原因不變：我們目前用 Gemini 免費層，免費層的內容可能被 Google 用於改進產品或由人工審閱，
+// 所以「可能被用於改進產品或由人工審閱」這個揭露不能拿掉。若改用付費層，要重新檢視這句（見 docs/data-handling.md）。
 export const PRIVACY_HINT =
-  "請勿輸入姓名、學號、電話等個人資料。問題會送到 Google Gemini（免費額度）處理，可能被用於改進產品或由人工審閱。";
+  "請勿輸入姓名、學號、電話等個人資料。問題會送到 Google Gemini 處理，可能被用於改進產品或由人工審閱。";
 
 // 網頁上的固定文字，由 /api/meta 提供給前端。
 // 前 12 個鍵與本機版完全相同（由共用測試向量核對）；privacy_hint 與 waiting_long 是 Worker 版新增的。
