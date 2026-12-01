@@ -25,7 +25,8 @@ class El {
   get textContent() { return this._text + this.children.map((c) => c.textContent).join(""); }
   set innerHTML(_v) { throw new Error("innerHTML 不可使用"); }
   set outerHTML(_v) { throw new Error("outerHTML 不可使用"); }
-  appendChild(c) { this.children.push(c); return c; }
+  appendChild(c) { c.parent = this; this.children.push(c); return c; }
+  remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); }
   addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
   dispatch(type) { for (const fn of this.listeners[type] || []) fn({ preventDefault() {} }); }
   scrollIntoView(opts) { (this.scrolls ||= []).push(opts); }
@@ -55,7 +56,7 @@ const META = {
   disclaimer: "本回答依系辦文件整理，僅供參考；正式規定以系辦公告為準。",
   unavailable_text: "現在無法回答，請稍後再試，或直接洽系辦。",
   text: {
-    stage_label: "目前階段", no_stage_option: "不指定階段", question_label: "你的問題",
+    stage_label: "目前階段", no_stage_option: "請選擇階段", stage_required: "請先選擇階段", question_label: "你的問題",
     hint: "每次提問是獨立的，請把完整情況寫在問題裡", send: "送出", waiting: "正在查文件…",
     too_long: "問題太長，請縮短", empty: "請輸入問題", question_prefix: "問：",
     library_updated_label: "文件庫最後更新日期", library_empty_label: "（目前沒有文件）",
@@ -93,7 +94,11 @@ async function boot({ askHandler, meta = META } = {}) {
   await settle();
   return { doc, calls, el: doc.byId };
 }
-const typeText = (app, text) => { app.el["question"].value = text; app.el["question"].dispatch("input"); };
+// 有階段可選時一定要先選階段才能送出：預設先選「口試前」（stage: null 代表刻意不選）
+const typeText = (app, text, { stage = "口試前" } = {}) => {
+  if (stage !== null && app.el["stage"].value === "") { app.el["stage"].value = stage; app.el["stage"].dispatch("change"); }
+  app.el["question"].value = text; app.el["question"].dispatch("input");
+};
 const submit = (app) => app.el["form"].dispatch("submit");
 const allText = (node) => walk(node).map((n) => n.textContent).join("\n");
 const askCalls = (app) => app.calls.filter((c) => c.url === "/api/ask");
@@ -117,7 +122,7 @@ test("載入後：固定文字、階段選單、占位標示、文件庫日期�
   assert.equal(app.el["disclaimer"].textContent, META.disclaimer);
   assert.equal(app.el["hint"].textContent, "每次提問是獨立的，請把完整情況寫在問題裡");
   assert.equal(app.el["stage-label"].textContent, "目前階段");
-  assert.deepEqual(app.el["stage"].children.map((o) => o.textContent), ["不指定階段", "口試前", "離校"]);
+  assert.deepEqual(app.el["stage"].children.map((o) => o.textContent), ["請選擇階段", "口試前", "離校"]);
   assert.deepEqual(app.el["stage"].children.map((o) => o.value), ["", "口試前", "離校"]);
   assert.equal(app.el["stage-placeholder"].hidden, false);
   assert.equal(app.el["stage-placeholder"].textContent, "範例資料，非正式規定");
@@ -194,17 +199,51 @@ test("處理中再次送出會被忽略（只呼叫一次）", async () => {
   pending.resolve(jsonResponse(ANSWER)); await settle();
 });
 
-test("送出的內容：問題、階段（沒選是 null）", async () => {
+test("送出的內容：問題、階段（有階段可選時一定要選；改前沒選是 null）", async () => {
   const app = await boot({ askHandler: async () => jsonResponse(ANSWER) });
   typeText(app, "  問題一  "); submit(app); await settle();
   let body = JSON.parse(askCalls(app).at(-1).opts.body);
-  assert.deepEqual(body, { question: "問題一", stage: null });
+  assert.deepEqual(body, { question: "問題一", stage: "口試前" }); // 改前：stage: null
   assert.equal(askCalls(app).at(-1).opts.method, "POST");
   assert.equal(askCalls(app).at(-1).opts.headers["Content-Type"], "application/json");
-  app.el["stage"].value = "口試前";
+  app.el["stage"].value = "離校"; // 改前：選「口試前」；改成另一個階段，才看得出送出的是目前選的那個
   typeText(app, "問題二"); submit(app); await settle();
   body = JSON.parse(askCalls(app).at(-1).opts.body);
-  assert.deepEqual(body, { question: "問題二", stage: "口試前" });
+  assert.deepEqual(body, { question: "問題二", stage: "離校" });
+});
+
+test("沒選階段：送出鈕停用；打了字才顯示「請先選擇階段」；選了階段就恢復", async () => {
+  const app = await boot({ askHandler: async () => jsonResponse(ANSWER) });
+  assert.equal(app.el["stage-required"].textContent, "請先選擇階段");
+  assert.equal(app.el["stage-required"].hidden, true);        // 還沒打字：不吵人
+  typeText(app, "問題", { stage: null });
+  assert.equal(app.el["send"].disabled, true);
+  assert.equal(app.el["stage-required"].hidden, false);
+  submit(app); await settle();
+  assert.equal(askCalls(app).length, 0);                      // 沒有送出請求，也沒有問答出現
+  assert.equal(app.el["history"].children.length, 0);
+  app.el["stage"].value = "口試前"; app.el["stage"].dispatch("change");
+  assert.equal(app.el["send"].disabled, false);
+  assert.equal(app.el["stage-required"].hidden, true);
+});
+
+test("伺服器回 400 stage_required（例如畫面是舊的）：顯示「請先選擇階段」，不當成一般錯誤、不留空的問答、問題保留", async () => {
+  const app = await boot({ askHandler: async () => ({ ok: false, status: 400, json: async () => ({ error: "stage_required" }) }) });
+  typeText(app, "問題"); submit(app); await settle();
+  assert.equal(askCalls(app).length, 1);
+  assert.equal(app.el["stage-required"].hidden, false);
+  assert.equal(app.el["history"].children.length, 0);
+  assert.equal(app.el["question"].value, "問題");
+  assert.ok(!allText(app.el["history"]).includes("現在無法回答"));
+});
+
+test("沒有任何階段可選（meta.stages 是空的）：不要求階段，送出的 stage 是 null", async () => {
+  const app = await boot({ meta: { ...META, stages: [] }, askHandler: async () => jsonResponse(ANSWER) });
+  typeText(app, "問題", { stage: null });
+  assert.equal(app.el["send"].disabled, false);
+  assert.equal(app.el["stage-required"].hidden, true);
+  submit(app); await settle();
+  assert.deepEqual(JSON.parse(askCalls(app).at(-1).opts.body), { question: "問題", stage: null });
 });
 
 test("答案卡：欄位、「文件未載明」、出處編號與原文片段都畫出來；舊問答保留在畫面上", async () => {
@@ -713,7 +752,7 @@ test("Worker 版：送出的內容（問題、階段）和本機版完全一樣�
     const app = await boot({ meta: META_WORKER, askHandler: async () => jsonResponse(ANSWER) });
     typeText(app, "  問題一  "); submit(app); await settle();
     const call = askCalls(app)[0];
-    assert.deepEqual(JSON.parse(call.opts.body), { question: "問題一", stage: null });
+    assert.deepEqual(JSON.parse(call.opts.body), { question: "問題一", stage: "口試前" }); // 改前：stage: null
     assert.equal(call.opts.method, "POST");
     assert.deepEqual(call.opts.headers, { "Content-Type": "application/json" });
     assert.deepEqual(Object.keys(call.opts).sort(), ["body", "headers", "method", "signal"]);

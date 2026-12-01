@@ -7,7 +7,7 @@
 import { AccessVerifier } from "./access";
 import { type Env } from "./env";
 import { modelFromEnv } from "./gemini-env";
-import { CONTACT, STAGES } from "./generated/data";
+import { CONTACT, MAX_PROMPT_CHARS, STAGES } from "./generated/data";
 import { LIBRARY } from "./generated/library";
 import { createHandler } from "./handler";
 
@@ -28,6 +28,7 @@ export default {
       library: LIBRARY,
       stages: STAGES,
       contact: CONTACT,
+      maxPromptChars: MAX_PROMPT_CHARS,
       model: modelFromEnv(env, http),
       access,
       logSink: (line) => console.log(line),

@@ -271,6 +271,32 @@ describe("放進處理函式：順序、卡片與紀錄", () => {
     expect(env.DAILY_COUNTER.calls).toEqual([]);
   });
 
+  it("沒選階段（null、空字串、沒有這個欄位）：400 stage_required，不呼叫模型、不扣每日次數，每分鐘限流照舊先檢查", async () => {
+    const bodies = [
+      JSON.stringify({ question: QUESTION, stage: null }),
+      JSON.stringify({ question: QUESTION, stage: "" }),
+      JSON.stringify({ question: QUESTION }),
+    ];
+    for (const body of bodies) {
+      const { handle, logs, model } = setup();
+      const env = makeEnv();
+      const r = await handle(new Request("http://localhost:8787/api/ask", { method: "POST", body, headers: { host: "localhost:8787", origin: "http://localhost:8787", "content-type": "application/json" } }), env);
+      expect(r.status).toBe(400);
+      expect(await readJson(r)).toEqual({ error: "stage_required" });
+      expect(model!.calls).toEqual([]);
+      expect(env.DAILY_COUNTER.calls).toEqual([]);
+      expect(env.USER_LIMITER.keys.length).toBe(1); // 每分鐘限流排在驗證之前，順序不變
+      expect(logRecords(logs)).toEqual([]);
+    }
+  });
+
+  it("沒有任何階段可選時，不選階段可以問，而且照常扣每日次數", async () => {
+    const { handle } = setup({ deps: { stages: { names: [], placeholder: false } } });
+    const env = makeEnv();
+    expect((await handle(ask(QUESTION, null), env)).status).toBe(200);
+    expect(env.DAILY_COUNTER.calls).toHaveLength(1);
+  });
+
   it("模型忙線（503）或失敗仍算一次", async () => {
     const { handle } = setup({ model: new RecordingModel({ kind: "error", code: "api_overloaded" }) });
     const env = makeEnv();

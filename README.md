@@ -187,14 +187,14 @@ uv run python -m sop_agent.library
 ### 程式怎麼用文件庫
 
 - `src/sop_agent/library.py`：掃描、讀檔頭、建登記表。`library_archive/` 不讀；`public: false` 不載入。
-- `src/sop_agent/selector.py`：依階段選文件。沒選階段放全部；選了階段放「`stages` 為空」加上「`stages` 含該階段」的文件。結果有四種狀態：
+- `src/sop_agent/selector.py`：依階段選文件。選了階段放「`stages` 為空」加上「`stages` 含該階段」的文件。結果有四種狀態：
 
 | 狀態 | 意思 | 上層（階段 3）怎麼處理 |
 |---|---|---|
 | `ok` | 有文件可用 | 組 prompt |
 | `library_empty` | 文件庫完全沒有可用文件 | 「無法回答」訊息，紀錄 `library_empty` |
 | `no_docs_for_stage` | 有文件，但沒有任何一份適用於該階段 | 「查不到卡」 |
-| `over_budget` | 總字數超過 `max_prompt_chars` | 暫時走「無法回答」訊息；挑段落尚未實作，等拿到真文件、量過大小再決定 |
+| `over_budget` | 總字數超過 `max_prompt_chars`（30,000，`config.toml`） | 暫時走「無法回答」訊息；挑段落尚未實作。Worker 的 `build:library` 會在任何階段超過時讓建置失敗，所以正式環境不會發生 |
 
 - 選出的文件用 `Selection.by_id()` 交給 `verify.py` 核對 `doc_id`、`version_date`，並比對內文（檔頭不算內文）。
 
@@ -334,7 +334,7 @@ uv run python tests/demo_server.py
 4. **四種卡片：** 分別問「口試申請表什麼時候送」（答案卡）、`今天天氣`（範圍外卡）、`這題查不到`（查不到卡）、`伺服器壞掉`（「無法回答」訊息）。預期：樣式不同、文字不同，查不到卡與範圍外卡沒有四個欄位。
 5. **等待提示：** 問 `慢`。預期：送出後按鈕停用、輸入框停用、出現轉圈圈與「正在查文件…」，約 4 秒後恢復。
 6. **字數：** 貼上超過 500 字的文字。預期：送出鈕停用、旁邊出現「問題太長，請縮短」；刪到 500 字以內恢復。空白也不能送出。
-7. **階段：** 不選階段問一般問題 → 答案卡最上面有「你還沒選目前階段，以下回答是依整個流程的文件整理的」；選「口試前」再問 → 沒有這句。選「離校」再問 → 查不到卡（假 claude 引用了沒放進這次 prompt 的文件，被驗證擋下來）。階段選單旁有「範例資料，非正式規定」。
+7. **階段：** 不選階段、打了字 → 送出鈕停用，旁邊出現「請先選擇階段」（有階段可選時一定要選）；選「口試前」再問 → 沒有這句。選「離校」再問 → 查不到卡（假 claude 引用了沒放進這次 prompt 的文件，被驗證擋下來）。階段選單旁有「範例資料，非正式規定」。
 8. **版面與提示：** 輸入框旁有「每次提問是獨立的，請把完整情況寫在問題裡」；最上面標題下方有免責提示；最底下（輸入區下面）有「文件庫最後更新日期：2025-10-01」；重新整理後問答清空。
 9. **問 5 題以上後，輸入區仍在畫面下方：** 連續問 5 題以上（問 `慢` 以外的任何問題，可以多問幾次 `xss 測試` 讓卡片變長）。預期：**階段選單、輸入框、送出鈕一直都在畫面下方看得到**，不需要捲到最上面；整個頁面本身不會捲動，只有中間的問答紀錄自己捲動。
 10. **自動捲到新問答的開頭：** 問一個長答案（`xss 測試`）。預期：畫面捲到「那一則」問答的開頭（先看到你的問題，再看到答案卡的開頭），不是捲到最底；答案比紀錄區高時，仍然從開頭看起。用滑鼠往上捲可以看到之前的問答。
@@ -379,7 +379,7 @@ uv run python tests/demo_server.py
 | 新增更新的文件後，最後更新日期自動變動 | `test_library.py::test_last_updated_changes_automatically_when_a_newer_document_is_added`、`test_last_updated_follows_a_replaced_document` |
 | 文件庫為空：不崩潰，問答回「無法回答」訊息 | `test_library.py::test_empty_folder_does_not_crash`、`test_folder_with_only_gitkeep_does_not_crash`、`test_missing_folder_does_not_crash`、`test_only_private_documents_gives_empty_library`、`test_real_library_folder_is_empty_except_gitkeep`；`test_selector.py::test_empty_library_gives_explicit_status_without_crashing`（狀態 `library_empty`，「無法回答」訊息本身在階段 3 接上） |
 | 選了階段，只放該階段適用與不限階段的文件 | `test_selector.py::test_stage_selects_matching_and_all_stage_documents`、`test_stage_excludes_documents_for_other_stages`、`test_document_listing_several_stages_matches_each_of_them`、`test_stage_with_no_applicable_documents` |
-| 沒選階段放全部 | `test_selector.py::test_no_stage_selects_all_loaded_documents`、`test_empty_string_stage_means_no_stage` |
+| 沒選階段放全部（選單函式本身；有階段可選時由輸入驗證擋下） | `test_selector.py::test_no_stage_selects_all_loaded_documents`、`test_empty_string_stage_means_no_stage`；`test_ask_api.py::test_missing_stage_is_rejected_when_stages_exist_and_the_model_is_not_called` |
 | 與階段 1 銜接：登記表核對 `doc_id`、`version_date` 與內文（檔頭不算內文） | `test_selector.py` 最後一組（`test_selection_by_id_feeds_verify_and_a_body_quote_passes` 等） |
 | 其他：`id` 與檔名一致、`id` 不重複、封存資料夾不讀、沒有檔頭、BOM／CRLF、錯誤訊息不含檔案內容 | `test_library.py` |
 
@@ -394,7 +394,7 @@ uv run python tests/demo_server.py
 | 回答卡四欄俱全，沒寫的欄位顯示「文件未載明」 | `test_cards.py`（四欄、整欄缺、只缺期限或窗口）；假 DOM（畫出來） | 手動 4 |
 | 出處欄顯示「文件名稱（版本日期）」和原文片段 | `test_cards.py`；`test_ask_api.py`（片段是文件原文、含換行）；假 DOM | 手動 4 |
 | 期限旁標示適用學期與引用文件的版本日期 | `test_cards.py`（有學期、沒學期、兩份文件、空白學期） | 手動 4 |
-| 沒選階段顯示提醒，選了不顯示 | `test_cards.py`、`test_ask_api.py`；假 DOM | 手動 7 |
+| 沒選階段顯示提醒（僅限沒有階段可選時），選了不顯示；有階段可選卻沒選則不能送出 | `test_cards.py`、`test_ask_api.py`；假 DOM | 手動 7 |
 | 模型回 `not_in_documents` 顯示查不到卡；回 `out_of_scope` 顯示範圍外卡；文字不同 | `test_cards.py`、`test_ask_api.py`；假 DOM | 手動 4 |
 | 逾時、沒登入、找不到 claude、忙碌：「無法回答」訊息，沒有技術細節 | `test_ask_api.py`（四種錯誤、忙碌、未預期的例外、`library_empty`、`over_budget`、訊息不含技術字眼）；假 DOM（連線失敗） | 手動 4 |
 | 每次提問獨立：第二次的 prompt 沒有第一次的問答 | `test_ask_api.py::test_each_question_is_independent` | 手動 8（舊問答可往上捲） |

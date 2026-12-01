@@ -92,6 +92,22 @@ def test_real_library_folder_is_selectable_and_not_empty():  # 預期值變更�
     assert select_documents(load_library(real), "論文上傳").status is SelectionStatus.OK
 
 
+def test_real_config_limit_is_30000_and_every_stage_of_the_real_library_fits():
+    # 字數上限的單一來源是 config.toml；Worker 的建置檢查與執行時也讀同一個值（worker/test/build-library.test.ts 檢查）
+    from sop_agent.ask import load_stages
+    from sop_agent.config import load_config
+
+    config = load_config()
+    assert config.max_prompt_chars == 30000
+    real = Path(__file__).resolve().parents[1] / "library"
+    library = load_library(real)
+    stages = load_stages(config.data_dir)
+    assert stages.names  # 沒有階段選單的話，這個檢查沒有意義
+    for name in stages.names:
+        s = select_documents(library, name, config.max_prompt_chars)
+        assert s.status is SelectionStatus.OK, name
+
+
 # --- 超量（尚未實作挑段落） ---
 
 def test_over_budget_returns_no_documents():

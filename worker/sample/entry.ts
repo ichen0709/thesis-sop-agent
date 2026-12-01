@@ -7,7 +7,7 @@ import { AccessVerifier } from "../src/access";
 import type { Env } from "../src/env";
 import { modelFromEnv } from "../src/gemini-env";
 import { createHandler } from "../src/handler";
-import { CONTACT, STAGES } from "./generated/data";
+import { CONTACT, MAX_PROMPT_CHARS, STAGES } from "./generated/data";
 import { LIBRARY } from "./generated/library";
 
 // Durable Object 的類別必須從主程式匯出（每日計數）
@@ -30,6 +30,7 @@ export default {
       library: LIBRARY,
       stages: STAGES,
       contact: CONTACT,
+      maxPromptChars: MAX_PROMPT_CHARS,
       model: modelFromEnv(env, http),
       access,
       logSink: (line) => console.log(line),

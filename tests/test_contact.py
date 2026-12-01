@@ -296,8 +296,8 @@ def client_for(test_config, runner, contact: ContactLoad | None, library=None):
     return TestClient(app, base_url=BASE)
 
 
-def ask(client, question="一個問題"):
-    return client.post("/api/ask", json={"question": question, "stage": None})
+def ask(client, question="一個問題", stage="口試前"):  # 輸入變更：預設帶階段（改前一律 stage 是 None；有階段可選時一定要選）
+    return client.post("/api/ask", json={"question": question, "stage": stage})
 
 
 def test_meta_carries_the_contact_block(test_config, tmp_path):
@@ -322,7 +322,7 @@ def test_server_starts_and_falls_back_when_contact_file_is_broken(test_config):
     )
     client = TestClient(app, base_url=BASE)
     assert client.get("/api/meta").status_code == 200
-    assert ask(client).json() == {"kind": "unavailable", "message": UNAVAILABLE_TEXT}
+    assert ask(client, stage=None).json() == {"kind": "unavailable", "message": UNAVAILABLE_TEXT}  # 這個伺服器沒有任何階段可選，仍然不帶階段（輸入不變）
 
 
 def test_unavailable_no_info_and_out_of_scope_carry_contact_via_the_api(test_config, tmp_path):

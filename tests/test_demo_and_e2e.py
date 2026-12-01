@@ -66,8 +66,19 @@ def test_demo_normal_question_gives_an_answer_card_with_term_and_version(demo_cl
     assert card["sections"][2]["items"][1]["text"] == "文件未載明"  # 沒有窗口
 
 
-def test_demo_without_stage_shows_the_notice(demo_client):
-    assert ask(demo_client, "口試申請表什麼時候送？", stage=None)["notice"] == NO_STAGE_NOTICE
+def test_demo_without_stage_shows_the_notice(demo, test_config):  # 設定變更：用「沒有任何階段可選」的示範伺服器（改前用有四個階段的 demo_client）
+    from sop_agent.ask import Stages
+    from sop_agent.server import create_app
+
+    app = create_app(test_config, runner=demo.DemoRunner(), library=load_library(demo.DEMO_LIBRARY), stages=Stages(),
+                     web_dir=ROOT / "web")
+    client = TestClient(app, base_url="http://127.0.0.1:8000")
+    assert ask(client, "口試申請表什麼時候送？", stage=None)["notice"] == NO_STAGE_NOTICE
+
+
+def test_demo_without_stage_is_rejected_when_stages_exist(demo_client):
+    r = demo_client.post("/api/ask", json={"question": "口試申請表什麼時候送？", "stage": None})
+    assert r.status_code == 400 and r.json() == {"error": "stage_required"}
 
 
 @pytest.mark.parametrize(
@@ -92,7 +103,7 @@ def test_demo_all_missing_keyword(demo_client):
 
 
 def test_demo_xss_keyword_returns_html_as_plain_strings(demo_client):
-    r = demo_client.post("/api/ask", json={"question": "xss 測試", "stage": None})
+    r = demo_client.post("/api/ask", json={"question": "xss 測試", "stage": "口試前"})  # 輸入變更：帶階段（改前 stage 是 None）
     card = r.json()
     assert card["kind"] == "answer"
     flat = json.dumps(card, ensure_ascii=False)

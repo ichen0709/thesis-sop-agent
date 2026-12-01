@@ -110,11 +110,7 @@
           "text": "---\nid: term-doc\ntitle: 學期規定（測試用）\nsource: 測試\nversion_date: 2025-09-01\npublic: true\n---\n本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies.\n"
         }
       ],
-      "known_stages": [
-        "口試前",
-        "論文上傳",
-        "離校"
-      ],
+      "known_stages": [],
       "contact_text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\"], \"checked_on\": \"2026-01-02\"}",
       "model": {
         "kind": "ok",
@@ -204,11 +200,7 @@
           "text": "---\nid: term-doc\ntitle: 學期規定（測試用）\nsource: 測試\nversion_date: 2025-09-01\npublic: true\n---\n本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies.\n"
         }
       ],
-      "known_stages": [
-        "口試前",
-        "論文上傳",
-        "離校"
-      ],
+      "known_stages": [],
       "contact_text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\"], \"checked_on\": \"2026-01-02\"}",
       "model": {
         "kind": "ok",
@@ -298,11 +290,7 @@
           "text": "---\nid: term-doc\ntitle: 學期規定（測試用）\nsource: 測試\nversion_date: 2025-09-01\npublic: true\n---\n本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies.\n"
         }
       ],
-      "known_stages": [
-        "口試前",
-        "論文上傳",
-        "離校"
-      ],
+      "known_stages": [],
       "contact_text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\"], \"checked_on\": \"2026-01-02\"}",
       "model": {
         "kind": "ok",
@@ -404,11 +392,7 @@
           "text": "---\nid: term-doc\ntitle: 學期規定（測試用）\nsource: 測試\nversion_date: 2025-09-01\npublic: true\n---\n本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies.\n"
         }
       ],
-      "known_stages": [
-        "口試前",
-        "論文上傳",
-        "離校"
-      ],
+      "known_stages": [],
       "contact_text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\"], \"checked_on\": \"2026-01-02\"}",
       "model": {
         "kind": "ok",
@@ -494,11 +478,7 @@
           "text": "---\nid: term-doc\ntitle: 學期規定（測試用）\nsource: 測試\nversion_date: 2025-09-01\npublic: true\n---\n本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies.\n"
         }
       ],
-      "known_stages": [
-        "口試前",
-        "論文上傳",
-        "離校"
-      ],
+      "known_stages": [],
       "contact_text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\"], \"checked_on\": \"2026-01-02\"}",
       "model": {
         "kind": "ok",
@@ -584,11 +564,7 @@
           "text": "---\nid: term-doc\ntitle: 學期規定（測試用）\nsource: 測試\nversion_date: 2025-09-01\npublic: true\n---\n本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies.\n"
         }
       ],
-      "known_stages": [
-        "口試前",
-        "論文上傳",
-        "離校"
-      ],
+      "known_stages": [],
       "contact_text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\"], \"checked_on\": \"2026-01-02\"}",
       "model": {
         "kind": "ok",
@@ -1702,11 +1678,7 @@
           "text": "---\nid: term-doc\ntitle: 學期規定（測試用）\nsource: 測試\nversion_date: 2025-09-01\npublic: true\n---\n本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies.\n"
         }
       ],
-      "known_stages": [
-        "口試前",
-        "論文上傳",
-        "離校"
-      ],
+      "known_stages": [],
       "contact_text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\"], \"checked_on\": \"2026-01-02\"}",
       "model": {
         "kind": "ok",
@@ -3117,7 +3089,7 @@
     }
   },
   {
-    "name": "stage_null_is_ok",
+    "name": "stage_null_is_ok_when_no_stages_configured",
     "input": {
       "files": [
         {
@@ -3133,11 +3105,7 @@
           "text": "---\nid: term-doc\ntitle: 學期規定（測試用）\nsource: 測試\nversion_date: 2025-09-01\npublic: true\n---\n本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies.\n"
         }
       ],
-      "known_stages": [
-        "口試前",
-        "論文上傳",
-        "離校"
-      ],
+      "known_stages": [],
       "contact_text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\"], \"checked_on\": \"2026-01-02\"}",
       "model": {
         "kind": "ok",
@@ -3211,7 +3179,7 @@
     }
   },
   {
-    "name": "stage_missing_is_ok",
+    "name": "stage_missing_is_ok_when_no_stages_configured",
     "input": {
       "files": [
         {
@@ -3227,11 +3195,7 @@
           "text": "---\nid: term-doc\ntitle: 學期規定（測試用）\nsource: 測試\nversion_date: 2025-09-01\npublic: true\n---\n本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies.\n"
         }
       ],
-      "known_stages": [
-        "口試前",
-        "論文上傳",
-        "離校"
-      ],
+      "known_stages": [],
       "contact_text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\"], \"checked_on\": \"2026-01-02\"}",
       "model": {
         "kind": "ok",
@@ -3302,6 +3266,117 @@
         ]
       },
       "prompt": "<documents>\n<document id=\"oral-exam\" title=\"口試辦理流程（測試用）\" version_date=\"2025-09-01\">\n口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n\n</document>\n<document id=\"term-doc\" title=\"學期規定（測試用）\" version_date=\"2025-09-01\">\n本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies.\n\n</document>\n<document id=\"upload\" title=\"論文上傳（測試用）\" version_date=\"2025-10-01\">\n論文定稿後，請至系統上傳電子檔並列印授權書。\n\n</document>\n</documents>\n<student_stage>（未指定）</student_stage>\n<student_question>\n口試要準備什麼？\n</student_question>"
+    }
+  },
+  {
+    "name": "stage_required_null",
+    "input": {
+      "files": [
+        {
+          "rel": "oral-exam.md",
+          "text": "---\nid: oral-exam\ntitle: 口試辦理流程（測試用）\nsource: 測試\nversion_date: 2025-09-01\npublic: true\nstages: [口試前]\n---\n口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "rel": "upload.md",
+          "text": "---\nid: upload\ntitle: 論文上傳（測試用）\nsource: 測試\nversion_date: 2025-10-01\npublic: true\nstages: [論文上傳]\n---\n論文定稿後，請至系統上傳電子檔並列印授權書。\n"
+        },
+        {
+          "rel": "term-doc.md",
+          "text": "---\nid: term-doc\ntitle: 學期規定（測試用）\nsource: 測試\nversion_date: 2025-09-01\npublic: true\n---\n本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies.\n"
+        }
+      ],
+      "known_stages": [
+        "口試前",
+        "論文上傳",
+        "離校"
+      ],
+      "contact_text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\"], \"checked_on\": \"2026-01-02\"}",
+      "model": {
+        "kind": "ok",
+        "text": "{\"status\": \"answered\", \"answer\": \"請在口試日前 14 日內備妥文件。\", \"citations\": [{\"doc_id\": \"oral-exam\", \"version_date\": \"2025-09-01\", \"quote\": \"備妥下列文件，送交系辦\"}], \"next_steps\": [{\"text\": \"備妥口試申請表\", \"cite\": [0]}], \"forms\": [{\"text\": \"口試申請表\", \"cite\": [0]}], \"deadlines\": [{\"text\": \"口試日前 14 日\", \"term\": null, \"cite\": [0]}]}"
+      },
+      "body_text": "{\"question\": \"\\u53e3\\u8a66\\u8981\\u6e96\\u5099\\u4ec0\\u9ebc\\uff1f\", \"stage\": null}"
+    },
+    "expected": {
+      "status": 400,
+      "json": {
+        "error": "stage_required"
+      },
+      "prompt": null
+    }
+  },
+  {
+    "name": "stage_required_missing",
+    "input": {
+      "files": [
+        {
+          "rel": "oral-exam.md",
+          "text": "---\nid: oral-exam\ntitle: 口試辦理流程（測試用）\nsource: 測試\nversion_date: 2025-09-01\npublic: true\nstages: [口試前]\n---\n口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "rel": "upload.md",
+          "text": "---\nid: upload\ntitle: 論文上傳（測試用）\nsource: 測試\nversion_date: 2025-10-01\npublic: true\nstages: [論文上傳]\n---\n論文定稿後，請至系統上傳電子檔並列印授權書。\n"
+        },
+        {
+          "rel": "term-doc.md",
+          "text": "---\nid: term-doc\ntitle: 學期規定（測試用）\nsource: 測試\nversion_date: 2025-09-01\npublic: true\n---\n本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies.\n"
+        }
+      ],
+      "known_stages": [
+        "口試前",
+        "論文上傳",
+        "離校"
+      ],
+      "contact_text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\"], \"checked_on\": \"2026-01-02\"}",
+      "model": {
+        "kind": "ok",
+        "text": "{\"status\": \"answered\", \"answer\": \"請在口試日前 14 日內備妥文件。\", \"citations\": [{\"doc_id\": \"oral-exam\", \"version_date\": \"2025-09-01\", \"quote\": \"備妥下列文件，送交系辦\"}], \"next_steps\": [{\"text\": \"備妥口試申請表\", \"cite\": [0]}], \"forms\": [{\"text\": \"口試申請表\", \"cite\": [0]}], \"deadlines\": [{\"text\": \"口試日前 14 日\", \"term\": null, \"cite\": [0]}]}"
+      },
+      "body_text": "{\"question\": \"\\u53e3\\u8a66\\u8981\\u6e96\\u5099\\u4ec0\\u9ebc\\uff1f\"}"
+    },
+    "expected": {
+      "status": 400,
+      "json": {
+        "error": "stage_required"
+      },
+      "prompt": null
+    }
+  },
+  {
+    "name": "stage_required_empty_string",
+    "input": {
+      "files": [
+        {
+          "rel": "oral-exam.md",
+          "text": "---\nid: oral-exam\ntitle: 口試辦理流程（測試用）\nsource: 測試\nversion_date: 2025-09-01\npublic: true\nstages: [口試前]\n---\n口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n"
+        },
+        {
+          "rel": "upload.md",
+          "text": "---\nid: upload\ntitle: 論文上傳（測試用）\nsource: 測試\nversion_date: 2025-10-01\npublic: true\nstages: [論文上傳]\n---\n論文定稿後，請至系統上傳電子檔並列印授權書。\n"
+        },
+        {
+          "rel": "term-doc.md",
+          "text": "---\nid: term-doc\ntitle: 學期規定（測試用）\nsource: 測試\nversion_date: 2025-09-01\npublic: true\n---\n本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies.\n"
+        }
+      ],
+      "known_stages": [
+        "口試前",
+        "論文上傳",
+        "離校"
+      ],
+      "contact_text": "{\"phones\": [{\"number\": \"03-111-0001\", \"for\": [\"甲班\", \"乙班（Class B）\"]}, {\"number\": \"03-111-0002\", \"for\": [\"丙班（Int'l students）\"]}], \"emails\": [{\"address\": \"a@example.test\", \"unit\": \"甲單位\"}], \"location\": \"測試樓 101 室\", \"office_hours\": \"\", \"sources\": [\"https://example.test/a\"], \"checked_on\": \"2026-01-02\"}",
+      "model": {
+        "kind": "ok",
+        "text": "{\"status\": \"answered\", \"answer\": \"請在口試日前 14 日內備妥文件。\", \"citations\": [{\"doc_id\": \"oral-exam\", \"version_date\": \"2025-09-01\", \"quote\": \"備妥下列文件，送交系辦\"}], \"next_steps\": [{\"text\": \"備妥口試申請表\", \"cite\": [0]}], \"forms\": [{\"text\": \"口試申請表\", \"cite\": [0]}], \"deadlines\": [{\"text\": \"口試日前 14 日\", \"term\": null, \"cite\": [0]}]}"
+      },
+      "body_text": "{\"question\": \"口試申請表要什麼時候送？\", \"stage\": \"\"}"
+    },
+    "expected": {
+      "status": 400,
+      "json": {
+        "error": "stage_required"
+      },
+      "prompt": null
     }
   },
   {
@@ -3721,13 +3796,13 @@
         "kind": "ok",
         "text": "{\"status\": \"answered\", \"answer\": \"請在口試日前 14 日內備妥文件。\", \"citations\": [{\"doc_id\": \"oral-exam\", \"version_date\": \"2025-09-01\", \"quote\": \"備妥下列文件，送交系辦\"}], \"next_steps\": [{\"text\": \"備妥口試申請表\", \"cite\": [0]}], \"forms\": [{\"text\": \"口試申請表\", \"cite\": [0]}], \"deadlines\": [{\"text\": \"口試日前 14 日\", \"term\": null, \"cite\": [0]}]}"
       },
-      "body_text": "{\"question\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"pad\": \"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\"}"
+      "body_text": "{\"question\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"stage\": \"\\u53e3\\u8a66\\u524d\", \"pad\": \"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\"}"
     },
     "expected": {
       "status": 200,
       "json": {
         "kind": "answer",
-        "notice": "你還沒選目前階段，以下回答是依整個流程的文件整理的",
+        "notice": null,
         "answer": "請在口試日前 14 日內備妥文件。",
         "sections": [
           {
@@ -3785,7 +3860,7 @@
           }
         ]
       },
-      "prompt": "<documents>\n<document id=\"oral-exam\" title=\"口試辦理流程（測試用）\" version_date=\"2025-09-01\">\n口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n\n</document>\n<document id=\"term-doc\" title=\"學期規定（測試用）\" version_date=\"2025-09-01\">\n本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies.\n\n</document>\n<document id=\"upload\" title=\"論文上傳（測試用）\" version_date=\"2025-10-01\">\n論文定稿後，請至系統上傳電子檔並列印授權書。\n\n</document>\n</documents>\n<student_stage>（未指定）</student_stage>\n<student_question>\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n</student_question>"
+      "prompt": "<documents>\n<document id=\"oral-exam\" title=\"口試辦理流程（測試用）\" version_date=\"2025-09-01\">\n口試申請應於口試日前 14\n日內，備妥下列文件，送交系辦：\n(1) 口試申請表 (2) 論文初稿。\nApplicants must submit the form\nto the department office.\n\n</document>\n<document id=\"term-doc\" title=\"學期規定（測試用）\" version_date=\"2025-09-01\">\n本規定適用於 114 學年度第 1 學期。口試申請應於口試日前 14 日內送件。Spring 2026 schedule applies.\n\n</document>\n</documents>\n<student_stage>口試前</student_stage>\n<student_question>\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n</student_question>"
     }
   }
 ]

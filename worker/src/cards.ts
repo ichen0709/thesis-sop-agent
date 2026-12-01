@@ -37,10 +37,11 @@ export const PRIVACY_HINT =
   "請勿輸入姓名、學號、電話等個人資料。問題會送到 Google Gemini 處理，可能被用於改進產品或由人工審閱。";
 
 // 網頁上的固定文字，由 /api/meta 提供給前端。
-// 前 12 個鍵與本機版完全相同（由共用測試向量核對）；privacy_hint 與 waiting_long 是 Worker 版新增的。
+// 前 13 個鍵與本機版完全相同（由共用測試向量核對）；privacy_hint 與 waiting_long 是 Worker 版新增的。
 export const UI_TEXT: Readonly<Record<string, string>> = {
   stage_label: "目前階段",
-  no_stage_option: "不指定階段",
+  no_stage_option: "請選擇階段",
+  stage_required: "請先選擇階段",
   question_label: "你的問題",
   hint: "每次提問是獨立的，請把完整情況寫在問題裡",
   send: "送出",

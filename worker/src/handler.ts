@@ -21,6 +21,8 @@ export interface HandlerDeps {
   library: Library;
   stages: Stages;
   contact: Contact | null;
+  /** 每個階段文件總字數的上限（來自 config.toml，建置時打包）；沒給或 0 = 不限制。 */
+  maxPromptChars?: number;
   /** 模型由外面注入；null 代表還沒接上（問答會回「無法回答」並記 config_missing）。 */
   model: ModelClient | null;
   access: AccessVerifier;
@@ -117,7 +119,7 @@ export function createHandler(deps: HandlerDeps): (request: Request, env: Env) =
         note("internal_error", "rate_limit");
         return json(messageCard("unavailable", contact));
       }
-      const card = await ask({ library: deps.library, contact, model: deps.model, log }, input.question, input.stage);
+      const card = await ask({ library: deps.library, contact, model: deps.model, log, maxPromptChars: deps.maxPromptChars ?? 0 }, input.question, input.stage);
       return json(card);
     }
     if (path.startsWith("/api/")) return json({ error: "not_found" }, 404);

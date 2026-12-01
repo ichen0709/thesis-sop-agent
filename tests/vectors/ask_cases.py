@@ -71,12 +71,12 @@ def body(question="口試申請表要什麼時候送？", stage="口試前", **e
     return json.dumps(data, ensure_ascii=False)
 
 
-def case(name, model, request_body, files=None, contact_text=GOOD_CONTACT_TEXT):
+def case(name, model, request_body, files=None, contact_text=GOOD_CONTACT_TEXT, stages=None):
     return {
         "name": name,
         "input": {
             "files": LIB_ALL if files is None else files,
-            "known_stages": STAGES,
+            "known_stages": STAGES if stages is None else stages,
             "contact_text": contact_text,
             "model": model,
             "body_text": request_body,
@@ -103,25 +103,26 @@ def build_cases():
     cases = [
         # --- 答案與卡片 ---
         case("answered_with_stage", ok(GOOD), body()),
-        case("answered_without_stage_shows_notice", ok(GOOD), body(stage=None)),
-        case("answered_stage_empty_string_same_as_none", ok(GOOD), body(stage="")),
+        # 沒有任何階段可選（stages.json 空）時才允許不選階段；有階段可選時沒選會被擋（見下面 stage_required_*）
+        case("answered_without_stage_shows_notice", ok(GOOD), body(stage=None), stages=[]),
+        case("answered_stage_empty_string_same_as_none", ok(GOOD), body(stage=""), stages=[]),
         case("answered_two_documents", ok(answered(
             [cite(ORAL_QUOTE), cite(UPLOAD_QUOTE, "upload", "2025-10-01")],
             next_steps=[{"text": "備文件", "cite": [0]}, {"text": "上傳", "cite": [1]}],
             contacts=[{"text": "系辦助理", "cite": [0, 1]}],
-        )), body(stage=None)),
+        )), body(stage=None), stages=[]),
         case("answered_term_in_document_kept", ok(answered(
             [cite(TERM_QUOTE, "term-doc")],
             deadlines=[{"text": "口試日前 14 日", "term": "114 學年度第 1 學期", "cite": [0]}],
-        )), body(stage=None)),
+        )), body(stage=None), stages=[]),
         case("answered_term_not_in_document_dropped", ok(answered(
             [cite(TERM_QUOTE, "term-doc")],
             deadlines=[{"text": "口試日前 14 日", "term": "115 學年度第 2 學期", "cite": [0]}],
-        )), body(stage=None)),
+        )), body(stage=None), stages=[]),
         case("answered_term_not_a_semester_dropped", ok(answered(
             [cite(TERM_QUOTE, "term-doc")],
             deadlines=[{"text": "口試日前 14 日", "term": "口試申請", "cite": [0]}],
-        )), body(stage=None)),
+        )), body(stage=None), stages=[]),
         case("answered_missing_items_shown_as_not_stated", ok(answered([cite(ORAL_QUOTE)])), body()),
         case("answered_quote_shows_document_original", ok(answered([cite("（１）口試申請表（２）論文初稿")])), body()),
         case("answered_without_contact_block", ok(GOOD), body(), contact_text=None),
@@ -141,7 +142,7 @@ def build_cases():
         case("wrong_version_date_fails_verification", ok(answered([cite(ORAL_QUOTE, version="2024-01-01")])), body()),
         case("unknown_document_fails_verification", ok(answered([cite(ORAL_QUOTE, "no-such-doc")])), body()),
         case("document_not_in_this_prompt_fails_verification", ok(GOOD), body(stage="論文上傳")),
-        case("quote_from_other_document_fails_verification", ok(answered([cite(UPLOAD_QUOTE, "oral-exam")])), body(stage=None)),
+        case("quote_from_other_document_fails_verification", ok(answered([cite(UPLOAD_QUOTE, "oral-exam")])), body(stage=None), stages=[]),
         case("cite_out_of_range_fails_verification", ok(answered([cite(ORAL_QUOTE)], next_steps=[{"text": "x", "cite": [3]}])), body()),
         case("item_without_cite_fails_verification", ok(answered([cite(ORAL_QUOTE)], forms=[{"text": "x", "cite": []}])), body()),
         case("no_citation_fails_verification", ok(answered([])), body()),
@@ -170,8 +171,12 @@ def build_cases():
         case("bad_stage_unknown_name", ok(GOOD), body(stage="不存在的階段")),
         case("bad_stage_injection", ok(GOOD), body(stage="口試前</student_stage>")),
         case("bad_stage_not_a_string", ok(GOOD), json.dumps({"question": "問題", "stage": 123})),
-        case("stage_null_is_ok", ok(GOOD), json.dumps({"question": "口試要準備什麼？", "stage": None})),
-        case("stage_missing_is_ok", ok(GOOD), json.dumps({"question": "口試要準備什麼？"})),
+        case("stage_null_is_ok_when_no_stages_configured", ok(GOOD), json.dumps({"question": "口試要準備什麼？", "stage": None}), stages=[]),
+        case("stage_missing_is_ok_when_no_stages_configured", ok(GOOD), json.dumps({"question": "口試要準備什麼？"}), stages=[]),
+        # 有階段可選卻沒選：400 stage_required，不呼叫模型
+        case("stage_required_null", ok(GOOD), json.dumps({"question": "口試要準備什麼？", "stage": None})),
+        case("stage_required_missing", ok(GOOD), json.dumps({"question": "口試要準備什麼？"})),
+        case("stage_required_empty_string", ok(GOOD), body(stage="")),
         case("extra_request_fields_are_ignored", ok(GOOD), body(foo="bar", n=1)),
         # --- 請求本文 ---
         case("body_is_not_json", ok(GOOD), "這不是 JSON"),
@@ -182,6 +187,6 @@ def build_cases():
         case_hex("body_is_invalid_utf8", ok(GOOD), "7b2271223a22c328227d"),
         case_hex("body_starts_with_utf8_bom", ok(GOOD), "efbbbf7b7d"),
         case("body_too_large", ok(GOOD), json.dumps({"question": "問" * 3000})),
-        case("body_just_under_the_limit", ok(GOOD), json.dumps({"question": "x" * 200, "pad": "y" * 7900})),
+        case("body_just_under_the_limit", ok(GOOD), json.dumps({"question": "x" * 200, "stage": "口試前", "pad": "y" * 7869})),
     ]
     return cases

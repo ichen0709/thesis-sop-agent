@@ -19,7 +19,7 @@ result_fields = ["structured_output"]
 
 [limits]
 max_question_chars = 500    # 暫定
-max_prompt_chars = 0        # 待決定，等拿到文件量過再填
+max_prompt_chars = 30000    # 單一來源（0 = 不限制）。Worker 的建置檢查與執行時、本機版都讀這一個值；任何階段的文件總字數超過就是過量
 min_quote_chars = 8         # 暫定
 max_body_bytes = 8192       # 請求本文上限（位元組），超過回 400，不呼叫模型
 

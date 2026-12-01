@@ -19,7 +19,7 @@ import {
   verify,
 } from "./verify";
 
-export type InputErrorCode = "empty_question" | "question_too_long" | "bad_stage";
+export type InputErrorCode = "empty_question" | "question_too_long" | "bad_stage" | "stage_required";
 
 export class InputError extends Error {
   constructor(readonly code: InputErrorCode) {
@@ -50,6 +50,8 @@ export function validateInput(
     if (e instanceof StageError) throw new InputError("bad_stage");
     throw e;
   }
+  // 有階段可選時一定要選（沒選不呼叫模型、不扣每日次數）；沒有任何階段可選時才允許不選
+  if (stage === null && stageNames.length > 0) throw new InputError("stage_required");
   return { question, stage };
 }
 // 防護 3 結束
@@ -61,6 +63,8 @@ export interface AskDeps {
   contact: ContactBlock | null;
   model: ModelClient | null;
   log: AppLog;
+  /** 文件總字數上限；沒給或 0 = 不限制。 */
+  maxPromptChars?: number;
 }
 
 /**
@@ -74,7 +78,7 @@ export async function ask(deps: AskDeps, question: string, stage: string | null)
   const noInfo = () => messageCard("no_info", deps.contact);
 
   try {
-    const selection = selectDocuments(deps.library, stage, 0);
+    const selection = selectDocuments(deps.library, stage, deps.maxPromptChars ?? 0);
     if (selection.status === "library_empty") {
       note("library_empty");
       return unavailable();

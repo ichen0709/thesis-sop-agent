@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import { GENERATED_FILES, runBuild } from "../scripts/build-library";
+import { BUDGET_WARN_MARGIN, ConfigLimitError, GENERATED_FILES, checkBudget, parseMaxPromptChars, runBuild } from "../scripts/build-library";
 import { classifyFile, comparePaths } from "../scripts/library";
 import { selectDocuments } from "../src/selector";
 import {
@@ -397,5 +397,101 @@ describe("命令列", () => {
 
   it("不認得的參數：結束碼不是 0", () => {
     expect(cli(["--bogus", "x"]).status).not.toBe(0);
+  });
+});
+
+describe("(z) 字數上限：單一來源 config.toml，建置檢查", () => {
+  const docs = (...rows: [string, string[], number][]) => rows.map(([id, stages, chars]) => ({ id, stages, chars }));
+
+  it("parseMaxPromptChars：沒有檔案或沒有這個鍵 = 0；後面的註解可以有；不是非負整數就丟錯", () => {
+    expect(parseMaxPromptChars(null)).toBe(0);
+    expect(parseMaxPromptChars("[limits]\nmax_question_chars = 500\n")).toBe(0);
+    expect(parseMaxPromptChars("[limits]\nmax_prompt_chars = 30000    # 單一來源\n")).toBe(30000);
+    expect(parseMaxPromptChars("[limits]\nmax_prompt_chars = 0\n")).toBe(0);
+    for (const bad of ["abc", "-5", "1.5", "30_000", '"30000"']) {
+      expect(() => parseMaxPromptChars(`max_prompt_chars = ${bad}\n`), bad).toThrow(ConfigLimitError);
+    }
+  });
+
+  it("checkBudget：剛好等於上限通過，多 1 字就是錯誤", () => {
+    const stages = ["甲", "乙"];
+    expect(checkBudget(docs(["a", ["甲"], 30000]), stages, 30000).errors).toEqual([]);
+    const over = checkBudget(docs(["a", ["甲"], 30001]), stages, 30000);
+    expect(over.errors).toHaveLength(1);
+    expect(over.errors[0]).toContain("甲");
+    expect(over.errors[0]).toContain("超過 1 字");
+  });
+
+  it("checkBudget：stages 為空的文件每個階段都算；只算該階段適用的文件", () => {
+    const r = checkBudget(docs(["all", [], 100], ["a", ["甲"], 50], ["b", ["乙"], 7]), ["甲", "乙"], 0);
+    expect(r.totals).toEqual([
+      { scope: "甲", chars: 150 },
+      { scope: "乙", chars: 107 },
+    ]);
+  });
+
+  it("checkBudget：餘裕低於警戒值只警告、不是錯誤；剛好等於警戒值不警告", () => {
+    const warn = checkBudget(docs(["a", ["甲"], 30000 - BUDGET_WARN_MARGIN + 1]), ["甲"], 30000);
+    expect(warn.errors).toEqual([]);
+    expect(warn.warnings).toHaveLength(1);
+    expect(checkBudget(docs(["a", ["甲"], 30000 - BUDGET_WARN_MARGIN]), ["甲"], 30000).warnings).toEqual([]);
+  });
+
+  it("checkBudget：沒有階段選單時，所有文件一起算；上限 0 = 不限制", () => {
+    const r = checkBudget(docs(["a", ["甲"], 20000], ["b", [], 15000]), [], 30000);
+    expect(r.totals).toEqual([{ scope: "全部文件", chars: 35000 }]);
+    expect(r.errors).toHaveLength(1);
+    expect(checkBudget(docs(["a", [], 99999999]), ["甲"], 0)).toMatchObject({ errors: [], warnings: [] });
+  });
+
+  const STAGES_JSON = JSON.stringify({ stages: ["甲", "乙"] });
+  const BODY_A = "字".repeat(100) + "\n";
+  const files = (limit: number, body: string) => ({
+    "config.toml": `[limits]\nmax_prompt_chars = ${limit}\n`,
+    "data/stages.json": STAGES_JSON,
+    "library/a.md": doc("a", body, { stages: "[甲]" }),
+    "library/b.md": doc("b", "乙階段的內文\n", { stages: "[乙]" }),
+  });
+
+  it("建置：任何階段超過上限 → 結束碼 1、說明是哪個階段、舊產出被清掉；剛好等於上限 → 成功", () => {
+    const probe = makeProject(files(0, BODY_A));
+    build(probe);
+    const chars = readManifest(outDir(probe)).docs.find((d) => d.id === "a")!.chars;
+
+    const ok = makeProject(files(chars, BODY_A));
+    expect(build(ok).exitCode).toBe(0);
+    expect(readOutputs(outDir(ok)).data).toContain(`MAX_PROMPT_CHARS = ${chars};`);
+
+    const bad = makeProject(files(chars - 1, BODY_A));
+    const badResult = build(bad);
+    expect(badResult.exitCode).toBe(1);
+    expect(badResult.stderr.join("\n")).toContain("「甲」");
+    expect(badResult.stderr.join("\n")).toContain("超過 1 字");
+    expect(generatedExists(outDir(bad))).toEqual([false, false, false]);
+  });
+
+  it("建置：餘裕不到警戒值只警告，結束碼仍是 0", () => {
+    const root = makeProject(files(1050, BODY_A));
+    const r = build(root);
+    expect(r.exitCode).toBe(0);
+    expect(r.stderr.join("\n")).toContain("警告");
+    expect(r.stderr.join("\n")).toContain("只剩");
+  });
+
+  it("建置：config.toml 的值不合法 → 建置失敗；沒有 config.toml → 不檢查（0）", () => {
+    const bad = makeProject({ ...files(0, "內文\n"), "config.toml": "[limits]\nmax_prompt_chars = abc\n" });
+    expect(build(bad).exitCode).toBe(1);
+    const none = makeProject({ "library/a.md": doc("a", "內文\n") });
+    expect(build(none).exitCode).toBe(0);
+    expect(readOutputs(outDir(none)).data).toContain("MAX_PROMPT_CHARS = 0;");
+  });
+
+  it("真的專案：config.toml 的上限是 30000，真的 library/ 每個階段都在上限內（建置檢查會通過）", () => {
+    const real = path.resolve(WORKER, "..");
+    expect(parseMaxPromptChars(readFileSync(path.join(real, "config.toml"), "utf-8"))).toBe(30000);
+    const root = makeProject({});
+    const r = runBuild({ root: real, out: outDir(root) });
+    expect(r.exitCode).toBe(0);
+    expect(readOutputs(outDir(root)).data).toContain("MAX_PROMPT_CHARS = 30000;");
   });
 });

@@ -38,6 +38,60 @@ const DEFAULT_ROOT = path.resolve(WORKER_DIR, "..");
 export const DEFAULT_OUT = path.join(WORKER_DIR, "src", "generated");
 export const GENERATED_FILES = ["library.ts", "data.ts", "manifest.json"] as const;
 const RAW_DOCS_DIR_NAME = "raw_docs";
+/** 任何階段的餘裕低於這個字數就印警告（不失敗）。 */
+export const BUDGET_WARN_MARGIN = 1000;
+
+export class ConfigLimitError extends Error {}
+
+/**
+ * 讀 config.toml 的 max_prompt_chars（單一來源；本機版 Python 也讀同一個檔案的同一個鍵）。
+ * 檔案不存在或沒有這個鍵 = 0（不限制）。值不是非負整數就丟 ConfigLimitError，建置失敗。
+ */
+export function parseMaxPromptChars(configText: string | null): number {
+  if (configText === null) return 0;
+  const m = /^[ \t]*max_prompt_chars[ \t]*=[ \t]*([^\s#]+)[ \t]*(?:#.*)?$/m.exec(configText);
+  if (m === null) return 0;
+  if (!/^\d+$/.test(m[1]!)) throw new ConfigLimitError(`config.toml 的 max_prompt_chars 必須是 0 或正整數，目前是 ${m[1]}`);
+  return Number(m[1]);
+}
+
+export interface BudgetReport {
+  /** 每個階段（沒有階段選單時只有「全部文件」）的總字數。 */
+  totals: { scope: string; chars: number }[];
+  errors: string[];
+  warnings: string[];
+}
+
+/**
+ * 建置檢查：每個階段「適用的文件」（stages 為空的一律算）加起來的字數，超過 max 就是錯誤；
+ * 餘裕低於 BUDGET_WARN_MARGIN 只警告。max 為 0 代表不限制。
+ * 沒有階段選單時，所有文件一起算（那時學生不需要選階段，會用到全部文件）。
+ * 字數用 code point，與 manifest 的 chars、selectDocuments 的算法相同。
+ */
+export function checkBudget(
+  docs: readonly { id: string; stages: readonly string[]; chars: number }[],
+  stageNames: readonly string[],
+  max: number,
+): BudgetReport {
+  const scopes: (string | null)[] = stageNames.length > 0 ? [...stageNames] : [null];
+  const totals: BudgetReport["totals"] = [];
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  for (const s of scopes) {
+    const chars = docs
+      .filter((d) => s === null || d.stages.length === 0 || d.stages.includes(s))
+      .reduce((sum, d) => sum + d.chars, 0);
+    const scope = s ?? "全部文件";
+    totals.push({ scope, chars });
+    if (max <= 0) continue;
+    if (chars > max) {
+      errors.push(`「${scope}」的文件共 ${chars} 字，超過上限 ${max} 字（超過 ${chars - max} 字）`);
+    } else if (max - chars < BUDGET_WARN_MARGIN) {
+      warnings.push(`「${scope}」的文件共 ${chars} 字，離上限 ${max} 字只剩 ${max - chars} 字；之後增修文件可能讓建置失敗`);
+    }
+  }
+  return { totals, errors, warnings };
+}
 
 export type Reader = (absolutePath: string) => Uint8Array;
 
@@ -136,6 +190,15 @@ export function runBuild(options: BuildOptions = {}): BuildResult {
   const contactLoad = parseContactText(readText(contactPath));
   for (const note of contactLoad.notes) stderr.push(`警告：${note}`);
 
+  // 字數上限（單一來源：config.toml）
+  let maxPromptChars: number;
+  try {
+    maxPromptChars = parseMaxPromptChars(readText(path.join(root, "config.toml")));
+  } catch (e) {
+    if (e instanceof ConfigLimitError) return failed(e.message);
+    throw e;
+  }
+
   // 文件庫
   let raw: RawFile[] = [];
   let wrongCase: string[] = [];
@@ -183,9 +246,17 @@ export function runBuild(options: BuildOptions = {}): BuildResult {
     HEADER +
     'import type { Contact } from "../contact";\nimport type { Stages } from "../stages";\n\n' +
     `export const STAGES: Stages = ${JSON.stringify(stages, null, 2)};\n\n` +
-    `export const CONTACT: Contact | null = ${JSON.stringify(contactLoad.contact, null, 2)};\n`;
+    `export const CONTACT: Contact | null = ${JSON.stringify(contactLoad.contact, null, 2)};\n\n` +
+    `export const MAX_PROMPT_CHARS = ${maxPromptChars};\n`;
   const manifest = buildManifest(library, stages, contactLoad.contact !== null);
   const manifestJson = JSON.stringify(manifest, null, 2) + "\n";
+
+  // 建置檢查：任何階段超過字數上限就失敗，不要等部署後才發現 over_budget
+  const budget = checkBudget(manifest.docs, stages.names, maxPromptChars);
+  for (const w of budget.warnings) stderr.push(`警告：${w}`);
+  if (budget.errors.length > 0) {
+    return failed("文件庫超過字數上限，建置失敗：", ...budget.errors.map((e) => `  ${e}`));
+  }
 
   // 防護 1 開始：不公開文件的識別片段不得出現在任何產出裡（有就讓建置失敗）
   // 自我檢查：不公開文件的識別片段不得出現在任何產出裡
@@ -211,6 +282,9 @@ export function runBuild(options: BuildOptions = {}): BuildResult {
   }
   stdout.push(`已打包 ${library.docs.length} 份文件（共 ${manifest.total_chars} 字）；略過不公開 ${library.skipped_private} 份。`);
   stdout.push(`文件庫最後更新日期：${lastUpdated(library) ?? "（無）"}`);
+  for (const x of budget.totals) {
+    stdout.push(`  字數：${x.scope} ${x.chars}${maxPromptChars > 0 ? `／${maxPromptChars}（餘裕 ${maxPromptChars - x.chars}）` : ""}`);
+  }
   stdout.push(`階段選單：${stages.names.length} 個；聯絡方式：${contactLoad.contact ? "已收錄" : "未收錄"}`);
   stdout.push(`產出：${out}`);
   return { exitCode: 0, stdout, stderr };

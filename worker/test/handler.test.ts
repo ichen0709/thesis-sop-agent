@@ -118,7 +118,7 @@ describe("守門順序：Host → Origin → Access → 路由（所有路徑都
     ["/nope.txt", "GET", null],
     ["/api/health", "GET", null],
     ["/api/meta", "GET", null],
-    ["/api/ask", "POST", JSON.stringify({ question: "問題", stage: null })],
+    ["/api/ask", "POST", JSON.stringify({ question: "問題", stage: "口試前" })], // 輸入變更：帶階段（改前 stage 是 null；有階段可選時一定要選）
     ["/api/nope", "GET", null],
   ];
 

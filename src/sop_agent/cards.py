@@ -35,7 +35,8 @@ CONTACT_CHECKED_PREFIX = "聯絡資訊取自系所官網，查閱日期 "
 # 網頁上的固定文字，由 /api/meta 提供給前端。
 UI_TEXT: dict[str, str] = {
     "stage_label": "目前階段",
-    "no_stage_option": "不指定階段",
+    "no_stage_option": "請選擇階段",
+    "stage_required": "請先選擇階段",
     "question_label": "你的問題",
     "hint": "每次提問是獨立的，請把完整情況寫在問題裡",
     "send": "送出",

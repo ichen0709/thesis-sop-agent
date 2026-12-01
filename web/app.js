@@ -7,6 +7,7 @@ const stageSelect = $("stage");
 const questionBox = $("question");
 const sendButton = $("send");
 const lengthMessage = $("length-message");
+const stageRequired = $("stage-required");
 const waiting = $("waiting");
 const history = $("history");
 const waitingLong = $("waiting-long");
@@ -121,7 +122,10 @@ function updateForm() {
   const n = charCount(questionBox.value);
   const tooLong = n > meta.max_question_chars;
   lengthMessage.hidden = !tooLong;
-  sendButton.disabled = busy || n === 0 || tooLong;
+  // 有階段可選時一定要先選（沒有任何階段可選時不要求）。已經打了字卻沒選階段，才顯示「請先選擇階段」
+  const needStage = Array.isArray(meta.stages) && meta.stages.length > 0 && stageSelect.value === "";
+  stageRequired.hidden = !(needStage && n > 0);
+  sendButton.disabled = busy || n === 0 || tooLong || needStage;
 }
 
 function setBusy(value) {
@@ -141,7 +145,17 @@ function unavailableCard() {
 async function askServer(request) {
   try {
     const res = await fetch("/api/ask", request);
-    return res.ok ? await res.json() : null;
+    if (res.ok) {
+      return await res.json();
+    }
+    // 伺服器也會擋「沒選階段」（例如畫面是舊的）：回傳記號，讓呼叫端顯示「請先選擇階段」，不當成一般錯誤
+    if (res.status === 400) {
+      const body = await res.json();
+      if (body && body.error === "stage_required") {
+        return { kind: "stage_required" };
+      }
+    }
+    return null;
   } catch (err) {
     return null;
   }
@@ -180,6 +194,11 @@ async function submit(event) {
     return;
   }
   const stage = stageSelect.value || null;
+  if (stage === null && meta.stages.length > 0) {
+    updateForm();
+    stageRequired.hidden = false;
+    return;
+  }
   const entry = addHistoryEntry(question, stage);
   scrollToEntry(entry);
   setBusy(true);
@@ -197,6 +216,12 @@ async function submit(event) {
   const result = await (watchdog ? Promise.race([pending, watchdog.gaveUp]) : pending);
   if (watchdog) {
     watchdog.stop();
+  }
+  if (result && result.kind === "stage_required") {
+    entry.remove();
+    setBusy(false); // 先恢復按鈕，再顯示提示（updateForm 會依畫面狀態重算提示）
+    stageRequired.hidden = false;
+    return;
   }
   const card = result ?? unavailableCard();
   entry.appendChild(renderCard(card));
@@ -229,6 +254,7 @@ async function init() {
     setText(waitingLong, waitingLongText);
   }
   setText(lengthMessage, meta.text.too_long);
+  setText(stageRequired, meta.text.stage_required || meta.text.no_stage_option);
 
   stageSelect.appendChild(makeOption("", meta.text.no_stage_option));
   for (const name of meta.stages) {
@@ -246,6 +272,7 @@ async function init() {
   );
 
   questionBox.addEventListener("input", updateForm);
+  stageSelect.addEventListener("change", updateForm);
   $("form").addEventListener("submit", submit);
   updateForm();
 }

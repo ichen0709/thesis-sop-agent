@@ -19,6 +19,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 FAKE_CLAUDE = str(Path(__file__).parent / "fakes" / "fake_claude.py")
 BASE = "http://127.0.0.1:8000"
 STAGES = Stages(names=("口試前", "口試後", "論文上傳", "離校"), placeholder=True)
+NO_STAGES = Stages()  # 沒有任何階段可選（stages.json 空或不存在）：這時才允許不選階段
 
 ORAL_QUOTE = "口試申請應於口試日前14日內，備妥下列文件"
 UPLOAD_QUOTE = "請至系統上傳電子檔並列印授權書"
@@ -105,7 +106,7 @@ def test_happy_path_returns_answer_card(test_config, library):
 
 def test_no_stage_shows_notice_and_uses_all_documents(test_config, library):
     runner = FakeRunner(envelope(good_payload()))
-    card = ask(make_client(test_config, runner, library), stage=None).json()
+    card = ask(make_client(test_config, runner, library, stages=NO_STAGES), stage=None).json()  # 設定變更：沒有任何階段可選時才允許不選（改前：用有階段的設定）
     assert card["notice"] == NO_STAGE_NOTICE
     for doc_id in ("thesis-oral-exam-sop", "thesis-upload-guide", "general-faq"):
         assert f'id="{doc_id}"' in runner.prompts[0]
@@ -114,7 +115,22 @@ def test_no_stage_shows_notice_and_uses_all_documents(test_config, library):
 
 def test_empty_string_stage_means_no_stage(test_config, library):
     runner = FakeRunner(envelope(good_payload()))
-    assert ask(make_client(test_config, runner, library), stage="").json()["notice"] == NO_STAGE_NOTICE
+    assert ask(make_client(test_config, runner, library, stages=NO_STAGES), stage="").json()["notice"] == NO_STAGE_NOTICE  # 設定變更：同上
+
+
+@pytest.mark.parametrize("body", [{"question": "問題", "stage": None}, {"question": "問題", "stage": ""}, {"question": "問題"}])
+def test_missing_stage_is_rejected_when_stages_exist_and_the_model_is_not_called(test_config, library, body):
+    runner = FakeRunner(envelope(good_payload()))
+    r = make_client(test_config, runner, library).post("/api/ask", json=body)
+    assert r.status_code == 400 and r.json() == {"error": "stage_required"}
+    assert runner.calls == 0
+    assert logged(test_config) == []  # 輸入驗證失敗不算系統錯誤，不記錄
+
+
+def test_stage_required_text_is_served_to_the_page(test_config, library):
+    text = make_client(test_config, FakeRunner("{}"), library).get("/api/meta").json()["text"]
+    assert text["stage_required"] == "請先選擇階段"
+    assert text["no_stage_option"] == "請選擇階段"
 
 
 def test_stage_puts_only_applicable_documents_in_the_prompt(test_config, library):
@@ -128,7 +144,7 @@ def test_stage_puts_only_applicable_documents_in_the_prompt(test_config, library
 
 def test_private_document_never_reaches_the_prompt(test_config, library):
     runner = FakeRunner(envelope(good_payload()))
-    ask(make_client(test_config, runner, library), stage=None)
+    ask(make_client(test_config, runner, library, stages=NO_STAGES), stage=None)  # 設定變更：同上
     assert "NOT-FOR-STUDENTS" not in runner.prompts[0]
 
 
@@ -263,7 +279,7 @@ def test_library_empty_gives_unavailable_message_and_server_still_works(test_con
 
 def test_over_budget_gives_unavailable_message_without_calling_the_model(test_config, library):
     runner = FakeRunner(envelope(good_payload()))
-    r = ask(make_client(test_config, runner, library, max_prompt_chars=10), stage=None)
+    r = ask(make_client(test_config, runner, library, stages=NO_STAGES, max_prompt_chars=10), stage=None)  # 設定變更：同上
     assert r.json() == {"kind": "unavailable", "message": UNAVAILABLE_TEXT}
     assert runner.calls == 0
     assert logged(test_config) == [("over_budget", "select_docs")]
@@ -396,8 +412,8 @@ def test_body_exactly_at_the_limit_is_read(test_config, library):
     runner = FakeRunner(envelope({"status": "not_in_documents"}))
     client = make_client(test_config, runner, library)
     # 把本文補到剛好等於上限
-    empty_pad = json.dumps({"question": "問", "stage": None, "pad": ""}).encode()
-    body = json.dumps({"question": "問", "stage": None, "pad": "x" * (test_config.max_body_bytes - len(empty_pad))}).encode()
+    empty_pad = json.dumps({"question": "問", "stage": "口試前", "pad": ""}).encode()  # 輸入變更：帶階段（改前 stage 是 None），本文大小仍補到剛好等於上限
+    body = json.dumps({"question": "問", "stage": "口試前", "pad": "x" * (test_config.max_body_bytes - len(empty_pad))}).encode()
     assert len(body) == test_config.max_body_bytes
     assert client.post("/api/ask", content=body, headers={"Content-Type": "application/json"}).status_code == 200
 
@@ -447,8 +463,7 @@ def test_html_in_every_field_is_returned_as_plain_text(test_config):
         "contacts": [{"text": evil, "cite": [0]}],
         "citations": [{"doc_id": "demo-xss", "version_date": "2025-10-01", "quote": body_quote}],
     }
-    client = make_client(test_config, FakeRunner(envelope(payload)), library, stage=None) if False else \
-        make_client(test_config, FakeRunner(envelope(payload)), library)
+    client = make_client(test_config, FakeRunner(envelope(payload)), library, stages=NO_STAGES)  # 設定變更：同上
     r = ask(client, stage=None)
     assert r.headers["content-type"].startswith("application/json")
     assert r.headers["x-content-type-options"] == "nosniff"
@@ -612,7 +627,7 @@ def deadline_text(card) -> str:
 def ask_term(test_config, term, cite=(0,)):
     library = load_library(FIXTURES / "library_xss")
     runner = FakeRunner(envelope(term_payload(term, cite)))
-    return ask(make_client(test_config, runner, library), stage=None).json()
+    return ask(make_client(test_config, runner, library, stages=NO_STAGES), stage=None).json()  # 設定變更：同上
 
 
 def test_term_in_the_cited_document_is_shown_and_nothing_is_logged(test_config):
@@ -674,7 +689,7 @@ def test_each_dropped_term_is_logged_once_with_a_fixed_code(test_config):
     payload["deadlines"].append({"text": "另一個期限", "term": "口試申請", "cite": [0]})
     payload["deadlines"].append({"text": "第三個期限", "term": "114 學年度第 1 學期", "cite": [0]})
     library = load_library(FIXTURES / "library_xss")
-    ask(make_client(test_config, FakeRunner(envelope(payload)), library), stage=None)
+    ask(make_client(test_config, FakeRunner(envelope(payload)), library, stages=NO_STAGES), stage=None)  # 設定變更：同上
     assert logged(test_config) == [("term_not_in_document", "verify"), ("term_not_a_semester", "verify")]
     for line in log_lines(test_config):
         assert set(line) == {"time", "error", "step"}

@@ -42,21 +42,21 @@ describe("DemoModel 的關鍵字", () => {
   for (const [label, question, kind] of cases) {
     it(`${label} → ${kind}`, async () => {
       const { handle } = demoSetup();
-      const card = await readJson(await handle(ask(question, null), makeEnv()));
+      const card = await readJson(await handle(ask(question, "口試前"), makeEnv()));
       expect(card.kind).toBe(kind);
     });
   }
 
   it("xss 的答案裡 <script> 只會是文字（資料原樣交給前端，由前端用 textContent 顯示）", async () => {
     const { handle } = demoSetup();
-    const card = await readJson(await handle(ask("xss 測試", null), makeEnv()));
+    const card = await readJson(await handle(ask("xss 測試", "口試前"), makeEnv()));
     expect(card.answer).toContain("<script>");
   });
 
   it("「慢」會等 4 秒（測試用注入的 sleep，不真的等）", async () => {
     const sleeps: number[] = [];
     const { handle } = demoSetup(sleeps);
-    const card = await readJson(await handle(ask("這題很慢", null), makeEnv()));
+    const card = await readJson(await handle(ask("這題很慢", "口試前"), makeEnv()));
     expect(card.kind).toBe("answer");
     expect(sleeps).toEqual([4000]);
   });

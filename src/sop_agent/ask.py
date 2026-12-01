@@ -111,6 +111,9 @@ class AskService:
             checked_stage = validate_stage(stage, self._stages.names)
         except ValueError:
             raise InputError("bad_stage") from None
+        # 有階段可選時一定要選（沒選不呼叫模型）；沒有任何階段可選時才允許不選
+        if checked_stage is None and self._stages.names:
+            raise InputError("stage_required")
         return cleaned, checked_stage
     # 防護 3 結束
 
