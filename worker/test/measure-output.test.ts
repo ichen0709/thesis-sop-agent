@@ -99,7 +99,7 @@ describe("長度計算", () => {
   });
 });
 
-describe("400／200 的邊界", () => {
+describe("800／200 的邊界", () => {
   const withLen = (field: string, n: number): ModelResponse => {
     const item = { text: "字".repeat(n), cite: [0] };
     if (field === "answer") return response({ answer: "字".repeat(n) });
@@ -108,7 +108,7 @@ describe("400／200 的邊界", () => {
     return response({ [field]: [item] });
   };
 
-  it("answer：剛好 400 通過、401 被擋", () => {
+  it("answer：剛好 800 通過、801 被擋", () => {
     expect(blockedFields(measureResponse(withLen("answer", MAX_ANSWER_CHARS)))).toEqual([]);
     expect(blockedFields(measureResponse(withLen("answer", MAX_ANSWER_CHARS + 1)))).toEqual(["answer"]);
   });
@@ -122,7 +122,7 @@ describe("400／200 的邊界", () => {
 
   it("和正式的 checkContent 一致：每個欄位、每個邊界，兩邊對「會不會因為長度被擋」的結論相同", () => {
     for (const f of ["answer", "next_steps", "forms", "deadlines", "contacts", "term"]) {
-      const edges = f === "answer" ? [1, 399, 400, 401, 800] : [1, 199, 200, 201, 400];
+      const edges = f === "answer" ? [1, 799, 800, 801, 1200] : [1, 199, 200, 201, 400];
       for (const n of edges) {
         const r = withLen(f, n);
         const mine = blockedFields(measureResponse(r)).length > 0;
@@ -302,7 +302,7 @@ describe("runMeasure（假模型）", () => {
   });
 
   it("題目表模式：（不限）用預設階段並標出；彙總與超限清單", async () => {
-    const long = answerJson({ answer: "字".repeat(401) });
+    const long = answerJson({ answer: "字".repeat(801) });
     const h = harness(["--yes", "--only", "1,10"], [okOutcome(answerJson()), okOutcome(long)]);
     expect(await runMeasure(h.deps)).toBe(0);
     const text = h.output.join("");
@@ -311,7 +311,7 @@ describe("runMeasure（假模型）", () => {
     expect(text).toContain("over_limit=answer");
     expect(text).toContain("real_check=content_too_long"); // 正式的 checkContent 也擋
     expect(text).toMatch(/\[超限\] no=10 run=1 fields=answer/);
-    expect(text).toMatch(/\[彙總\] field=answer max=401 median=\d+(\.5)? n=2/);
+    expect(text).toMatch(/\[彙總\] field=answer max=801 median=\d+(\.5)? n=2/);
     expect(everything(h)).not.toContain(SECRET_QUESTION);
   });
 

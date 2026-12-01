@@ -10,14 +10,15 @@
 //   - 電子郵件地址不在範圍內。
 //   - 聯絡資料檔裡的 sources 只供維護核對、畫面不顯示，所以不算「聯絡資料」，不會放行其中的網址。
 //
-// 上限是暫定值（沒有實測的字數分布可以佐證），上線後看紀錄裡被擋的次數再調整。
+// MAX_ANSWER_CHARS 依 2026-12-01 的量測調為 800（見 docs/cloudflare-plan.md 17.12）；MAX_ITEM_CHARS 仍是暫定值。
+// 上線後看紀錄裡被擋的次數再調整。
 
 import { pyLen } from "./pystr";
 import type { ModelResponse, SourceDoc } from "./schema";
 import { normalize } from "./verify";
 
 // 防護 4 開始：輸出檢查（內容限制：長度、程式碼區塊、網址）
-export const MAX_ANSWER_CHARS = 400;
+export const MAX_ANSWER_CHARS = 800;
 export const MAX_ITEM_CHARS = 200;
 
 export type ContentProblem = "content_too_long" | "content_has_code" | "content_url_rejected";

@@ -83,7 +83,7 @@
 
 ## 輸出長度量測工具
 
-`worker/scripts/measure-output.ts`（在 `worker/` 資料夾用 `npx.cmd tsx --env-file=.dev.vars scripts/measure-output.ts --yes ...` 執行，不放進 `package.json`）：用真的 Gemini 跑這份清單的題目，**只輸出數字與固定代號**（題號、階段、狀態、`answer` 字數、四類項目各自最長一項、`term`、引文數量、套用 400／200 會不會被擋），結尾列出每欄的最大值、中位數與會被擋的題號。題目文字、回答、引文、文件內容都不會輸出或存檔；數字另存到 `worker/.live-samples/clean/measure-output.json`（已被 git 忽略）。目的是替 `MAX_ANSWER_CHARS`、`MAX_ITEM_CHARS` 的調整提供依據，工具本身不改任何規則。
+`worker/scripts/measure-output.ts`（在 `worker/` 資料夾用 `npx.cmd tsx --env-file=.dev.vars scripts/measure-output.ts --yes ...` 執行，不放進 `package.json`）：用真的 Gemini 跑這份清單的題目，**只輸出數字與固定代號**（題號、階段、狀態、`answer` 字數、四類項目各自最長一項、`term`、引文數量、套用目前上限（`MAX_ANSWER_CHARS`、`MAX_ITEM_CHARS`）會不會被擋），結尾列出每欄的最大值、中位數與會被擋的題號。題目文字、回答、引文、文件內容都不會輸出或存檔；數字另存到 `worker/.live-samples/clean/measure-output.json`（已被 git 忽略）。目的是替 `MAX_ANSWER_CHARS`、`MAX_ITEM_CHARS` 的調整提供依據，工具本身不改任何規則。
 
 - 只由使用者手動執行；金鑰由 `--env-file=.dev.vars` 載入，工具不開檔、不印、不寫金鑰。沒加 `--yes` 只印計畫。
 - 第 28 題（不選階段）不送；階段是「（不限）」的第 10、11 題用離校、口試後，輸出裡會標 `stage_default=true`。

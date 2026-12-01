@@ -1,6 +1,6 @@
 // 量測模型輸出的實際長度（本機手動工具的邏輯；沒有網路、檔案、環境變數、console，全部由外面傳進來）。
 //
-// 目的：給 MAX_ANSWER_CHARS（400）與 MAX_ITEM_CHARS（200）的調整提供依據。這裡只「量」，不改任何規則。
+// 目的：給 MAX_ANSWER_CHARS（目前 800）與 MAX_ITEM_CHARS（200）的調整提供依據。這裡只「量」，不改任何規則。
 // 流程和正式問答一樣：選文件 → buildPrompt → 真的模型 → parseModelResponse → verify → sanitizeTerms → checkContent；
 // 所以量到的是學生實際會遇到的回答。
 //
@@ -179,7 +179,7 @@ export function measureResponse(response: ModelResponse): Measure {
   };
 }
 
-/** 套用 400／200 會被擋的欄位名稱（空陣列 = 不會被擋）。邊界：剛好 400／200 通過，多 1 字被擋。 */
+/** 套用目前上限（answer 800、項目 200）會被擋的欄位名稱（空陣列 = 不會被擋）。邊界：剛好等於上限通過，多 1 字被擋。 */
 export function blockedFields(m: Measure): Field[] {
   const out: Field[] = [];
   if (m.answer > MAX_ANSWER_CHARS) out.push("answer");

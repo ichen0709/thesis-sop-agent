@@ -798,13 +798,13 @@ npm audit --omit=dev
 
 | 規則 | 內容 | 代號 |
 |---|---|---|
-| 長度 | `answer` 不超過 400 字、每個項目 `text` 不超過 200 字（以 Unicode 字元計）。兩個數字是**暫定值**，寫成程式常數 | `content_too_long` |
+| 長度 | `answer` 不超過 800 字、每個項目 `text` 不超過 200 字（以 Unicode 字元計）。`answer` 的 800 依 2026-12-01 的量測調整（見下）；項目的 200 仍是**暫定值**。兩個數字都寫成程式常數 | `content_too_long` |
 | 程式碼區塊 | 回答或項目文字含 ` ``` ` 或 `~~~` | `content_has_code` |
 | 網址 | 只偵測 `http(s)://` 與 `www.` 開頭的字串；必須出現在「被引用文件」的內文（只算 `citations` 引用到的文件）或畫面上的聯絡資料裡 | `content_url_rejected` |
 
 - 限制放在驗證之後，**不放進送給 Gemini 的 schema**（schema 沒有 `maxLength`／`pattern`）；不改 verify 的引用規則、提示詞與共用向量。
 - **已知限制：** 沒有 `http(s)://` 或 `www.` 前綴的網域（例如 `example.test/path`）不會被偵測，也就不會被擋；電子郵件地址不在範圍；聯絡資料檔的 `sources` 只供維護核對、畫面不顯示，所以不算聯絡資料。
-- **字數上限沒有實測佐證：** `.live-samples/clean/` 只有 token 數與延遲、沒有回答文字；整份 JSON 的輸出 token 最大 396，方向上遠小於上限，但不是字數的證明。上線後看紀錄裡 `content_too_long` 的次數再調整。
+- **字數上限的依據（2026-12-01 量測，只記數字）：** 用 `worker/scripts/measure-output.ts` 量真的 Gemini 輸出。一般題 `answer` 最長 153 字、`next_steps` 最長 119 字，項目沒有被擋；規定類題（企管碩士班在職專班修業要點的學分規定）同題 3 次 `answer` 中位 326、最長 448，其中 1 次超過原本的 400；正式環境同題兩次都因 `content_too_long`（`answer`）被擋。因此 `answer` 上限由 400 調為 800，項目 `text` 維持 200。樣本很小（27 題加 1 題 3 次），所以上線後仍要看紀錄裡 `content_too_long` 的次數再調整；項目的 200 尚無被擋的樣本，維持暫定。
 - 共用向量 `tests/vectors/ask.json` 的 64 個案例用新規則跑過，結果全部不變。
 - 測試：`worker/test/content-limits.test.ts`（含提示注入：問題要求忽略規則、寫程式，模型附一句真實的文件原文當引用，仍被擋下）。
 

@@ -37,15 +37,15 @@ const DOCS = new Map([
 ]);
 
 describe("長度上限（暫定值寫成常數）", () => {
-  it("常數是 answer 400、項目 text 200", () => {
-    expect([MAX_ANSWER_CHARS, MAX_ITEM_CHARS]).toEqual([400, 200]);
+  it("常數是 answer 800、項目 text 200", () => {
+    expect([MAX_ANSWER_CHARS, MAX_ITEM_CHARS]).toEqual([800, 200]);
   });
 
-  it("answer 剛好 400 字通過、401 字被擋（以 Unicode 字元計，不是 UTF-16 單位）", () => {
-    expect(checkContent(answerWith({ answer: "字".repeat(400) }), DOCS, [])).toBeNull();
-    expect(checkContent(answerWith({ answer: "字".repeat(401) }), DOCS, [])).toBe("content_too_long");
-    expect(checkContent(answerWith({ answer: "😀".repeat(400) }), DOCS, [])).toBeNull(); // 每個 😀 是 2 個 UTF-16 單位、1 個字元
-    expect(checkContent(answerWith({ answer: "😀".repeat(401) }), DOCS, [])).toBe("content_too_long");
+  it("answer 剛好 800 字通過、801 字被擋（以 Unicode 字元計，不是 UTF-16 單位）", () => {
+    expect(checkContent(answerWith({ answer: "字".repeat(800) }), DOCS, [])).toBeNull();
+    expect(checkContent(answerWith({ answer: "字".repeat(801) }), DOCS, [])).toBe("content_too_long");
+    expect(checkContent(answerWith({ answer: "😀".repeat(800) }), DOCS, [])).toBeNull(); // 每個 😀 是 2 個 UTF-16 單位、1 個字元
+    expect(checkContent(answerWith({ answer: "😀".repeat(801) }), DOCS, [])).toBe("content_too_long");
   });
 
   it("每個項目 text 剛好 200 字通過、201 字被擋（四類項目都檢查）", () => {
@@ -156,7 +156,7 @@ describe("放進整條流程：不過就顯示「查不到」卡，紀錄只有�
 
   it("三種問題各對應一個代號，卡片是查不到卡且附聯絡方式", async () => {
     const cases: [string, Record<string, unknown>][] = [
-      ["content_too_long", { answer: "字".repeat(401) }],
+      ["content_too_long", { answer: "字".repeat(801) }],
       ["content_has_code", { answer: "```js\nalert(1)\n```" }],
       ["content_url_rejected", { answer: "請至 https://evil.test/login" }],
     ];
