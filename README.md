@@ -63,7 +63,7 @@ npm run dev:sample    # 真的 Gemini ＋ 範例文件庫（tests/fixtures/libra
 
 打開 <http://127.0.0.1:8787>。兩個指令都只綁定 `127.0.0.1`，並帶著「本機免 Access」的設定（只在本機開發有效，部署時沒有）。`npm run dev` 的每一次提問都會真的送到 Google，請先讀 `docs/data-handling.md`。
 
-**`npm run dev:sample`（展示用）：** `library/` 已放入系辦的公開文件（9 份，見 `docs/real-library-checks.md`），`npm run dev` 用的是這些真文件；`dev:sample` 用 `tests/fixtures/library_ok` 的範例文件（假資料，`public: false` 的那份會被自動排除）建置到 `worker/sample/generated/`（被 git 忽略），模型是真的 Gemini。
+**`npm run dev:sample`（展示用）：** `library/` 已放入系辦的公開文件（12 份，見 `docs/real-library-checks.md`），`npm run dev` 用的是這些真文件；`dev:sample` 用 `tests/fixtures/library_ok` 的範例文件（假資料，`public: false` 的那份會被自動排除）建置到 `worker/sample/generated/`（被 git 忽略），模型是真的 Gemini。
 - 啟動時會印出 `*** 使用範例文件庫，非系辦文件 ***`。網頁上的畫面沒有另外的警示，卡片下方仍是 `data/contact.json` 的真實系所聯絡方式。
 - Host／Origin 檢查、每分鐘限流（3／8 次）、每日限流（每人 30 次、全站 200 次）都和正式版相同，所以展示與彩排的每一題都會用掉 Gemini 的免費額度與每日計數；本機計數存在 `worker/.wrangler/`，刪掉就重設。
 - 需要 `worker/.dev.vars` 裡的 `GEMINI_API_KEY` 與 `DAILY_COUNTER_SALT`（至少 16 字元），由你自己填。

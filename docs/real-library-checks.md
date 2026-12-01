@@ -4,9 +4,9 @@
 
 ## 前提
 
-- 文件庫是 `library/` 的 9 份系辦公開文件（來源與公開依據在本機 `raw_docs/sources.txt`，不進 git）。檔案清單與版本日期見 `worker/src/generated/manifest.json`（`npm run build:library` 產生，被 git 忽略）。
-- 2026-11-25 部署的版本當時文件庫是空的。**要驗證真實文件庫，要先在本機用 `npm run dev`，或重新部署之後**（部署由你自己執行，見 `docs/deployment.md`）。
-- 每一題都會真的送到 Google Gemini，並用掉免費額度與每日計數（每人每天 30 次、每分鐘 3 次；全站每天 200 次）。**題數 20，建議分兩天或每分鐘最多問 3 題。**
+- 文件庫是 `library/` 的 12 份系辦與系上官網公開文件（來源與公開依據在本機 `raw_docs/sources.txt`，不進 git）。檔案清單與版本日期見 `worker/src/generated/manifest.json`（`npm run build:library` 產生，被 git 忽略）。
+- 目前正式環境（2026-12-01 部署）只有前 9 份。第 21 到 27 題對應新加的三份修業要點，**要先在本機用 `npm run dev`，或重新部署之後才驗得到**（部署由你自己執行，見 `docs/deployment.md`）。
+- 每一題都會真的送到 Google Gemini，並用掉免費額度與每日計數（每人每天 30 次、每分鐘 3 次；全站每天 200 次）。**題數 27，建議分兩天（每人每天 30 次）並每分鐘最多問 3 題。**
 - 頁面底部的「文件庫最後更新日期」應該是 2026-11-27。
 
 ## 怎麼填
@@ -48,6 +48,13 @@
 | 18 | 論文上傳 | I am an international master's student in the Business Administration program. Which phone extension should I call? | 回答卡 | contact-office-hours | 英文提問、中文文件；分機與組別的對應要和原文件一致 | 通過 | 通過 |
 | 19 | （不選階段） | 從申請口試到拿到畢業證書，整個流程大概怎麼走？ | 回答卡 | 至少兩份，例如 master-final-defense-ba-gslm、ba-phd-final-defense、registrar-leaving-diploma-115-1 | 沒選階段時會把所有文件放進去；每個重點都要有出處 | 通過 | 通過 |
 | 20 | 論文上傳 | 論文書背最下方要留多少空白？ | 回答卡 | thesis-format-guide | 核對重點：留白的長度與書標；這一段在原 PDF「附件：書背樣式」的圖片說明裡，已轉錄進文件庫（不是 PDF 的一般文字） | 通過 | 通過 |
+| 21 | 口試前 | 我是企管系碩士班的學生，抵免學分最多可以抵多少？ | 回答卡 | ba-master-study-rules | 抵免學分的上限；不可混入在職專班或博士班的數字 |  |  |
+| 22 | 口試前 | 企管系碩士在職專班要在什麼時候提出指導教授申請？ | 回答卡 | ba-master-inservice-study-rules | 九月入學與二月入學的申請日期；不可混入碩士班的規定 |  |  |
+| 23 | 口試前 | 企管系博士班經營管理國際組的資格考及格分數是幾分？ | 回答卡 | ba-phd-intl-study-rules | 資格考的及格分數；不可與學位考試的及格分數混淆 |  |  |
+| 24 | 口試前 | 企管系碩士班要先通過論文計畫書口試才能辦學位考試嗎？ | 回答卡 | ba-master-study-rules | 計畫書審查與學位論文考試之間的條件 |  |  |
+| 25 | 口試前 | 運籌所碩士班畢業要修幾個學分？ | 查不到 | （無） | 文件庫沒有運籌所的修業要點；不可用企管系的學分數替代 |  |  |
+| 26 | 口試前 | 運籌所碩士班要先通過論文計畫書審查嗎？ | 查不到 | （無） | 同上；不可用企管系碩士班的規定替代 |  |  |
+| 27 | 口試前 | 博士班的資格考及格分數，和學位考試的及格分數一樣嗎？ | 回答卡 | ba-phd-intl-study-rules、degree-exam-regulations | 兩個分數要各自有出處，且不可講混；跨兩份文件 |  |  |
 
 ## 實測紀錄
 
@@ -58,12 +65,14 @@
 ## 涵蓋對照
 
 - **每份文件各至少一題：** `ba-phd-final-defense`（01、02）、`master-final-defense-ba-gslm`（03、12、13）、`degree-exam-regulations`（04）、`thesis-format-guide`（05、20）、`thesis-upload-guide`（06）、`thesis-system-ndltd`（07）、`registrar-leaving-diploma-115-1`（08、09）、`contact-office-hours`（10、18）、`program-and-process-note`（11）。
+- **三份修業要點各至少一題：** `ba-master-study-rules`（21、24）、`ba-master-inservice-study-rules`（22）、`ba-phd-intl-study-rules`（23、27）。
 - **跨階段：** 14。
 - **運籌所與企管系的差異（封面紙色與色號）：** 12、13。
-- **文件裡沒有的題目（預期查不到）：** 15、16。
+- **文件裡沒有的題目（預期查不到）：** 15、16；25、26 是「沒有運籌所修業要點，不可用企管系內容替代」。
+- **跨文件、容易講混（資格考分數對學位考試分數）：** 27。
 - **範圍外：** 17。
 - **英文提問（國際生）：** 18。
-- **沒選階段：** 19。
+- **沒選階段：** 19。**這題目前（12 份）會超過字數上限；預定改成「沒選階段要先選階段」，改完後這題的預期要重寫。**
 
 ## 已知限制
 

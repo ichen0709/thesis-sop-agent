@@ -299,6 +299,9 @@ def test_only_private_documents_gives_empty_library(tmp_path):
 
 
 REAL_LIBRARY_IDS = {
+    "ba-master-inservice-study-rules",  # 預期值變更：加入三份修業要點（改前 9 個 id）
+    "ba-master-study-rules",
+    "ba-phd-intl-study-rules",
     "ba-phd-final-defense",
     "contact-office-hours",
     "degree-exam-regulations",
@@ -319,7 +322,7 @@ def test_real_library_folder_holds_exactly_the_registered_documents():
     lib = load_library(real)
     assert {d.id for d in lib.docs} == REAL_LIBRARY_IDS
     assert lib.skipped_private == 0
-    assert all(d.version_date <= "2026-11-27" for d in lib.docs)
+    assert all(d.version_date <= "2026-12-01" for d in lib.docs)
 
 
 # --- 檢查指令 ---

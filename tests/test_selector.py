@@ -88,7 +88,7 @@ def test_real_library_folder_is_selectable_and_not_empty():  # 預期值變更�
     real = Path(__file__).resolve().parents[1] / "library"
     selection = select_documents(load_library(real), None)
     assert selection.status is SelectionStatus.OK
-    assert len(selection.docs) == 9
+    assert len(selection.docs) == 12  # 預期值變更：加入三份修業要點（改前：9）
     assert select_documents(load_library(real), "論文上傳").status is SelectionStatus.OK
 
 

@@ -888,6 +888,8 @@ npm audit --omit=dev
 
 **部署結果（2026-11-25，使用者回報）：** 已部署到 https://sop-agent.ndhu-sop.workers.dev（版本 ID 5b39fc8f-be2c-46d5-9fc6-69a858c6a8ad）。路線 A 成功；Rate Limiting 綁定與 Durable Object SQLite migration 在免費方案部署成功；V1 與提問、限流、`tail` 等驗證通過；名單 4 人只存在 Access policy。**仍未確認：** 10 ms CPU 是否足夠、observability 關閉是否在後台生效、正式環境的真實 Gemini 路徑（空文件庫測不到）。逐項狀態見 `docs/deployment.md` 第 10、12 節。
 
-**文件庫（2026-11-30）：** 文件庫已放入系辦公開文件（9 份），來源與公開依據記在本機 `raw_docs/sources.txt`，不進 git。2026-11-25 部署的版本當時文件庫是空的，需重新部署才會帶入這 9 份；人工驗證清單見 `docs/real-library-checks.md`。
+**文件庫（2026-11-30）：** 文件庫已放入系辦與系上官網的公開文件（9 份），來源與公開依據記在本機 `raw_docs/sources.txt`，不進 git。2026-11-25 部署的版本當時文件庫是空的，需重新部署才會帶入這 9 份；人工驗證清單見 `docs/real-library-checks.md`。
 
 **第二次部署（2026-12-01，使用者回報）：** 版本 ID a12674aa-c2ec-4b26-a9a1-3c34417fb949，文件庫 9 份（`library_updated` 為 2026-11-27）。`/api/meta` 已是新版（`stages_placeholder` 為 `false`、聯絡資料依班別分組）。正式環境提問 7 次，沒有 `exceededCpu`、`config_missing`、`access_unavailable`、`over_budget`，`DailyCounter` 每次正常；本機真 Gemini 跑 `docs/real-library-checks.md` 20 題全數通過。**已知限制：** 7 次中 1 次 `verify_failed`（不指定階段的流程題，重問成功）、1 次 `api_overloaded`（Gemini 503），使用者重新送出即可；10 ms CPU 是否足夠仍未確認，日誌看不到實際 CPU 用量。逐項見 `docs/deployment.md` 第 10、12 節。
+
+**文件庫（2026-12-01 之後）：** `library/` 現在是 12 份（新增企管系碩士班、碩士在職專班、博士班經營管理國際組三份修業要點，都標 `[口試前]`）。**2026-12-01 部署的版本仍是 9 份，這 12 份尚未部署。** 12 份放進去後「沒選階段」會超過 30K 字，預定改成「要求先選階段」（見後續階段說明），在那之前不要部署。
