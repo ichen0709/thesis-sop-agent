@@ -212,7 +212,7 @@ npx wrangler logout
 |---|---|---|---|
 | 1 | Rate Limiting binding 在免費方案是否可用 | https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/ | 頁面沒寫方案限制；**已確認（日期 2026-11-25）**，依據：2026-11-25 的實際部署（部署版本 ID 5b39fc8f-be2c-46d5-9fc6-69a858c6a8ad），由使用者回報。免費方案部署成功，V12、V13 通過 |
 | 2 | Durable Object 的 SQLite migration 在免費方案是否可執行 | https://developers.cloudflare.com/durable-objects/platform/pricing/ 、 https://developers.cloudflare.com/durable-objects/best-practices/access-durable-objects-storage/ | 定價頁寫免費方案只能用 SQLite；官方沒寫 migration 的實際行為；**已確認（日期 2026-11-25）**，依據：2026-11-25 的實際部署（部署版本 ID 5b39fc8f-be2c-46d5-9fc6-69a858c6a8ad），由使用者回報。免費方案的 SQLite migration 部署成功 |
-| 3 | 10 ms CPU 對我們是否足夠 | https://developers.cloudflare.com/workers/platform/limits/ | 官方數字已確認（10 ms；等待 `fetch()` 不算）；**我們夠不夠：未確認**。2026-12-01 第二次部署（文件庫 9 份）後，正式環境提問 7 次（含不指定階段的最大提示）沒有出現 `exceededCpu`；但日誌看不到實際 CPU 用量，**不能保證餘裕，不能寫成已確認足夠** |
+| 3 | 10 ms CPU 對我們是否足夠 | https://developers.cloudflare.com/workers/platform/limits/ | 官方數字已確認（10 ms；等待 `fetch()` 不算）；**我們夠不夠：未確認**。2026-12-01 第二次部署（文件庫 9 份）後，正式環境提問 7 次（含不指定階段的最大提示）沒有出現 `exceededCpu`；但日誌看不到實際 CPU 用量，**不能保證餘裕，不能寫成已確認足夠**。2026-12-01 至 2026-12-03 的部署 A、B（見第 12.3、12.4 節）後仍**未確認**，原因相同：無法量到實際 CPU |
 | 4 | 路線 A：self-hosted 應用程式是否接受 workers.dev 主機名稱 | https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/ 、 https://developers.cloudflare.com/workers/configuration/cloudflare-access/ | 兩頁沒有互相交代；**已確認（日期 2026-11-25）**，依據：2026-11-25 的實際部署（部署版本 ID 5b39fc8f-be2c-46d5-9fc6-69a858c6a8ad），由使用者回報。路線 A 成功，Access 接受 workers.dev 主機名稱。補充：建立時 Worker 區塊選不到這個 Worker，把該列刪掉後仍能建立 |
 | 5 | 路線 B：一鍵保護是否建立 self-hosted 應用程式、AUD 在哪裡看、能否選具名 email 的政策 | https://developers.cloudflare.com/workers/configuration/cloudflare-access/ | **未實測**：這次走路線 A，沒有用到路線 B；日後若走路線 B 仍是未確認 |
 | 6 | AUD 的確切格式 | https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/ | 頁面沒寫格式：**未確認**；只做「32 個以上英數字」的寬鬆檢查 |
@@ -266,4 +266,33 @@ npx wrangler logout
 
 **已觀察到的偶發情況：** `verify_failed` 與 `api_overloaded` 各 1/7（只有 7 次，不能推算比例）。前者是模型回應沒通過逐字出處驗證，被系統擋下；後者是 Gemini 暫時過載。兩者使用者重新送出即可，目前沒有要處理的程式問題；若日後頻率明顯變高，再回報檢查。
 
-**之後的文件庫變動：** 上面是第二次部署當時的紀錄（9 份）。`library/` 之後已加到 12 份，尚未部署；「沒選階段」在 12 份時超過 `max_prompt_chars`，已用「有階段可選時一定要先選階段」處理（已實作、尚未部署，見 `docs/cloudflare-plan.md` 文件庫段落）。**部署後，使用者必須先選階段才能提問；之前在正式環境用的「不指定階段」問法不能再用。** 部署後 V7 的 `/api/meta` 也會多一個 `text.stage_required`，`text.no_stage_option` 變成「請選擇階段」。
+**之後的文件庫變動：** 上面是第二次部署當時的紀錄（9 份）。`library/` 之後已加到 12 份，尚未部署；「沒選階段」在 12 份時超過 `max_prompt_chars`，已用「有階段可選時一定要先選階段」處理（已實作、尚未部署，見 `docs/cloudflare-plan.md` 文件庫段落）。**部署後，使用者必須先選階段才能提問；之前在正式環境用的「不指定階段」問法不能再用。** 部署後 V7 的 `/api/meta` 也會多一個 `text.stage_required`，`text.no_stage_option` 變成「請選擇階段」。（這段已由 12.3 的部署 A 上線。）
+
+### 12.3 部署 A（2026-12-01 至 2026-12-03 之間，文件庫 12 份）
+
+- **部署版本 ID：** ec936adc-f853-4452-b217-7f91fc872c2a
+- **內容：** 階段必選（`stage_required`）、`max_prompt_chars` 統一為 30,000、文件庫 12 份。
+- **`/api/meta`（使用者回報）：**
+  - `stages_placeholder` 為 `false`。
+  - `text.no_stage_option` 為「請選擇階段」，`text.stage_required` 為「請先選擇階段」。
+  - `library_updated` 仍為 `2026-11-27`。這是取各文件最新的 `version_date`；三份新加的修業要點版本日期都比較舊，所以不變，**不是沒有更新**。
+
+### 12.4 部署 B（2026-12-01 至 2026-12-03 之間）
+
+- **部署版本 ID：** a8bdffa4-f706-4a46-a653-ee540fcaa393
+- **內容：** `MAX_ANSWER_CHARS` 由 400 改為 800；三份修業要點刪除「沿革」段（口試前 26,135 字）。
+- **正式環境驗證 5 題（使用者回報）：**
+  - 題目：在職專班學分規定、離校流程、博士班資格考及格分數、在職專班指導教授申請時間、運籌所畢業學分。
+  - 前 4 題有答案。
+  - 第 5 題查不到，且沒有編造數字（運籌所修業要點尚未上線，這是預期結果）。
+- **`wrangler tail`：** 沒有出現 `content_too_long`、`exceededCpu`、`config_missing`、`access_unavailable`、`over_budget`。
+
+### 12.5 部署 A、B 的補充
+
+- **已知現象：**
+  - 量測工具跑 27 題時，有 2 題回 `api_overloaded`（Gemini 忙線），重試可成功。
+  - 第 29 題有問法敏感的問題，見 `docs/real-library-checks.md`。
+- **10 ms CPU：** 仍標「未確認」（第 10 節第 3 項），原因同前：日誌看不到實際 CPU 用量。
+- **wrangler 登入、登出：**
+  - 登入：已照第 3 節步驟完成（使用者回報）。
+  - 登出（第 7 節 `npx wrangler logout`）：已完成（2026-12-03）。
