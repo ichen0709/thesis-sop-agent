@@ -161,7 +161,7 @@ def run_library(i: dict[str, Any]) -> dict[str, Any]:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(bytes.fromhex(f["hex"]) if "hex" in f else f["text"].encode("utf-8"))
         try:
-            lib = load_library(lib_dir)
+            lib = load_library(lib_dir, require_index=i.get("require_index", False))
         except LibraryError as e:
             return {"problems": [list(p) for p in e.problems]}
         known = Stages(names=tuple(i.get("known_stages", [])))

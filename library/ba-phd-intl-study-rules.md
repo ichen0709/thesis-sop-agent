@@ -5,6 +5,8 @@ source: "企管系博士班經營管理國際組學生專區（修業要點）�
 version_date: 2025-06-04
 public: true
 stages: [口試前]
+type: Regulation
+description: "企管系博士班經營管理國際組學生的修業規定，例如資格考。"
 ---
 適用班別：企管系博士班經營管理國際組
 

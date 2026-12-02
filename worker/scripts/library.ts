@@ -11,9 +11,19 @@ import type { Library, LibraryDoc } from "../src/selector";
 
 export const ARCHIVE_DIR_NAME = "library_archive";
 export const REQUIRED_FIELDS = ["id", "title", "source", "version_date", "public"] as const;
-export const OPTIONAL_FIELDS = ["stages"] as const;
+// type、description 是 OKF（Open Knowledge Format v0.3）的欄位：只用在 index.md 的一致性檢查，
+// 不放進 LibraryDoc，所以不會進 prompt、打包產物，也不影響字數預算與出處驗證。
+export const OPTIONAL_FIELDS = ["stages", "type", "description"] as const;
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/** OKF 的保留檔名。只有文件庫最上層的 index.md 被當成目錄；其他位置的 index.md 與任何 log.md 都報問題。 */
+export const INDEX_FILE_NAME = "index.md";
+export const OKF_RESERVED_NAMES = ["index.md", "log.md"] as const;
+export const OKF_VERSION = "0.3";
+const INDEX_FIELDS = ["okf_version", "title", "description", "license"] as const;
+// 條目：- [標題](./檔名.md) - 描述（[\s\S] 而不是 .，與 Python 的 re 行為一致）
+const INDEX_ENTRY = /^- \[([^\]]+)\]\((\.\/[^)]+)\) - ([\s\S]+)$/;
 
 export interface RawFile {
   /** 相對於文件庫資料夾的路徑，一律用 "/" 分隔。 */
@@ -21,11 +31,13 @@ export interface RawFile {
   bytes: Uint8Array;
 }
 
-export type FileKind = "read" | "archive" | "ignored" | "wrong_case_md";
+export type FileKind = "read" | "archive" | "ignored" | "wrong_case_md" | "okf_index" | "okf_reserved";
 
 /**
  * 決定一個檔案要不要讀。這是「哪些檔案可以被讀」的唯一規則：
  * - 路徑中任何一層資料夾名為 library_archive：不讀（舊版封存）。
+ * - 最上層的 index.md：OKF 目錄（okf_index），不是文件，交給 index 檢查。
+ * - 其他位置的 index.md、任何位置的 log.md：OKF 保留檔名（okf_reserved），報問題，不靜默略過。
  * - 副檔名剛好是小寫 .md：讀。
  * - 副檔名只是大小寫不同的 md（.MD、.Md）：不讀，但要警告，不能靜默略過。
  * - 其他（.gitkeep、.txt…）：忽略。
@@ -34,6 +46,8 @@ export function classifyFile(rel: string): FileKind {
   const parts = rel.split("/");
   if (parts.slice(0, -1).includes(ARCHIVE_DIR_NAME)) return "archive";
   const name = parts[parts.length - 1] ?? "";
+  if (name === INDEX_FILE_NAME && parts.length === 1) return "okf_index";
+  if ((OKF_RESERVED_NAMES as readonly string[]).includes(name)) return "okf_reserved";
   if (name.endsWith(".md")) return "read";
   if (name.toLowerCase().endsWith(".md")) return "wrong_case_md";
   return "ignored";
@@ -76,42 +90,60 @@ function splitFrontMatter(text: string): { fm: string; body: string } | null {
   return null;
 }
 
+/** OKF 欄位（只給 index 檢查用，不進 LibraryDoc）。沒寫的是 null。 */
+export interface OkfFields {
+  type: string | null;
+  description: string | null;
+}
+
 interface ParsedFile {
   doc: LibraryDoc | null;
   isPublic: boolean;
   problems: string[];
+  okf: OkfFields;
 }
 
 function isNonEmptyString(v: unknown): v is string {
   return typeof v === "string" && pyStrip(v) !== "";
 }
 
-function parseFile(bytes: Uint8Array, rel: string): ParsedFile {
-  const fail = (problem: string): ParsedFile => ({ doc: null, isPublic: true, problems: [problem] });
+type HeaderResult = { meta: Map<string, unknown>; body: string } | { problem: string };
 
+/** 解碼、切出檔頭、用 failsafe 解析 YAML。文件與 index.md 共用同一套規則與問題訊息。 */
+function readHeader(bytes: Uint8Array): HeaderResult {
   const text = decodeLibraryText(bytes);
-  if (text === null) return fail("不是 UTF-8 編碼");
+  if (text === null) return { problem: "不是 UTF-8 編碼" };
 
   const split = splitFrontMatter(text);
   if (split === null) {
-    if (pyLstrip(text).startsWith("---") && !text.startsWith("---")) return fail("檔頭必須從第一行開始");
-    if (text.startsWith("---")) return fail("檔頭沒有結尾的 ---");
-    return fail("沒有檔頭");
+    if (pyLstrip(text).startsWith("---") && !text.startsWith("---")) return { problem: "檔頭必須從第一行開始" };
+    if (text.startsWith("---")) return { problem: "檔頭沒有結尾的 ---" };
+    return { problem: "沒有檔頭" };
   }
 
   // failsafe：所有純量都當字串，不自動轉日期或布林，由下面自己驗證（對應 PyYAML 的 BaseLoader）
   let parsed: unknown;
   try {
     const document = parseDocument(split.fm, { schema: "failsafe", uniqueKeys: false, logLevel: "silent" });
-    if (document.errors.length > 0) return fail("檔頭不是合法的 YAML");
+    if (document.errors.length > 0) return { problem: "檔頭不是合法的 YAML" };
     parsed = document.toJS({ mapAsMap: true });
   } catch {
-    return fail("檔頭不是合法的 YAML");
+    return { problem: "檔頭不是合法的 YAML" };
   }
   if (parsed === null || parsed === undefined) parsed = new Map<string, unknown>();
-  if (!(parsed instanceof Map)) return fail("檔頭必須是「欄位: 值」的格式");
+  if (!(parsed instanceof Map)) return { problem: "檔頭必須是「欄位: 值」的格式" };
   // 空值（「欄位:」後面沒寫）和 BaseLoader 一樣當成空字串
   const meta = new Map<string, unknown>([...parsed.entries()].map(([k, v]) => [String(k), v === null ? "" : v]));
+  return { meta, body: split.body };
+}
+
+const NO_OKF: OkfFields = { type: null, description: null };
+
+function parseFile(bytes: Uint8Array, rel: string): ParsedFile {
+  const header = readHeader(bytes);
+  if ("problem" in header) return { doc: null, isPublic: true, problems: [header.problem], okf: NO_OKF };
+  const { meta } = header;
+  const split = { body: header.body };
 
   const problems: string[] = [];
   const allowed = new Set<string>([...REQUIRED_FIELDS, ...OPTIONAL_FIELDS]);
@@ -154,9 +186,19 @@ function parseFile(bytes: Uint8Array, rel: string): ParsedFile {
     else problems.push("stages 必須是清單，例如 [口試前, 離校]");
   }
 
-  if (problems.length > 0) return { doc: null, isPublic, problems };
+  // OKF 欄位：可以不寫；有寫就必須是非空字串（有 index.md 時才變成必填，見 checkIndex）
+  const okf: OkfFields = { type: null, description: null };
+  for (const field of ["type", "description"] as const) {
+    if (!meta.has(field)) continue;
+    const v = meta.get(field);
+    if (isNonEmptyString(v)) okf[field] = pyStrip(v);
+    else problems.push(`欄位 ${field} 是空的或格式不對`);
+  }
+
+  if (problems.length > 0) return { doc: null, isPublic, problems, okf: NO_OKF };
 
   return {
+    okf,
     doc: {
       id: id as string,
       title: pyStrip(meta.get("title") as string),
@@ -192,7 +234,12 @@ export interface AssembleResult {
  * 組成登記表。依路徑排序；封存資料夾與非 .md 的檔案不讀；public: false 的檔頭照樣檢查但不載入；
  * id 不可重複（連不公開的也算）。有任何問題就一次報完，不回傳部分結果。
  */
-export function assembleLibrary(files: RawFile[]): AssembleResult {
+export interface AssembleOptions {
+  /** true：最上層一定要有 index.md（真實文件庫用）。預設 false：有 index.md 才檢查。 */
+  requireIndex?: boolean;
+}
+
+export function assembleLibrary(files: RawFile[], options: AssembleOptions = {}): AssembleResult {
   const sorted = [...files].sort((a, b) => comparePaths(a.rel, b.rel));
   const loaded: LibraryDoc[] = [];
   const problems: [string, string][] = [];
@@ -200,21 +247,37 @@ export function assembleLibrary(files: RawFile[]): AssembleResult {
   const probes: PrivateProbe[] = [];
   const seen = new Map<string, string>();
   let skippedPrivate = 0;
+  let indexBytes: Uint8Array | null = null;
+  const entries: IndexDocInfo[] = [];
+  const unusable = new Set<string>();
 
   for (const file of sorted) {
     const kind = classifyFile(file.rel);
     if (kind === "wrong_case_md") wrongCase.push(file.rel);
+    if (kind === "okf_index") {
+      indexBytes = file.bytes;
+      continue;
+    }
+    if (kind === "okf_reserved") {
+      problems.push([file.rel, "OKF 保留檔名（index.md、log.md）；只接受文件庫最上層的 index.md"]);
+      continue;
+    }
     if (kind !== "read") continue;
 
-    const { doc, isPublic, problems: fileProblems } = parseFile(file.bytes, file.rel);
+    const { doc, isPublic, problems: fileProblems, okf } = parseFile(file.bytes, file.rel);
     for (const p of fileProblems) problems.push([file.rel, p]);
-    if (doc === null) continue;
+    if (doc === null) {
+      unusable.add(file.rel);
+      continue;
+    }
 
     if (seen.has(doc.id)) {
       problems.push([file.rel, `id 重複（也出現在 ${seen.get(doc.id)}）`]);
+      unusable.add(file.rel);
       continue;
     }
     seen.set(doc.id, file.rel);
+    entries.push({ rel: file.rel, title: doc.title, isPublic, ...okf });
 
     // 防護 1 開始：不公開文件不載入，內文也不保留（只留識別片段，供建置結束前的自我檢查）
     if (isPublic) loaded.push(doc);
@@ -225,8 +288,91 @@ export function assembleLibrary(files: RawFile[]): AssembleResult {
     // 防護 1 結束
   }
 
+  if (indexBytes !== null) problems.push(...checkIndex(indexBytes, entries, unusable));
+  else if (options.requireIndex) problems.push([INDEX_FILE_NAME, "缺少 index.md（OKF 目錄）"]);
+
   const library: Library = problems.length > 0 ? { docs: [], skipped_private: 0 } : { docs: loaded, skipped_private: skippedPrivate };
   return { library, problems, wrong_case: wrongCase, private_probes: probes };
+}
+
+/** index 檢查需要的文件資訊（只有檔頭合格、id 不重複的文件；不含內文）。 */
+export interface IndexDocInfo extends OkfFields {
+  rel: string;
+  title: string;
+  isPublic: boolean;
+}
+
+/**
+ * OKF 目錄 index.md 與文件的一致性檢查。問題順序固定（與本機版相同）：
+ * 1. index.md 檔頭；2. 文件缺 type／description（路徑順序）；3. 條目逐行；4. 沒被列出的公開文件（路徑順序）。
+ * 訊息只有檔名與問題種類，不含標題或描述的內容。
+ * unusable：檔頭有問題或 id 重複的文件，它們已經各自報過問題，條目指向它們時不再重複報。
+ */
+export function checkIndex(bytes: Uint8Array, docs: IndexDocInfo[], unusable: ReadonlySet<string>): [string, string][] {
+  const problems: [string, string][] = [];
+  const add = (problem: string) => problems.push([INDEX_FILE_NAME, problem]);
+
+  const header = readHeader(bytes);
+  if ("problem" in header) {
+    add(header.problem);
+    return problems;
+  }
+  const { meta, body } = header;
+  const allowed = new Set<string>(INDEX_FIELDS);
+  for (const key of meta.keys()) {
+    if (!allowed.has(key)) add(`不認得的欄位 ${key}`);
+  }
+  for (const field of ["okf_version", "title", "description"] as const) {
+    if (!meta.has(field)) add(`缺少欄位 ${field}`);
+    else if (!isNonEmptyString(meta.get(field))) add(`欄位 ${field} 是空的或格式不對`);
+  }
+  if (meta.has("license") && !isNonEmptyString(meta.get("license"))) add("欄位 license 是空的或格式不對");
+  const version = meta.get("okf_version");
+  if (isNonEmptyString(version) && pyStrip(version) !== OKF_VERSION) add(`okf_version 必須是 ${OKF_VERSION}`);
+
+  for (const d of docs) {
+    if (d.type === null) problems.push([d.rel, "有 index.md 時必須有欄位 type"]);
+    if (d.description === null) problems.push([d.rel, "有 index.md 時必須有欄位 description"]);
+  }
+
+  const byRel = new Map(docs.map((d) => [d.rel, d]));
+  const listed = new Set<string>();
+  body.split("\n").forEach((line, i) => {
+    const lineNo = i + 1;
+    if (pyStrip(line) === "" || line.startsWith("#")) return;
+    const m = INDEX_ENTRY.exec(line);
+    if (m === null) {
+      add(`內文第 ${lineNo} 行看不懂（只能是標題、空行或「- [標題](./檔名.md) - 描述」）`);
+      return;
+    }
+    const rel = m[2]!.slice(2);
+    const segments = rel.split("/");
+    if (!rel.endsWith(".md") || rel.includes("\\") || segments.some((s) => s === "" || s === "." || s === "..")) {
+      add(`內文第 ${lineNo} 行的連結格式不對（必須是 ./檔名.md）`);
+      return;
+    }
+    if (listed.has(rel)) {
+      add(`重複列出 ${rel}`);
+      return;
+    }
+    listed.add(rel);
+    const doc = byRel.get(rel);
+    if (doc === undefined) {
+      if (!unusable.has(rel)) add(`條目指向不存在的文件 ${rel}`);
+      return;
+    }
+    if (!doc.isPublic) {
+      add(`不可以列出不公開的文件 ${rel}`);
+      return;
+    }
+    if (pyStrip(m[1]!) !== doc.title) add(`條目標題與檔頭 title 不同：${rel}`);
+    if (doc.description !== null && pyStrip(m[3]!) !== doc.description) add(`條目描述與檔頭 description 不同：${rel}`);
+  });
+
+  for (const d of docs) {
+    if (d.isPublic && !listed.has(d.rel)) add(`沒有列出 ${d.rel}`);
+  }
+  return problems;
 }
 
 /** 文件庫最後更新日期：已載入文件版本日期的最大值。沒有文件就是 null。 */

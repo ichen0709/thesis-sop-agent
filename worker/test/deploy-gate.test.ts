@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { checkConfig, parseConfigText, runCheck } from "../scripts/check-deploy-config";
+import { LIBRARY_INDEX_PATH, checkConfig, parseConfigText, runCheck } from "../scripts/check-deploy-config";
 
 const WORKER = fileURLToPath(new URL("..", import.meta.url));
 const ROOT = path.resolve(WORKER, "..");
@@ -277,6 +277,16 @@ describe("命令列的結果（runCheck）", () => {
   it("接受整行的 // 註解（wrangler 允許；其他測試直接 JSON.parse 所以現在的檔案沒有）", () => {
     const text = "// 說明\n" + JSON.stringify(real());
     expect(withConfig(text, runCheck).exitCode).toBe(0);
+  });
+
+  it("OKF：缺少 library/index.md → 結束碼 1、說明沒有部署；真的 library/ 有 index.md", () => {
+    const missing = path.join(tmpdir(), "sop-check-no-index", "index.md");
+    const r = withConfig(real(), (file) => runCheck(file, missing));
+    expect(r.exitCode).toBe(1);
+    expect(r.stderr.join("\n")).toContain("缺少 library/index.md");
+    expect(r.stderr.join("\n")).toContain("沒有部署");
+    expect(existsSync(LIBRARY_INDEX_PATH)).toBe(true);
+    expect(path.basename(path.dirname(LIBRARY_INDEX_PATH))).toBe("library");
   });
 });
 

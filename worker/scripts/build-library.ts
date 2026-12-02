@@ -140,7 +140,8 @@ function listFiles(libraryDir: string): { files: { rel: string; abs: string }[];
       } else if (entry.isFile()) {
         const kind = classifyFile(rel);
         if (kind === "wrong_case_md") wrongCase.push(rel);
-        if (kind === "read") files.push({ rel, abs });
+        // index.md 與保留檔名也要交給 assembleLibrary（前者做一致性檢查，後者報問題）；它們不會進打包
+        if (kind === "read" || kind === "okf_index" || kind === "okf_reserved") files.push({ rel, abs });
       }
     }
   };

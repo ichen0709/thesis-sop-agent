@@ -5,6 +5,8 @@ source: "系辦來信內文（取得日期 2026-11-27；官網本來就能搜尋
 version_date: 2026-11-27
 public: true
 stages: []
+type: Contact
+description: "各班別的負責助理、分機與聯絡時間。"
 ---
 適用班別：企管系與運籌所（兩者皆適用）
 

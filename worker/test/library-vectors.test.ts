@@ -17,8 +17,9 @@ function toRaw(f: FileInput): RawFile {
   return { rel: f.rel, bytes };
 }
 
-function load(input: { files: FileInput[]; known_stages: string[] }) {
-  const assembled = assembleLibrary(input.files.map(toRaw));
+function load(input: { files: FileInput[]; known_stages: string[]; require_index?: boolean }) {
+  // require_index 只出現在 OKF 的新案例；既有案例沒有這個鍵（等於 false）
+  const assembled = assembleLibrary(input.files.map(toRaw), { requireIndex: input.require_index ?? false });
   if (assembled.problems.length > 0) return { problems: assembled.problems };
   const library = assembled.library;
   return {
@@ -30,7 +31,7 @@ function load(input: { files: FileInput[]; known_stages: string[] }) {
 }
 
 describe("文件庫載入（共用向量：與本機版 library.py 逐項相同）", () => {
-  const cases = loadVectors<{ files: FileInput[]; known_stages: string[] }>("library");
+  const cases = loadVectors<{ files: FileInput[]; known_stages: string[]; require_index?: boolean }>("library");
 
   it("向量檔有足夠的案例", () => {
     expect(cases.length).toBeGreaterThanOrEqual(70);

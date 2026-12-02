@@ -1927,5 +1927,1041 @@
       "last_updated": "2025-01-01",
       "unknown_stages": []
     }
+  },
+  {
+    "name": "okf_index_ok",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "b-doc.md",
+          "text": "---\nid: b-doc\ntitle: 乙文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Regulation\ndescription: 乙的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "secret.md",
+          "text": "---\nid: secret\ntitle: 不公開\nsource: 測試\nversion_date: 2025-01-01\npublic: false\ntype: Procedure\ndescription: 一句摘要。\n---\n秘密內文\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.3\"\ntitle: 測試文件庫\ndescription: 測試用目錄\n---\n# 文件\n\n- [甲文件](./a-doc.md) - 甲的摘要。\n- [乙文件](./b-doc.md) - 乙的摘要。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "a-doc",
+          "title": "甲文件",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "a-doc.md",
+          "chars": 6
+        },
+        {
+          "id": "b-doc",
+          "title": "乙文件",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "b-doc.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 1,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "okf_index_sections_license_bom_crlf",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "b-doc.md",
+          "text": "---\nid: b-doc\ntitle: 乙文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Regulation\ndescription: 乙的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "﻿---\r\nokf_version: \"0.3\"\r\ntitle: 測試文件庫\r\ndescription: 測試用目錄\r\nlicense: CC-BY-4.0\r\n---\r\n# 文件\r\n\r\n- [甲文件](./a-doc.md) - 甲的摘要。\r\n\r\n## 規定\r\n\r\n- [乙文件](./b-doc.md) - 乙的摘要。\r\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "a-doc",
+          "title": "甲文件",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "a-doc.md",
+          "chars": 6
+        },
+        {
+          "id": "b-doc",
+          "title": "乙文件",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "b-doc.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "okf_index_entry_whitespace_trimmed",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.3\"\ntitle: 測試文件庫\ndescription: 測試用目錄\n---\n# 文件\n\n- [ 甲文件 ](./a-doc.md) -  甲的摘要。  \n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "a-doc",
+          "title": "甲文件",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "a-doc.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "okf_index_only_no_documents",
+    "input": {
+      "files": [
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.3\"\ntitle: 測試文件庫\ndescription: 測試用目錄\n---\n# 文件\n\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [],
+      "skipped_private": 0,
+      "last_updated": null,
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "okf_fields_allowed_without_index",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "b-doc.md",
+          "text": "---\nid: b-doc\ntitle: 乙文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Regulation\ndescription: 乙的摘要。\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "a-doc",
+          "title": "甲文件",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "a-doc.md",
+          "chars": 6
+        },
+        {
+          "id": "b-doc",
+          "title": "乙文件",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "b-doc.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "okf_type_empty_rejected",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: \"\"\ndescription: 一句摘要。\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "欄位 type 是空的或格式不對"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_description_is_a_list_rejected",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: [a, b]\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "欄位 description 是空的或格式不對"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_index_requires_type",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ndescription: 一句摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.3\"\ntitle: 測試文件庫\ndescription: 測試用目錄\n---\n# 文件\n\n- [標題](./doc-a.md) - 一句摘要。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "有 index.md 時必須有欄位 type"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_index_requires_description",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.3\"\ntitle: 測試文件庫\ndescription: 測試用目錄\n---\n# 文件\n\n- [標題](./doc-a.md) - 一句摘要。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "doc-a.md",
+          "有 index.md 時必須有欄位 description"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_index_private_doc_still_needs_type",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "secret.md",
+          "text": "---\nid: secret\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: false\ndescription: 一句摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.3\"\ntitle: 測試文件庫\ndescription: 測試用目錄\n---\n# 文件\n\n- [甲文件](./a-doc.md) - 甲的摘要。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "secret.md",
+          "有 index.md 時必須有欄位 type"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_index_missing_entry",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "b-doc.md",
+          "text": "---\nid: b-doc\ntitle: 乙文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Regulation\ndescription: 乙的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.3\"\ntitle: 測試文件庫\ndescription: 測試用目錄\n---\n# 文件\n\n- [甲文件](./a-doc.md) - 甲的摘要。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "index.md",
+          "沒有列出 b-doc.md"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_index_entry_to_missing_file",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.3\"\ntitle: 測試文件庫\ndescription: 測試用目錄\n---\n# 文件\n\n- [甲文件](./a-doc.md) - 甲的摘要。\n- [標題](./no-such.md) - 一句摘要。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "index.md",
+          "條目指向不存在的文件 no-such.md"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_index_entry_to_archive_file",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "library_archive/old.md",
+          "text": "---\nid: old\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 一句摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.3\"\ntitle: 測試文件庫\ndescription: 測試用目錄\n---\n# 文件\n\n- [甲文件](./a-doc.md) - 甲的摘要。\n- [標題](./library_archive/old.md) - 一句摘要。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "index.md",
+          "條目指向不存在的文件 library_archive/old.md"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_index_lists_private_doc",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "secret.md",
+          "text": "---\nid: secret\ntitle: 不公開\nsource: 測試\nversion_date: 2025-01-01\npublic: false\ntype: Procedure\ndescription: 一句摘要。\n---\n秘密內文\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.3\"\ntitle: 測試文件庫\ndescription: 測試用目錄\n---\n# 文件\n\n- [甲文件](./a-doc.md) - 甲的摘要。\n- [不公開](./secret.md) - 一句摘要。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "index.md",
+          "不可以列出不公開的文件 secret.md"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_index_duplicate_entry",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.3\"\ntitle: 測試文件庫\ndescription: 測試用目錄\n---\n# 文件\n\n- [甲文件](./a-doc.md) - 甲的摘要。\n- [甲文件](./a-doc.md) - 甲的摘要。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "index.md",
+          "重複列出 a-doc.md"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_index_title_mismatch",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.3\"\ntitle: 測試文件庫\ndescription: 測試用目錄\n---\n# 文件\n\n- [甲文件（舊名）](./a-doc.md) - 甲的摘要。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "index.md",
+          "條目標題與檔頭 title 不同：a-doc.md"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_index_description_mismatch",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.3\"\ntitle: 測試文件庫\ndescription: 測試用目錄\n---\n# 文件\n\n- [甲文件](./a-doc.md) - 別的摘要。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "index.md",
+          "條目描述與檔頭 description 不同：a-doc.md"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_index_entry_to_broken_doc_not_reported_twice",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "broken.md",
+          "text": "沒有檔頭\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.3\"\ntitle: 測試文件庫\ndescription: 測試用目錄\n---\n# 文件\n\n- [甲文件](./a-doc.md) - 甲的摘要。\n- [標題](./broken.md) - 一句摘要。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "broken.md",
+          "沒有檔頭"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_index_entry_to_duplicate_id_doc",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "sub/a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.3\"\ntitle: 測試文件庫\ndescription: 測試用目錄\n---\n# 文件\n\n- [甲文件](./a-doc.md) - 甲的摘要。\n- [甲文件](./sub/a-doc.md) - 甲的摘要。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "sub/a-doc.md",
+          "id 重複（也出現在 a-doc.md）"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_index_subfolder_entry_ok",
+    "input": {
+      "files": [
+        {
+          "rel": "sub/c-doc.md",
+          "text": "---\nid: c-doc\ntitle: 丙文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 一句摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.3\"\ntitle: 測試文件庫\ndescription: 測試用目錄\n---\n# 文件\n\n- [丙文件](./sub/c-doc.md) - 一句摘要。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "c-doc",
+          "title": "丙文件",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "sub/c-doc.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "okf_index_no_front_matter",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "# 文件\n\n- [甲文件](./a-doc.md) - 甲的摘要。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "index.md",
+          "沒有檔頭"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_index_invalid_yaml",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\ntitle: [unclosed\n---\n- [甲文件](./a-doc.md) - 甲的摘要。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "index.md",
+          "檔頭不是合法的 YAML"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_index_okf_version_wrong",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.2\"\ntitle: 測試文件庫\ndescription: 測試用目錄\n---\n# 文件\n\n- [甲文件](./a-doc.md) - 甲的摘要。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "index.md",
+          "okf_version 必須是 0.3"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_index_unknown_key_and_missing_fields",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: 0.3\nversion: 1\ntitle:\n---\n# 文件\n\n- [甲文件](./a-doc.md) - 甲的摘要。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "index.md",
+          "不認得的欄位 version"
+        ],
+        [
+          "index.md",
+          "欄位 title 是空的或格式不對"
+        ],
+        [
+          "index.md",
+          "缺少欄位 description"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_index_license_empty",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.3\"\ntitle: 測試文件庫\ndescription: 測試用目錄\nlicense:\n---\n# 文件\n\n- [甲文件](./a-doc.md) - 甲的摘要。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "index.md",
+          "欄位 license 是空的或格式不對"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_index_unparseable_lines",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.3\"\ntitle: 測試文件庫\ndescription: 測試用目錄\n---\n# 文件\n\n- [甲文件](./a-doc.md) - 甲的摘要。\n* [甲文件](./a-doc.md) - 甲的摘要。\n隨手寫的一行字\n- [甲文件](./a-doc.md)\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "index.md",
+          "內文第 4 行看不懂（只能是標題、空行或「- [標題](./檔名.md) - 描述」）"
+        ],
+        [
+          "index.md",
+          "內文第 5 行看不懂（只能是標題、空行或「- [標題](./檔名.md) - 描述」）"
+        ],
+        [
+          "index.md",
+          "內文第 6 行看不懂（只能是標題、空行或「- [標題](./檔名.md) - 描述」）"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_index_link_without_dot_slash",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.3\"\ntitle: 測試文件庫\ndescription: 測試用目錄\n---\n# 文件\n\n- [甲文件](./a-doc.md) - 甲的摘要。\n- [乙文件](b-doc.md) - 乙的摘要。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "index.md",
+          "內文第 4 行看不懂（只能是標題、空行或「- [標題](./檔名.md) - 描述」）"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_index_link_bad_paths",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.3\"\ntitle: 測試文件庫\ndescription: 測試用目錄\n---\n# 文件\n\n- [甲文件](./a-doc.md) - 甲的摘要。\n- [x](./../a-doc.md) - x\n- [x](./sub//a.md) - x\n- [x](./a-doc.txt) - x\n- [x](./sub\\a.md) - x\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "index.md",
+          "內文第 4 行的連結格式不對（必須是 ./檔名.md）"
+        ],
+        [
+          "index.md",
+          "內文第 5 行的連結格式不對（必須是 ./檔名.md）"
+        ],
+        [
+          "index.md",
+          "內文第 6 行的連結格式不對（必須是 ./檔名.md）"
+        ],
+        [
+          "index.md",
+          "內文第 7 行的連結格式不對（必須是 ./檔名.md）"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_index_problems_in_fixed_order",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "b-doc.md",
+          "text": "---\nid: b-doc\ntitle: 乙文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Regulation\ndescription: 乙的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.3\"\ntitle: 測試文件庫\ndescription: 測試用目錄\nowner: 某人\n---\n# 文件\n\n看不懂的行\n- [甲文件](./a-doc.md) - 甲的摘要。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "index.md",
+          "不認得的欄位 owner"
+        ],
+        [
+          "a-doc.md",
+          "有 index.md 時必須有欄位 type"
+        ],
+        [
+          "index.md",
+          "內文第 3 行看不懂（只能是標題、空行或「- [標題](./檔名.md) - 描述」）"
+        ],
+        [
+          "index.md",
+          "沒有列出 b-doc.md"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_log_md_rejected",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "log.md",
+          "text": "## 2026-12-03\n- 變更\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "log.md",
+          "OKF 保留檔名（index.md、log.md）；只接受文件庫最上層的 index.md"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_subfolder_index_md_rejected",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "sub/index.md",
+          "text": "# 子目錄\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "problems": [
+        [
+          "sub/index.md",
+          "OKF 保留檔名（index.md、log.md）；只接受文件庫最上層的 index.md"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_reserved_names_in_archive_ignored",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "library_archive/log.md",
+          "text": "x\n"
+        },
+        {
+          "rel": "library_archive/index.md",
+          "text": "x\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "a-doc",
+          "title": "甲文件",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "a-doc.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "okf_require_index_without_index_fails",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": [],
+      "require_index": true
+    },
+    "expected": {
+      "problems": [
+        [
+          "index.md",
+          "缺少 index.md（OKF 目錄）"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_require_index_empty_library_fails",
+    "input": {
+      "files": [],
+      "known_stages": [],
+      "require_index": true
+    },
+    "expected": {
+      "problems": [
+        [
+          "index.md",
+          "缺少 index.md（OKF 目錄）"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "okf_require_index_with_index_ok",
+    "input": {
+      "files": [
+        {
+          "rel": "a-doc.md",
+          "text": "---\nid: a-doc\ntitle: 甲文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Procedure\ndescription: 甲的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "b-doc.md",
+          "text": "---\nid: b-doc\ntitle: 乙文件\nsource: 測試\nversion_date: 2025-01-01\npublic: true\ntype: Regulation\ndescription: 乙的摘要。\n---\n這是內文。\n"
+        },
+        {
+          "rel": "index.md",
+          "text": "---\nokf_version: \"0.3\"\ntitle: 測試文件庫\ndescription: 測試用目錄\n---\n# 文件\n\n- [甲文件](./a-doc.md) - 甲的摘要。\n- [乙文件](./b-doc.md) - 乙的摘要。\n"
+        }
+      ],
+      "known_stages": [],
+      "require_index": true
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "a-doc",
+          "title": "甲文件",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "a-doc.md",
+          "chars": 6
+        },
+        {
+          "id": "b-doc",
+          "title": "乙文件",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "b-doc.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
+  },
+  {
+    "name": "okf_index_doc_without_okf_fields_and_no_index_still_ok",
+    "input": {
+      "files": [
+        {
+          "rel": "doc-a.md",
+          "text": "---\nid: doc-a\ntitle: 標題\nsource: 測試\nversion_date: 2025-01-01\npublic: true\n---\n這是內文。\n"
+        }
+      ],
+      "known_stages": []
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "doc-a",
+          "title": "標題",
+          "source": "測試",
+          "version_date": "2025-01-01",
+          "stages": [],
+          "body": "這是內文。\n",
+          "path": "doc-a.md",
+          "chars": 6
+        }
+      ],
+      "skipped_private": 0,
+      "last_updated": "2025-01-01",
+      "unknown_stages": []
+    }
   }
 ]

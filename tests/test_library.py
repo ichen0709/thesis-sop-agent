@@ -316,13 +316,78 @@ REAL_LIBRARY_IDS = {
 
 def test_real_library_folder_holds_exactly_the_registered_documents():
     # 預期值變更：真的 library/ 已放入系辦文件（改前：只有 .gitkeep、docs == ()）
+    # 預期值變更（OKF）：多了最上層的 index.md（改前：.gitkeep 加 12 份文件；改後：.gitkeep、index.md 加 12 份文件；仍不准有其他檔案）
     real = Path(__file__).resolve().parents[1] / "library"
     names = sorted(p.name for p in real.rglob("*") if p.is_file())
-    assert names == sorted([".gitkeep"] + [f"{i}.md" for i in REAL_LIBRARY_IDS])  # 沒有多餘的檔案
+    assert names == sorted([".gitkeep", "index.md"] + [f"{i}.md" for i in REAL_LIBRARY_IDS])  # 沒有多餘的檔案
     lib = load_library(real)
     assert {d.id for d in lib.docs} == REAL_LIBRARY_IDS
     assert lib.skipped_private == 0
     assert all(d.version_date <= "2026-12-01" for d in lib.docs)
+
+
+# --- OKF（Open Knowledge Format v0.3）：真實文件庫 ---
+
+OKF_TYPES = {"Regulation", "Procedure", "Guideline", "Reference", "Contact", "Note"}
+
+
+def _real_okf_fields() -> dict[str, tuple[str, str]]:
+    import yaml
+
+    real = Path(__file__).resolve().parents[1] / "library"
+    out = {}
+    for i in REAL_LIBRARY_IDS:
+        text = (real / f"{i}.md").read_text(encoding="utf-8")
+        meta = yaml.load(text.split("\n---\n", 1)[0].removeprefix("---\n"), Loader=yaml.BaseLoader)
+        out[i] = (meta["type"], meta["description"])
+    return out
+
+
+def test_real_library_has_okf_index_and_every_document_has_type_and_description():
+    real = Path(__file__).resolve().parents[1] / "library"
+    lib = load_library(real, require_index=True)  # index.md 存在而且與 12 份文件一致
+    assert {d.id for d in lib.docs} == REAL_LIBRARY_IDS
+    for doc_id, (type_, description) in _real_okf_fields().items():
+        assert type_ in OKF_TYPES, doc_id
+        assert description.strip(), doc_id
+
+
+def test_okf_description_never_reaches_the_prompt():
+    from sop_agent.ask import load_stages
+    from sop_agent.config import load_config
+    from sop_agent.prompt import build_prompt
+    from sop_agent.selector import select_documents
+
+    config = load_config()
+    lib = load_library(Path(__file__).resolve().parents[1] / "library", require_index=True)
+    descriptions = [d for _, d in _real_okf_fields().values()]
+    stages = load_stages(config.data_dir)
+    assert stages.names
+    for name in stages.names:
+        docs = select_documents(lib, name, config.max_prompt_chars).docs
+        assert docs, name
+        prompt = build_prompt("測試問題", name, docs)
+        for description in descriptions:
+            assert description not in prompt, name
+
+
+def test_cli_without_directory_requires_the_okf_index(tmp_path, capsys, monkeypatch):
+    import dataclasses
+    import sys
+
+    from sop_agent import config as config_module
+    from sop_agent import library
+
+    write_doc(tmp_path)  # 合格的文件，但沒有 index.md
+    real_config = config_module.load_config()
+    monkeypatch.setattr(config_module, "load_config", lambda: dataclasses.replace(real_config, library_dir=tmp_path))
+    argv = sys.argv
+    sys.argv = ["library"]
+    try:
+        assert library.main() == 1
+    finally:
+        sys.argv = argv
+    assert "缺少 index.md" in capsys.readouterr().out
 
 
 # --- 檢查指令 ---

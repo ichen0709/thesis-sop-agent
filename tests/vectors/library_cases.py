@@ -31,8 +31,86 @@ def f(rel, text):
     return {"rel": rel, "text": text}
 
 
-def case(name, files, known_stages=None):
-    return {"name": name, "input": {"files": files, "known_stages": known_stages or []}}
+def case(name, files, known_stages=None, require_index=False):
+    inp = {"files": files, "known_stages": known_stages or []}
+    if require_index:  # 只有 OKF 的新案例會帶這個鍵；既有案例的輸入不變
+        inp["require_index"] = True
+    return {"name": name, "input": inp}
+
+
+# ---- OKF（Open Knowledge Format v0.3）：type、description 與最上層的 index.md ----
+
+def okf_doc(id="doc-a", title="標題", type_="Procedure", description="一句摘要。", public="true", body="這是內文。\n"):
+    extra = []
+    if type_ is not None:
+        extra.append(f"type: {type_}")
+    if description is not None:
+        extra.append(f"description: {description}")
+    return header(id=id, title=title, public=public, extra="\n".join(extra)) + body
+
+
+def okf_index(*entries, fm=None, heading="# 文件\n\n"):
+    fields = fm if fm is not None else ['okf_version: "0.3"', "title: 測試文件庫", "description: 測試用目錄"]
+    return "---\n" + "".join(l + "\n" for l in fields) + "---\n" + heading + "".join(e + "\n" for e in entries)
+
+
+def entry(rel, title="標題", description="一句摘要。"):
+    return f"- [{title}](./{rel}) - {description}"
+
+
+def okf_cases():
+    a = f("a-doc.md", okf_doc("a-doc", title="甲文件", description="甲的摘要。"))
+    b = f("b-doc.md", okf_doc("b-doc", title="乙文件", type_="Regulation", description="乙的摘要。"))
+    secret = f("secret.md", okf_doc("secret", title="不公開", public="false", body="秘密內文\n"))
+    ea = entry("a-doc.md", "甲文件", "甲的摘要。")
+    eb = entry("b-doc.md", "乙文件", "乙的摘要。")
+    return [
+        case("okf_index_ok", [a, b, secret, f("index.md", okf_index(ea, eb))]),
+        case("okf_index_sections_license_bom_crlf", [a, b, f("index.md", (BOM + okf_index(
+            ea, "", "## 規定", "", eb,
+            fm=['okf_version: "0.3"', "title: 測試文件庫", "description: 測試用目錄", "license: CC-BY-4.0"],
+        )).replace("\n", "\r\n"))]),
+        case("okf_index_entry_whitespace_trimmed", [a, f("index.md", okf_index("- [ 甲文件 ](./a-doc.md) -  甲的摘要。  "))]),
+        case("okf_index_only_no_documents", [f("index.md", okf_index())]),
+        case("okf_fields_allowed_without_index", [a, b]),
+        case("okf_type_empty_rejected", [f("doc-a.md", okf_doc(type_='""'))]),
+        case("okf_description_is_a_list_rejected", [f("doc-a.md", okf_doc(description="[a, b]"))]),
+        case("okf_index_requires_type", [f("doc-a.md", okf_doc(type_=None)), f("index.md", okf_index(entry("doc-a.md")))]),
+        case("okf_index_requires_description", [f("doc-a.md", okf_doc(description=None)), f("index.md", okf_index(entry("doc-a.md")))]),
+        case("okf_index_private_doc_still_needs_type", [a, f("secret.md", okf_doc("secret", public="false", type_=None)), f("index.md", okf_index(ea))]),
+        case("okf_index_missing_entry", [a, b, f("index.md", okf_index(ea))]),
+        case("okf_index_entry_to_missing_file", [a, f("index.md", okf_index(ea, entry("no-such.md")))]),
+        case("okf_index_entry_to_archive_file", [a, f("library_archive/old.md", okf_doc("old")), f("index.md", okf_index(ea, entry("library_archive/old.md")))]),
+        case("okf_index_lists_private_doc", [a, secret, f("index.md", okf_index(ea, entry("secret.md", "不公開")))]),
+        case("okf_index_duplicate_entry", [a, f("index.md", okf_index(ea, ea))]),
+        case("okf_index_title_mismatch", [a, f("index.md", okf_index(entry("a-doc.md", "甲文件（舊名）", "甲的摘要。")))]),
+        case("okf_index_description_mismatch", [a, f("index.md", okf_index(entry("a-doc.md", "甲文件", "別的摘要。")))]),
+        case("okf_index_entry_to_broken_doc_not_reported_twice", [a, f("broken.md", "沒有檔頭\n"), f("index.md", okf_index(ea, entry("broken.md")))]),
+        case("okf_index_entry_to_duplicate_id_doc", [a, f("sub/a-doc.md", okf_doc("a-doc", title="甲文件", description="甲的摘要。")), f("index.md", okf_index(ea, entry("sub/a-doc.md", "甲文件", "甲的摘要。")))]),
+        case("okf_index_subfolder_entry_ok", [f("sub/c-doc.md", okf_doc("c-doc", title="丙文件")), f("index.md", okf_index(entry("sub/c-doc.md", "丙文件")))]),
+        case("okf_index_no_front_matter", [a, f("index.md", "# 文件\n\n" + ea + "\n")]),
+        case("okf_index_invalid_yaml", [a, f("index.md", "---\ntitle: [unclosed\n---\n" + ea + "\n")]),
+        case("okf_index_okf_version_wrong", [a, f("index.md", okf_index(ea, fm=['okf_version: "0.2"', "title: 測試文件庫", "description: 測試用目錄"]))]),
+        case("okf_index_unknown_key_and_missing_fields", [a, f("index.md", okf_index(ea, fm=["okf_version: 0.3", "version: 1", "title:"]))]),
+        case("okf_index_license_empty", [a, f("index.md", okf_index(ea, fm=['okf_version: "0.3"', "title: 測試文件庫", "description: 測試用目錄", "license:"]))]),
+        case("okf_index_unparseable_lines", [a, f("index.md", okf_index(ea, "* [甲文件](./a-doc.md) - 甲的摘要。", "隨手寫的一行字", "- [甲文件](./a-doc.md)"))]),
+        case("okf_index_link_without_dot_slash", [a, f("index.md", okf_index(ea, "- [乙文件](b-doc.md) - 乙的摘要。"))]),
+        case("okf_index_link_bad_paths", [a, f("index.md", okf_index(
+            ea, "- [x](./../a-doc.md) - x", "- [x](./sub//a.md) - x", "- [x](./a-doc.txt) - x", "- [x](./sub\\a.md) - x",
+        ))]),
+        case("okf_index_problems_in_fixed_order", [
+            f("a-doc.md", okf_doc("a-doc", title="甲文件", type_=None, description="甲的摘要。")),
+            b,
+            f("index.md", okf_index("看不懂的行", ea, fm=['okf_version: "0.3"', "title: 測試文件庫", "description: 測試用目錄", "owner: 某人"])),
+        ]),
+        case("okf_log_md_rejected", [a, f("log.md", "## 2026-12-03\n- 變更\n")]),
+        case("okf_subfolder_index_md_rejected", [a, f("sub/index.md", "# 子目錄\n")]),
+        case("okf_reserved_names_in_archive_ignored", [a, f("library_archive/log.md", "x\n"), f("library_archive/index.md", "x\n")]),
+        case("okf_require_index_without_index_fails", [a], require_index=True),
+        case("okf_require_index_empty_library_fails", [], require_index=True),
+        case("okf_require_index_with_index_ok", [a, b, f("index.md", okf_index(ea, eb))], require_index=True),
+        case("okf_index_doc_without_okf_fields_and_no_index_still_ok", [f("doc-a.md", doc())]),
+    ]
 
 
 def _fixture_files(directory: Path):
@@ -136,4 +214,4 @@ def build_cases():
         case("chars_count_code_points", [f("doc-a.md", doc(body="\U0001F600\U00020000表格\n"))]),
         case("title_and_source_with_unicode", [f("doc-a.md", doc(title="論文口試辦理流程（Oral Exam）", source="系辦（2025-09-01 提供）"))]),
     ]
-    return cases
+    return cases + okf_cases()

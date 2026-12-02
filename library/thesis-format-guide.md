@@ -5,6 +5,8 @@ source: "系辦來信附件（取得日期 2026-11-27；官網本來就能搜尋
 version_date: 2026-07-03
 public: true
 stages: [口試後, 論文上傳]
+type: Guideline
+description: "學位論文的格式說明。"
 ---
 適用班別：企管系與運籌所（兩者皆適用）
 

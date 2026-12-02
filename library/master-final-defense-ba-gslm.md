@@ -5,6 +5,8 @@ source: "系辦來信附件（企管碩士生學位考試final defense 與離校
 version_date: 2025-07-24
 public: true
 stages: []
+type: Procedure
+description: "企管系碩士班與運籌所碩士班學位考試的申請與離校流程。"
 ---
 適用班別：企管系（碩士班）、運籌所（碩士班）
 

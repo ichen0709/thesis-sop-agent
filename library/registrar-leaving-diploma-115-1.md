@@ -5,6 +5,8 @@ source: "系辦來信內文（教務處網頁）（取得日期 2026-11-27；官
 version_date: 2026-11-24
 public: true
 stages: [論文上傳, 離校]
+type: Procedure
+description: "註冊組的 115-1 學期畢業生離校與領取學位證書流程。"
 ---
 適用班別：企管系與運籌所（兩者皆適用）
 

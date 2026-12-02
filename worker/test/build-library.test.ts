@@ -159,6 +159,17 @@ describe("檔案分類與排序規則", () => {
     expect(classifyFile("library_archive/a.MD")).toBe("archive"); // 封存資料夾裡的不警告
   });
 
+  it("classifyFile：OKF 保留檔名（只有最上層的 index.md 是目錄）", () => {
+    expect(classifyFile("index.md")).toBe("okf_index");
+    expect(classifyFile("sub/index.md")).toBe("okf_reserved");
+    expect(classifyFile("log.md")).toBe("okf_reserved");
+    expect(classifyFile("sub/log.md")).toBe("okf_reserved");
+    expect(classifyFile("library_archive/index.md")).toBe("archive");
+    expect(classifyFile("library_archive/log.md")).toBe("archive");
+    expect(classifyFile("my-index.md")).toBe("read");
+    expect(classifyFile("INDEX.MD")).toBe("wrong_case_md");
+  });
+
   it("comparePaths 逐層比較（資料夾 m 排在檔案 m-x.md 之前）", () => {
     const sorted = ["z.md", "m-x.md", "m/c.md", "a.md"].sort(comparePaths);
     expect(sorted).toEqual(["a.md", "m/c.md", "m-x.md", "z.md"]);
@@ -493,5 +504,62 @@ describe("(z) 字數上限：單一來源 config.toml，建置檢查", () => {
     const r = runBuild({ root: real, out: outDir(root) });
     expect(r.exitCode).toBe(0);
     expect(readOutputs(outDir(root)).data).toContain("MAX_PROMPT_CHARS = 30000;");
+  });
+});
+
+describe("OKF（Open Knowledge Format v0.3）：index.md 與 type、description", () => {
+  const OKF_DOC = (id: string, title: string, description: string) =>
+    doc(id, "內文。\n", { title, type: "Procedure", description });
+  const INDEX = (...entries: string[]) =>
+    '---\nokf_version: "0.3"\ntitle: 測試文件庫\ndescription: 測試用目錄\n---\n# 文件\n\n' + entries.join("\n") + "\n";
+
+  it("真的專案：建置成功，三個產出都不含任何 description（description 只用在 index）", () => {
+    const real = path.resolve(WORKER, "..");
+    const root = makeProject({});
+    const r = runBuild({ root: real, out: outDir(root) });
+    expect(r.exitCode).toBe(0);
+    const descriptions: string[] = [];
+    for (const name of readFileSync(path.join(real, "library", "index.md"), "utf-8").split("\n")) {
+      const m = /^- \[[^\]]+\]\(\.\/[^)]+\) - (.+)$/.exec(name);
+      if (m) descriptions.push(m[1]!);
+    }
+    expect(descriptions).toHaveLength(12);
+    const outputs = readOutputs(outDir(root));
+    const everything = [outputs.library, outputs.data, outputs.manifest].join("\n");
+    for (const d of descriptions) expect(everything, d).not.toContain(d);
+    expect(everything).not.toContain("okf_version");
+  });
+
+  it("index.md 一致：建置成功，index.md 不進打包", () => {
+    const root = makeProject({
+      "library/a-doc.md": OKF_DOC("a-doc", "甲文件", "甲的摘要。"),
+      "library/index.md": INDEX("- [甲文件](./a-doc.md) - 甲的摘要。"),
+    });
+    const r = build(root);
+    expect(r.exitCode).toBe(0);
+    expect(readLibrary(outDir(root)).docs.map((d) => d.id)).toEqual(["a-doc"]);
+    expect(readOutputs(outDir(root)).library).not.toContain("測試用目錄");
+  });
+
+  it("index.md 不一致（描述不同、漏列）：建置失敗，指出 index.md，不印描述內容", () => {
+    const root = makeProject({
+      "library/a-doc.md": OKF_DOC("a-doc", "甲文件", "甲的摘要。"),
+      "library/b-doc.md": OKF_DOC("b-doc", "乙文件", "乙的摘要。"),
+      "library/index.md": INDEX("- [甲文件](./a-doc.md) - 不一樣的摘要XYZ。"),
+    });
+    const r = build(root);
+    expect(r.exitCode).toBe(1);
+    expect(generatedExists(outDir(root))).toEqual([false, false, false]);
+    const err = r.stderr.join("\n");
+    expect(err).toContain("index.md：條目描述與檔頭 description 不同：a-doc.md");
+    expect(err).toContain("index.md：沒有列出 b-doc.md");
+    expect(err).not.toContain("不一樣的摘要XYZ");
+  });
+
+  it("log.md 是保留檔名：建置失敗", () => {
+    const root = makeProject({ "library/a-doc.md": doc("a-doc"), "library/log.md": "## 2026-12-03\n" });
+    const r = build(root);
+    expect(r.exitCode).toBe(1);
+    expect(r.stderr.join("\n")).toContain("log.md：OKF 保留檔名");
   });
 });

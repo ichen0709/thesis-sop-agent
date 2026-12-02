@@ -2,13 +2,14 @@
 //
 // 用法（在 worker/ 資料夾）：npm run check:config
 // 只讀檔，不執行 wrangler、不連網路；失敗時結束碼 1，只印設定的鍵名與原因，不印任何設定值。
+// 另外確認 library/index.md（OKF 目錄）存在；只看存在與否，內容由 build:library 檢查。
 //
 // ACCESS 的三個值（ALLOWED_HOSTS、ACCESS_TEAM_DOMAIN、ACCESS_AUD）只允許兩種狀態：
 //   - 全空：Worker 會 fail closed（所有請求 403）。路線 B 的第一次部署，或還沒填值時。
 //   - 全部填好而且格式正確：正式狀態。
 // 只填一部分、或混入本機的值，一律失敗。
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -121,7 +122,13 @@ export function checkConfig(config: unknown, text: string): CheckResult {
   return { ok: problems.length === 0, access, problems };
 }
 
-export function runCheck(configPath: string = CONFIG_PATH): { exitCode: 0 | 1; stdout: string[]; stderr: string[] } {
+/** 真實文件庫的 OKF 目錄。部署前只確認它存在；內容與文件是否一致由 build:library 檢查。 */
+export const LIBRARY_INDEX_PATH = path.join(WORKER_DIR, "..", "library", "index.md");
+
+export function runCheck(
+  configPath: string = CONFIG_PATH,
+  libraryIndexPath: string = LIBRARY_INDEX_PATH,
+): { exitCode: 0 | 1; stdout: string[]; stderr: string[] } {
   let text: string;
   try {
     text = readFileSync(configPath, "utf-8");
@@ -137,6 +144,9 @@ export function runCheck(configPath: string = CONFIG_PATH): { exitCode: 0 | 1; s
   const result = checkConfig(config, text);
   if (!result.ok) {
     return { exitCode: 1, stdout: [], stderr: ["部署前檢查失敗：", ...result.problems.map((p) => `- ${p}`), "沒有部署。"] };
+  }
+  if (!existsSync(libraryIndexPath)) {
+    return { exitCode: 1, stdout: [], stderr: ["部署前檢查失敗：", "- 缺少 library/index.md（OKF 目錄）", "沒有部署。"] };
   }
   const note =
     result.access === "closed"
