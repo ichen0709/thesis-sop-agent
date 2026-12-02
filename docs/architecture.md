@@ -285,9 +285,13 @@ source: 系辦（提供日期或來源說明）
 version_date: 2025-09-01
 public: true
 stages: []                      # 適用階段；空的代表所有階段。階段名稱待決定
+type: Procedure                 # OKF v0.3 的類型（有 index.md 時必填）
+description: 一句話的摘要         # 新寫的摘要，只用在 index.md，不送進模型（有 index.md 時必填）
 ---
 （內文）
 ```
+
+- **OKF v0.3：** 文件庫最上層的 `index.md` 是目錄（`okf_version`、`title`、`description` 加條目 `- [標題](./檔名.md) - 描述`），只列公開文件，標題與描述必須和各文件檔頭一致，建置時檢查。`type`、`description` 不進登記表，所以不影響 prompt、字數預算與出處驗證。
 
 - 三個必填欄位對應需求說明：`source`、`version_date`、`public`。
 - **檔頭是唯一的登記處。** 程式啟動時掃描 `library/`，建出登記表，不另外維護第二份清單，避免兩邊不一致。

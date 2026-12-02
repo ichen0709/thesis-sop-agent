@@ -169,6 +169,10 @@ stages: [口試前]
 | `version_date` | 是 | 這份文件的版本日期，格式一定要 `YYYY-MM-DD`（例如 `2025-09-01`），必須是真的日期 |
 | `public` | 是 | 只能寫 `true` 或 `false`。`false` 的文件**不會被載入**，也不會給模型讀 |
 | `stages` | 否 | 適用的階段，寫成 `[階段一, 階段二]`。不寫或寫 `[]`，代表所有階段都適用。階段名稱要和網頁的階段選單一致（名稱還沒決定） |
+| `type` | 有 `index.md` 時是 | OKF（Open Knowledge Format v0.3）的類型，例如 `Regulation`、`Procedure` |
+| `description` | 有 `index.md` 時是 | 一句話的摘要（新寫的，不是原文），只用在 `index.md`，**不送進模型**、不算字數、不做出處比對 |
+
+**OKF 目錄 `library/index.md`：** 文件庫最上層的 `index.md` 是 OKF v0.3 的目錄，不是文件。檔頭只能有 `okf_version`（`"0.3"`）、`title`、`description`、`license`；內文只能是標題、空行或條目 `- [標題](./檔名.md) - 描述`。每份公開文件剛好列一次，標題與描述必須和該文件檔頭的 `title`、`description` 完全相同；不公開的文件不可以列。不一致時建置與本機版啟動都會失敗。其他位置的 `index.md` 與任何 `log.md` 是 OKF 保留檔名，放了會報錯。部署前的 `check:config` 會確認 `library/index.md` 存在。
 
 轉文件時請注意：
 
