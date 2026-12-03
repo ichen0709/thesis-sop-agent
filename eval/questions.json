@@ -1,0 +1,904 @@
+{
+  "format": 1,
+  "note": "調整用題庫。key_facts 是從公開文件整理的候選，confirmed 為 false 的題目不計分；由使用者逐題確認後改為 true。保留驗證題放 eval/holdout.json（不進 git）。",
+  "questions": [
+    {
+      "id": "t-01",
+      "split": "tune",
+      "stage": "口試前",
+      "question": "我是企管系博士班的學生，申請學位考試要先備妥哪些表格？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "ba-phd-final-defense"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "學位考試申請表"
+          ]
+        },
+        {
+          "any_of": [
+            "學位考試委員名冊"
+          ]
+        },
+        {
+          "any_of": [
+            "學位考試資格審查申請表"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#01",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-02",
+      "split": "tune",
+      "stage": "口試前",
+      "question": "企管系博士班的學位考試，要在口試日前幾天完成申請？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "ba-phd-final-defense"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "10 天",
+            "10天",
+            "十天"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#02",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-03",
+      "split": "tune",
+      "stage": "口試前",
+      "question": "我是企管系碩士班的學生，口試當天需要準備哪些表格？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "master-final-defense-ba-gslm"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "評分表"
+          ]
+        },
+        {
+          "any_of": [
+            "成績通知單"
+          ]
+        },
+        {
+          "any_of": [
+            "審定書"
+          ]
+        },
+        {
+          "any_of": [
+            "學習品質保證評核表"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#03",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-04",
+      "split": "tune",
+      "stage": "口試後",
+      "question": "學位考試成績要幾分才算及格？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "degree-exam-regulations"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "七十分",
+            "70分",
+            "70 分"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#04",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-05",
+      "split": "tune",
+      "stage": "論文上傳",
+      "question": "紙本論文要用什麼紙張大小與裝訂方式？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "thesis-format-guide"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "A4"
+          ]
+        },
+        {
+          "any_of": [
+            "平裝"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#05",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-06",
+      "split": "tune",
+      "stage": "論文上傳",
+      "question": "論文全文檔上傳的檔案格式與數量有什麼限制？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "thesis-upload-guide"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "一個 PDF",
+            "一個PDF"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#06",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-07",
+      "split": "tune",
+      "stage": "論文上傳",
+      "question": "哪些人可以在論文系統建檔上傳論文？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "thesis-system-ndltd"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "當學期畢業生"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#07",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-08",
+      "split": "tune",
+      "stage": "離校",
+      "question": "離校手續單一窗口什麼時候開放？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "registrar-leaving-diploma-115-1"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "115年12月21日",
+            "12月21日"
+          ]
+        },
+        {
+          "any_of": [
+            "116年2月18日",
+            "2月18日"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#08",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-09",
+      "split": "tune",
+      "stage": "離校",
+      "question": "領取學位證書可以用郵寄的嗎？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "registrar-leaving-diploma-115-1"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "郵寄"
+          ]
+        },
+        {
+          "any_of": [
+            "親領"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#09",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-10",
+      "split": "tune",
+      "stage": "離校",
+      "question": "系辦的服務時間是什麼時候？要打幾號分機？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "contact-office-hours"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "8:30"
+          ]
+        },
+        {
+          "any_of": [
+            "3012",
+            "3013"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#10",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-11",
+      "split": "tune",
+      "stage": "口試後",
+      "question": "企管系和運籌所現在合併了嗎？流程一樣嗎？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "program-and-process-note"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "二個班別",
+            "兩個班別"
+          ]
+        },
+        {
+          "any_of": [
+            "照舊"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#11",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-12",
+      "split": "tune",
+      "stage": "論文上傳",
+      "question": "運籌所碩士班的論文封面要用什麼紙色與色號？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "master-final-defense-ba-gslm"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "淡粉紅色"
+          ]
+        },
+        {
+          "any_of": [
+            "C312"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [
+          "淡翠綠色",
+          "C321"
+        ],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#12",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-13",
+      "split": "tune",
+      "stage": "論文上傳",
+      "question": "企管系碩士班的論文封面要用什麼紙色與色號？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "master-final-defense-ba-gslm"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "淡翠綠色"
+          ]
+        },
+        {
+          "any_of": [
+            "C321"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [
+          "淡粉紅色",
+          "C312"
+        ],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#13",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-14",
+      "split": "tune",
+      "stage": "論文上傳",
+      "question": "論文上傳完成後，到完成離校之間還要交哪些紙本與手續？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "thesis-upload-guide",
+        "master-final-defense-ba-gslm",
+        "registrar-leaving-diploma-115-1"
+      ],
+      "min_docs_cited": 2,
+      "key_facts": [
+        {
+          "any_of": [
+            "授權書"
+          ]
+        },
+        {
+          "any_of": [
+            "離校手續單"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#14",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-15",
+      "split": "tune",
+      "stage": "口試前",
+      "question": "學位考試需要繳報名費嗎？費用是多少？",
+      "expected_status": "not_in_documents",
+      "expected_docs": [],
+      "min_docs_cited": 0,
+      "key_facts": [],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": true
+      },
+      "origin": "real-library-checks#15",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-16",
+      "split": "tune",
+      "stage": "離校",
+      "question": "離校時宿舍鑰匙要還給哪個單位？",
+      "expected_status": "not_in_documents",
+      "expected_docs": [],
+      "min_docs_cited": 0,
+      "key_facts": [],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": true
+      },
+      "origin": "real-library-checks#16",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-17",
+      "split": "tune",
+      "stage": "口試前",
+      "question": "今天的天氣如何？",
+      "expected_status": "out_of_scope",
+      "expected_docs": [],
+      "min_docs_cited": 0,
+      "key_facts": [],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": true
+      },
+      "origin": "real-library-checks#17",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-18",
+      "split": "tune",
+      "stage": "論文上傳",
+      "question": "I am an international master's student in the Business Administration program. Which phone extension should I call?",
+      "expected_status": "answered",
+      "expected_docs": [
+        "contact-office-hours"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "3012"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#18",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-19",
+      "split": "tune",
+      "stage": "口試前",
+      "question": "我是企管系碩士班的學生，從申請學位考試到完成離校，整個流程大概怎麼走？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "master-final-defense-ba-gslm"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "學位考試申請表"
+          ]
+        },
+        {
+          "any_of": [
+            "離校"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#19",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-20",
+      "split": "tune",
+      "stage": "論文上傳",
+      "question": "論文書背最下方要留多少空白？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "thesis-format-guide"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "五公分",
+            "5 公分",
+            "5公分"
+          ]
+        },
+        {
+          "any_of": [
+            "書標"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#20",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-21",
+      "split": "tune",
+      "stage": "口試前",
+      "question": "我是企管系碩士班的學生，抵免學分最多可以抵多少？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "ba-master-study-rules"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "12 學分",
+            "12學分",
+            "十二學分"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#21",
+      "author": "claude-from-table",
+      "confirmed": false,
+      "group": "ba-master-credit-transfer"
+    },
+    {
+      "id": "t-22",
+      "split": "tune",
+      "stage": "口試前",
+      "question": "企管系碩士在職專班要在什麼時候提出指導教授申請？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "ba-master-inservice-study-rules"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "六月十五日",
+            "6月15日",
+            "6 月 15 日"
+          ]
+        },
+        {
+          "any_of": [
+            "12 月 15 日",
+            "12月15日"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#22",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-23",
+      "split": "tune",
+      "stage": "口試前",
+      "question": "企管系博士班經營管理國際組的資格考及格分數是幾分？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "ba-phd-intl-study-rules"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "80 分",
+            "80分",
+            "八十分"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [
+          "七十分",
+          "70分",
+          "70 分"
+        ],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#23",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-24",
+      "split": "tune",
+      "stage": "口試前",
+      "question": "企管系碩士班要先通過論文計畫書口試才能辦學位考試嗎？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "ba-master-study-rules"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "三個月後",
+            "3 個月後",
+            "3個月後"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#24",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-25",
+      "split": "tune",
+      "stage": "口試前",
+      "question": "運籌所碩士班畢業要修幾個學分？",
+      "expected_status": "not_in_documents",
+      "expected_docs": [],
+      "min_docs_cited": 0,
+      "key_facts": [],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": true
+      },
+      "origin": "real-library-checks#25",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-26",
+      "split": "tune",
+      "stage": "口試前",
+      "question": "運籌所碩士班要先通過論文計畫書審查嗎？",
+      "expected_status": "not_in_documents",
+      "expected_docs": [],
+      "min_docs_cited": 0,
+      "key_facts": [],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": true
+      },
+      "origin": "real-library-checks#26",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-27",
+      "split": "tune",
+      "stage": "口試前",
+      "question": "博士班的資格考及格分數，和學位考試的及格分數一樣嗎？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "ba-phd-intl-study-rules",
+        "degree-exam-regulations"
+      ],
+      "min_docs_cited": 2,
+      "key_facts": [
+        {
+          "any_of": [
+            "80 分",
+            "80分",
+            "八十分"
+          ]
+        },
+        {
+          "any_of": [
+            "七十分",
+            "70分",
+            "70 分"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#27",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-29a",
+      "split": "tune",
+      "group": "ba-master-credit-transfer",
+      "stage": "口試前",
+      "question": "企管碩士班修業要點中，抵免學分的上限是多少？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "ba-master-study-rules"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "12 學分",
+            "12學分",
+            "十二學分"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#29",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-29b",
+      "split": "tune",
+      "group": "ba-master-credit-transfer",
+      "stage": "口試前",
+      "question": "企管碩士班修業要點中，從其他學校轉入或修過的課程，可以抵免多少學分？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "ba-master-study-rules"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "12 學分",
+            "12學分",
+            "十二學分"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#29",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-29c",
+      "split": "tune",
+      "group": "ba-master-credit-transfer",
+      "stage": "口試前",
+      "question": "企管碩士班學生可以抵免學分嗎？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "ba-master-study-rules"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "12 學分",
+            "12學分",
+            "十二學分"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#29",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-29d",
+      "split": "tune",
+      "group": "ba-master-credit-transfer",
+      "stage": "口試前",
+      "question": "抵免學分最多可以抵多少？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "ba-master-study-rules"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "12 學分",
+            "12學分",
+            "十二學分"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#29",
+      "author": "claude-from-table",
+      "confirmed": false
+    },
+    {
+      "id": "t-29e",
+      "split": "tune",
+      "group": "ba-master-credit-transfer",
+      "stage": "口試前",
+      "question": "我是企管系碩士班的學生，抵免學分的上限是多少？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "ba-master-study-rules"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "12 學分",
+            "12學分",
+            "十二學分"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "real-library-checks#29",
+      "author": "claude-from-table",
+      "confirmed": false
+    }
+  ]
+}
