@@ -292,6 +292,7 @@ npx wrangler logout
 - **已知現象：**
   - 量測工具跑 27 題時，有 2 題回 `api_overloaded`（Gemini 忙線），重試可成功。
   - 第 29 題有問法敏感的問題，見 `docs/real-library-checks.md`。
+  - vitest 中呼叫 `git check-ignore` 的測試（`eval-isolation`、`live-isolation`）曾在機器負載高時逾時（2026-12-03；單檔重跑通過，原因未證實）。記為「偶發、未證實」，不改測試。
 - **10 ms CPU：** 仍標「未確認」（第 10 節第 3 項），原因同前：日誌看不到實際 CPU 用量。
 - **wrangler 登入、登出：**
   - 登入：已照第 3 節步驟完成（使用者回報）。

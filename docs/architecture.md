@@ -285,7 +285,7 @@ source: 系辦（提供日期或來源說明）
 version_date: 2025-09-01
 public: true
 stages: []                      # 適用階段；空的代表所有階段。階段名稱待決定
-type: Procedure                 # OKF v0.3 的類型（有 index.md 時必填）
+type: procedure                 # OKF v0.3 的類型，小寫英文（有 index.md 時必填）
 description: 一句話的摘要         # 新寫的摘要，只用在 index.md，不送進模型（有 index.md 時必填）
 ---
 （內文）

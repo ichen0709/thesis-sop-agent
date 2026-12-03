@@ -63,7 +63,7 @@ npm run dev:sample    # 真的 Gemini ＋ 範例文件庫（tests/fixtures/libra
 
 打開 <http://127.0.0.1:8787>。兩個指令都只綁定 `127.0.0.1`，並帶著「本機免 Access」的設定（只在本機開發有效，部署時沒有）。`npm run dev` 的每一次提問都會真的送到 Google，請先讀 `docs/data-handling.md`。
 
-**`npm run dev:sample`（展示用）：** `library/` 已放入系辦的公開文件（12 份，見 `docs/real-library-checks.md`），`npm run dev` 用的是這些真文件；`dev:sample` 用 `tests/fixtures/library_ok` 的範例文件（假資料，`public: false` 的那份會被自動排除）建置到 `worker/sample/generated/`（被 git 忽略），模型是真的 Gemini。
+**`npm run dev:sample`（展示用）：** `library/` 已放入系辦的公開文件（repo 已是 13 份（含運籌所修業要點，系辦 2026-12-03 來信確認為公開文件），線上仍是 12 份，待部署；見 `docs/real-library-checks.md`），`npm run dev` 用的是這些真文件；`dev:sample` 用 `tests/fixtures/library_ok` 的範例文件（假資料，`public: false` 的那份會被自動排除）建置到 `worker/sample/generated/`（被 git 忽略），模型是真的 Gemini。
 - 啟動時會印出 `*** 使用範例文件庫，非系辦文件 ***`。網頁上的畫面沒有另外的警示，卡片下方仍是 `data/contact.json` 的真實系所聯絡方式。
 - Host／Origin 檢查、每分鐘限流（3／8 次）、每日限流（每人 30 次、全站 200 次）都和正式版相同，所以展示與彩排的每一題都會用掉 Gemini 的免費額度與每日計數；本機計數存在 `worker/.wrangler/`，刪掉就重設。
 - 需要 `worker/.dev.vars` 裡的 `GEMINI_API_KEY` 與 `DAILY_COUNTER_SALT`（至少 16 字元），由你自己填。
@@ -169,7 +169,7 @@ stages: [口試前]
 | `version_date` | 是 | 這份文件的版本日期，格式一定要 `YYYY-MM-DD`（例如 `2025-09-01`），必須是真的日期 |
 | `public` | 是 | 只能寫 `true` 或 `false`。`false` 的文件**不會被載入**，也不會給模型讀 |
 | `stages` | 否 | 適用的階段，寫成 `[階段一, 階段二]`。不寫或寫 `[]`，代表所有階段都適用。階段名稱要和網頁的階段選單一致（名稱還沒決定） |
-| `type` | 有 `index.md` 時是 | OKF（Open Knowledge Format v0.3）的類型，例如 `Regulation`、`Procedure` |
+| `type` | 有 `index.md` 時是 | OKF（Open Knowledge Format v0.3）的類型，小寫英文（機器用的 label），例如 `regulation`、`procedure` |
 | `description` | 有 `index.md` 時是 | 一句話的摘要（新寫的，不是原文），只用在 `index.md`，**不送進模型**、不算字數、不做出處比對 |
 
 **OKF 目錄 `library/index.md`：** 文件庫最上層的 `index.md` 是 OKF v0.3 的目錄，不是文件。檔頭只能有 `okf_version`（`"0.3"`）、`title`、`description`、`license`；內文只能是標題、空行或條目 `- [標題](./檔名.md) - 描述`。每份公開文件剛好列一次，標題與描述必須和該文件檔頭的 `title`、`description` 完全相同；不公開的文件不可以列。不一致時建置與本機版啟動都會失敗。其他位置的 `index.md` 與任何 `log.md` 是 OKF 保留檔名，放了會報錯。部署前的 `check:config` 會確認 `library/index.md` 存在。
