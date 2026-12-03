@@ -5,7 +5,7 @@ source: "系辦來信附件（取得日期 2026-11-27；官網本來就能搜尋
 version_date: 2026-04-14
 public: true
 stages: []
-type: Procedure
+type: procedure
 description: "企管系博士班學位考試的申請表格與離校流程。"
 ---
 適用班別：企管系（博士班）

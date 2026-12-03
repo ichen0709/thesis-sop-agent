@@ -5,7 +5,7 @@ source: "系辦來信內文（取得日期 2026-11-27；官網本來就能搜尋
 version_date: 2026-11-27
 public: true
 stages: []
-type: Note
+type: note
 description: "企管系與運籌所仍是兩個班別、流程照舊的說明。"
 ---
 適用班別：企管系與運籌所（兩者皆適用）

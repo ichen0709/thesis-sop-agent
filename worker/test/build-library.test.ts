@@ -523,7 +523,7 @@ describe("OKF（Open Knowledge Format v0.3）：index.md 與 type、description"
       const m = /^- \[[^\]]+\]\(\.\/[^)]+\) - (.+)$/.exec(name);
       if (m) descriptions.push(m[1]!);
     }
-    expect(descriptions).toHaveLength(12);
+    expect(descriptions).toHaveLength(13); // 預期值變更：加入運籌所修業要點（改前：12）
     const outputs = readOutputs(outDir(root));
     const everything = [outputs.library, outputs.data, outputs.manifest].join("\n");
     for (const d of descriptions) expect(everything, d).not.toContain(d);

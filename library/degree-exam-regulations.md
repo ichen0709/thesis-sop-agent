@@ -5,7 +5,7 @@ source: "系辦來信附件（取得日期 2026-11-27；官網本來就能搜尋
 version_date: 2024-01-24
 public: true
 stages: [口試前, 口試後]
-type: Regulation
+type: regulation
 description: "本校博士班、碩士班研究生學位考試辦法。"
 ---
 適用班別：企管系與運籌所（兩者皆適用）

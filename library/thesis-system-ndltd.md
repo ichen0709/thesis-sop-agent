@@ -5,7 +5,7 @@ source: "系辦來信內文（圖書館網頁）（取得日期 2026-11-27；官
 version_date: 2026-11-27
 public: true
 stages: [論文上傳]
-type: Reference
+type: reference
 description: "博碩士論文系統首頁的最新消息與建檔注意事項。"
 ---
 適用班別：企管系與運籌所（兩者皆適用）

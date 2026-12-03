@@ -5,7 +5,7 @@ source: "企管系碩士班學生專區（修業要點）（https://rc010.ndhu.e
 version_date: 2021-06-09
 public: true
 stages: [口試前]
-type: Regulation
+type: regulation
 description: "企管系碩士班學生的修業規定，例如畢業學分與抵免學分。"
 ---
 適用班別：企管系碩士班

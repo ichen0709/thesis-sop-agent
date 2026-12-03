@@ -5,7 +5,7 @@ source: "系辦來信附件（取得日期 2026-11-27；官網本來就能搜尋
 version_date: 2026-11-27
 public: true
 stages: [論文上傳]
-type: Procedure
+type: procedure
 description: "論文建檔與上傳的操作說明。"
 ---
 適用班別：企管系與運籌所（兩者皆適用）

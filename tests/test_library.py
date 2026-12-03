@@ -305,6 +305,7 @@ REAL_LIBRARY_IDS = {
     "ba-phd-final-defense",
     "contact-office-hours",
     "degree-exam-regulations",
+    "gslm-master-study-rules",  # 預期值變更：運籌所修業要點確認公開後搬入（改前 12 個 id）
     "master-final-defense-ba-gslm",
     "program-and-process-note",
     "registrar-leaving-diploma-115-1",
@@ -316,7 +317,7 @@ REAL_LIBRARY_IDS = {
 
 def test_real_library_folder_holds_exactly_the_registered_documents():
     # 預期值變更：真的 library/ 已放入系辦文件（改前：只有 .gitkeep、docs == ()）
-    # 預期值變更（OKF）：多了最上層的 index.md（改前：.gitkeep 加 12 份文件；改後：.gitkeep、index.md 加 12 份文件；仍不准有其他檔案）
+    # 預期值變更（OKF）：多了最上層的 index.md（改前：.gitkeep 加 12 份文件；改後：.gitkeep、index.md 加 REAL_LIBRARY_IDS 的文件（目前 13 份）；仍不准有其他檔案）
     real = Path(__file__).resolve().parents[1] / "library"
     names = sorted(p.name for p in real.rglob("*") if p.is_file())
     assert names == sorted([".gitkeep", "index.md"] + [f"{i}.md" for i in REAL_LIBRARY_IDS])  # 沒有多餘的檔案
@@ -328,7 +329,7 @@ def test_real_library_folder_holds_exactly_the_registered_documents():
 
 # --- OKF（Open Knowledge Format v0.3）：真實文件庫 ---
 
-OKF_TYPES = {"Regulation", "Procedure", "Guideline", "Reference", "Contact", "Note"}
+OKF_TYPES = {"regulation", "procedure", "guideline", "reference", "contact", "note"}
 
 
 def _real_okf_fields() -> dict[str, tuple[str, str]]:
@@ -345,7 +346,7 @@ def _real_okf_fields() -> dict[str, tuple[str, str]]:
 
 def test_real_library_has_okf_index_and_every_document_has_type_and_description():
     real = Path(__file__).resolve().parents[1] / "library"
-    lib = load_library(real, require_index=True)  # index.md 存在而且與 12 份文件一致
+    lib = load_library(real, require_index=True)  # index.md 存在而且與 13 份文件一致
     assert {d.id for d in lib.docs} == REAL_LIBRARY_IDS
     for doc_id, (type_, description) in _real_okf_fields().items():
         assert type_ in OKF_TYPES, doc_id

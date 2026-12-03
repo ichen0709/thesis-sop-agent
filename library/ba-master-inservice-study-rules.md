@@ -5,7 +5,7 @@ source: "企管系碩士在職專班學生專區（修業要點）（https://rc0
 version_date: 2022-06-01
 public: true
 stages: [口試前]
-type: Regulation
+type: regulation
 description: "企管系碩士在職專班學生的修業規定，例如學分與指導教授申請。"
 ---
 適用班別：企管系碩士在職專班
