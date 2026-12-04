@@ -344,6 +344,22 @@ describe("runMeasure（假模型）", () => {
     expect(text).toContain("stopped=true");
   });
 
+  it("設定類錯誤（前提條件不符、找不到模型、請求被拒）也立刻停止；其他拆出來的代號照常繼續", async () => {
+    for (const code of ["api_failed_precondition", "api_not_found", "api_invalid_argument"] as const) {
+      const h = harness(["--yes", "--only", "1,2,3"], [{ kind: "error", code }]);
+      expect(await runMeasure(h.deps)).toBe(0);
+      expect(h.calls.count, code).toBe(1);
+      expect(h.output.join(""), code).toContain(`status=${code}`);
+      expect(h.output.join(""), code).toContain("stopped=true");
+    }
+    for (const code of ["api_error", "api_server_error", "api_network", "api_redirect", "api_response_too_large"] as const) {
+      const h = harness(["--yes", "--only", "1,2,3"], [{ kind: "error", code }]);
+      expect(await runMeasure(h.deps)).toBe(0);
+      expect(h.calls.count, code).toBe(3);
+      expect(h.output.join(""), code).not.toContain("stopped=true");
+    }
+  });
+
   it("驗證失敗的回答仍量長度，狀態是 verify_failed", async () => {
     const bad = answerJson({ citations: [{ doc_id: "general", version_date: "2025-01-01", quote: "這段話文件裡根本沒有出現過喔，是編的" }] });
     const h = harness(["--yes", "--only", "1"], [okOutcome(bad)]);

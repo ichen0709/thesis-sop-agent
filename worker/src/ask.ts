@@ -108,7 +108,7 @@ export async function ask(deps: AskDeps, question: string, stage: string | null)
       return unavailable();
     }
     if (outcome.kind === "failed") {
-      note("api_error");
+      note("api_interaction_failed");
       return unavailable();
     }
     if (outcome.kind === "truncated") {

@@ -439,7 +439,7 @@ log = "logs/app.log"
 
 **紀錄**（`worker/src/applog.ts`）：只記三樣，由注入的函式輸出（Worker 內是 `console.log`）：時間、錯誤代號、失敗的步驟。
 
-- 代號（固定列舉）：`timeout`、`bad_format`、`verify_failed`、`library_empty`、`bad_origin`、`over_budget`、`internal_error`、`term_not_in_document`、`term_not_a_semester`、`api_auth`、`api_rate_limited`、`api_quota_exceeded`、`api_error`、`api_overloaded`（HTTP 503）、`safety_blocked`、`recitation_blocked`、`max_tokens`、`rate_limited`、`access_denied`、`access_unavailable`、`config_missing`、`content_too_long`、`content_has_code`、`content_url_rejected`（Worker 版的回答內容限制，見 `docs/cloudflare-plan.md` 17.12）、`daily_limit_user`、`daily_limit_global`（每日次數上限，見 17.13）。
+- 代號（固定列舉）：`timeout`、`bad_format`、`verify_failed`、`library_empty`、`bad_origin`、`over_budget`、`internal_error`、`term_not_in_document`、`term_not_a_semester`、`api_auth`、`api_rate_limited`、`api_quota_exceeded`、`api_error`（其他 4xx，或看不出代碼的 400）、`api_failed_precondition`、`api_invalid_argument`、`api_not_found`、`api_server_error`、`api_network`、`api_redirect`、`api_response_too_large`、`api_interaction_failed`（原本都記成 `api_error`，2026-12-04 拆開，對照見 `docs/cloudflare-plan.md` 第 5 節）、`api_overloaded`（HTTP 503）、`safety_blocked`、`recitation_blocked`、`max_tokens`、`rate_limited`、`access_denied`、`access_unavailable`、`config_missing`、`content_too_long`、`content_has_code`、`content_url_rejected`（Worker 版的回答內容限制，見 `docs/cloudflare-plan.md` 17.12）、`daily_limit_user`、`daily_limit_global`（每日次數上限，見 17.13）。
 - 步驟：`select_docs`、`call_model`、`parse`、`verify`、`request_check`、`access_check`、`rate_limit`。
 - **不記**：問題、階段、回答、設定值、信箱、IP、`Host`／`Origin` 的值、例外與 Google 的錯誤訊息、金鑰。紀錄函式只接受固定代號。
 

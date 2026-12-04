@@ -674,7 +674,7 @@ describe("失敗時的輸出行：http 與 google_code（維持白名單）", ()
     await h.run("step4", "--yes");
     const lines = h.output.split("\n").filter((l) => l.startsWith("[步驟 4]"));
     expect(lines[0]).toMatch(/id=a1_01 .*outcome=api_overloaded .*http=503 google_code=service_unavailable$/);
-    expect(lines[1]).toMatch(/id=a4_01 .*outcome=api_error .*http=null google_code=null$/);
+    expect(lines[1]).toMatch(/id=a4_01 .*outcome=api_network .*http=null google_code=null$/); // 預期值變更：改前 api_error
     expect(lines[2]).toMatch(/id=b1_01 .*outcome=ok .*http=200 google_code=null$/);
   });
 
@@ -756,7 +756,7 @@ describe("失敗時一定存去識別的錯誤本文（message 保留，去除�
     });
     await h.run("step4", "--yes", "--max", "1");
     const d = detailOf(h);
-    expect(d.meta).toMatchObject({ outcome: "api_error", http: null, google_code: null });
+    expect(d.meta).toMatchObject({ outcome: "api_network", http: null, google_code: null }); // 預期值變更：改前 api_error
     expect(d.response).toBeNull();
     expect(leaks(h.files.get("clean/e2e-detail-a1_01-p1-a1-flash_lite.json")!)).toEqual([]);
   });
@@ -1522,18 +1522,18 @@ describe("規則文字的短雜湊：同一輪出現不同提示詞就拒絕執�
 // ---- api_overloaded（HTTP 503）與舊進度檔裡 503 的 api_error ----
 
 describe("api_overloaded：503 的 outcome；舊進度檔裡 503 的 api_error 仍然認得", () => {
-  it("503 的 outcome 是 api_overloaded；500 與網路例外仍是 api_error", async () => {
+  it("503 的 outcome 是 api_overloaded；500 是 api_server_error、網路例外是 api_network（改前兩者都是 api_error）", async () => {
     const h503 = harness(unavailable);
     await h503.run("step4", "--yes", "--only", "a1_01");
     expect(online(h503)[0]).toMatchObject({ http: 503, outcome: "api_overloaded", final: false, card: "unavailable", log: ["api_overloaded"] });
 
     const h500 = harness(() => json({ error: { code: "api_error" } }, 500));
     await h500.run("step4", "--yes", "--only", "a1_01");
-    expect(online(h500)[0]).toMatchObject({ http: 500, outcome: "api_error", final: false, log: ["api_error"] });
+    expect(online(h500)[0]).toMatchObject({ http: 500, outcome: "api_server_error", final: false, log: ["api_server_error"] }); // 預期值變更：改前 api_error
 
     const hNet = harness(() => { throw new TypeError("fetch failed"); });
     await hNet.run("step4", "--yes", "--only", "a1_01");
-    expect(online(hNet)[0]).toMatchObject({ http: null, outcome: "api_error", final: false });
+    expect(online(hNet)[0]).toMatchObject({ http: null, outcome: "api_network", final: false }); // 預期值變更：改前 api_error
   });
 
   it("api_overloaded 是基礎設施錯誤：不算完成（下次重送）、不進格式與驗證的分母，也不是立即停止的代號", async () => {
@@ -1571,12 +1571,12 @@ describe("api_overloaded：503 的 outcome；舊進度檔裡 503 的 api_error �
     expect(lastRun(h)).toMatchObject({ stop_reason: "consecutive_503" });
   });
 
-  it("503 的 detail 與報告：outcome 與 mapped 都是 api_overloaded；500 仍是 api_error", async () => {
+  it("503 的 detail 與報告：outcome 與 mapped 都是 api_overloaded；500 是 api_server_error（改前 api_error）", async () => {
     const h = harness(unavailable);
     await h.run("step4", "--yes", "--only", "a1_01");
     expect(JSON.parse(h.files.get("clean/e2e-detail-a1_01-p1-a1-flash_lite.json")!).meta).toMatchObject({ outcome: "api_overloaded" });
     const h500 = harness(() => json({ error: { code: "api_error" } }, 500));
     await h500.run("step4", "--yes", "--only", "a1_01");
-    expect(JSON.parse(h500.files.get("clean/e2e-detail-a1_01-p1-a1-flash_lite.json")!).meta).toMatchObject({ outcome: "api_error" });
+    expect(JSON.parse(h500.files.get("clean/e2e-detail-a1_01-p1-a1-flash_lite.json")!).meta).toMatchObject({ outcome: "api_server_error" }); // 預期值變更：改前 api_error
   });
 });

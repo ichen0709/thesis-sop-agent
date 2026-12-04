@@ -73,15 +73,22 @@
 |---|---|---|
 | 400，`error.code` 是 `safety`／`jailbreak`／`prohibited_content`／`blocklist`／`content_blocked` | 範圍外卡 | `safety_blocked`（`call_model`） |
 | 400，`error.code` 是 `recitation`（不算安全過濾） | 查不到卡 | `recitation_blocked`（`call_model`） |
-| 400 其他（`invalid_request`、`parameter_unknown`、`failed_precondition`、沒見過的代碼、本文看不懂）、404、其他 4xx、500、502 與其他 5xx（503 除外） | 無法回答 | `api_error` |
+| 400，`error.code` 是 `failed_precondition` | 無法回答 | `api_failed_precondition`（`call_model`） |
+| 400，`error.code` 是 `invalid_argument`、`invalid_request`、`parameter_unknown` | 無法回答 | `api_invalid_argument`（`call_model`） |
+| 400，`error.code` 不是字串（舊式格式）時改看 `error.status`：`failed_precondition`／`invalid_argument`／`not_found` | 無法回答 | `api_failed_precondition`／`api_invalid_argument`／`api_not_found`（`call_model`）；安全類與 `recitation` 不看 `status` |
+| 400 其他（沒見過的代碼、沒有代碼、代碼不符合樣式、本文看不懂）、404 以外的其他 4xx（402、405、409、413、418…） | 無法回答 | `api_error`（`call_model`） |
+| 404（不看本文） | 無法回答 | `api_not_found`（`call_model`） |
+| 500、501、502 與其他 5xx（503、504 除外） | 無法回答 | `api_server_error`（`call_model`） |
 | 503（服務暫時過載或故障；只看狀態碼，`error.code` 寫什麼都一樣） | 忙線卡：類型仍是 `unavailable`，文字「服務暫時忙線，請稍等一分鐘後再試，或直接洽系辦。」，附聯絡方式 | `api_overloaded`（`call_model`） |
 | 401、403（只有 400 才看安全類代碼） | 無法回答 | `api_auth` |
 | 408、504、我們自己的 60 秒逾時（含讀本文時逾時） | 無法回答 | `timeout` |
 | 429，`rate_limit_exceeded`／`too_many_requests`／看不出來 | 無法回答 | `api_rate_limited` |
 | 429，`quota_exceeded`（每日額度） | 無法回答 | `api_quota_exceeded` |
-| 網路例外、重新導向被擋下、回應本文超過 2 MB 或讀取中斷 | 無法回答 | `api_error` |
+| 網路例外（連不上、DNS、連線被拒）、讀本文時中斷（不是逾時） | 無法回答 | `api_network`（`call_model`） |
+| 3xx 轉址（不跟隨，連本文都不讀） | 無法回答 | `api_redirect`（`call_model`） |
+| 回應本文超過 2 MB | 無法回答 | `api_response_too_large`（`call_model`） |
 | 200 但 `status` 為 `incomplete`（用完 `max_output_tokens`） | 查不到卡 | `max_tokens`（`call_model`） |
-| 200 但 `status` 為 `failed`、`cancelled` 或其他非完成狀態 | 無法回答 | `api_error`（`call_model`） |
+| 200 但 `status` 為 `failed`、`cancelled` 或其他非完成狀態 | 無法回答 | `api_interaction_failed`（`call_model`）；量測工具對同樣情況印 `model_failed` |
 | 200 完成，但沒有文字、本文不是 JSON、結構不對、zod 驗證失敗 | 查不到卡 | `bad_format`（`parse`） |
 | 200，回應裡有非預期的步驟（例如函式呼叫） | 查不到卡 | `bad_format`（`parse`） |
 | 出處驗證沒過 | 查不到卡 | `verify_failed`（`verify`） |
@@ -89,15 +96,32 @@
 | 回答太長、含程式碼區塊、或含不在引用文件內的網址（內容限制） | 查不到卡 | `content_too_long`／`content_has_code`／`content_url_rejected`（`verify`） |
 | 我們自己的每分鐘限制 | 無法回答（文字「提問太頻繁，請等約一分鐘再試」） | `rate_limited`（`rate_limit`） |
 
-- 錯誤本文只用 `error.code`（轉小寫、只取最後一段）在上面的清單裡挑選；`message` 一個字都不讀，也不轉述給學生或寫進紀錄。
+- 錯誤本文只用 `error.code`（`error.code` 不是字串時才看 `error.status`）在上面的清單裡挑選：轉小寫、以 `/`、`.`、`:` 切開取最後一段，必須符合 `^[a-z_]{1,40}$`，否則當作沒有代碼。代碼只拿來查固定的對照表，紀錄的代號一律是程式裡的常數；`message` 一個字都不讀，也不轉述給學生或寫進紀錄。
+- `api_error` 原本涵蓋上表多種情況；2026-12-04 拆成 `api_failed_precondition`、`api_invalid_argument`、`api_not_found`、`api_server_error`、`api_network`、`api_redirect`、`api_response_too_large`、`api_interaction_failed`，現在 `api_error` 只代表「其他 4xx 與看不出代碼的 400」。學生看到的卡片（都是「現在無法回答」）與每日計次（呼叫模型前就扣）都不變。**這個拆分尚未部署**，部署前線上的紀錄仍只有 `api_error`。
+- 量測工具與評測腳本遇到 `api_failed_precondition`、`api_not_found`、`api_invalid_argument` 會立刻停止（每一題都會一樣失敗）；其他拆出來的代號照常繼續。`live-e2e.ts` 的停止規則不變。
 - 「無法回答」、「查不到」、「範圍外」三種卡片都附聯絡方式。
 - 回應解析（`parseInteractionResponse`）在階段 1 完成；HTTP 錯誤的對應、逾時與大小上限在階段 4 完成（見第 14 節）。
 - 紀錄只有時間、錯誤代號、失敗步驟，代號是固定列舉（`worker/src/applog.ts`），不記問題、階段、回答、設定值、例外訊息。
   代號：`timeout`、`bad_format`、`verify_failed`、`library_empty`、`bad_origin`、`over_budget`、`internal_error`、
-  `term_not_in_document`、`term_not_a_semester`、`api_auth`、`api_rate_limited`、`api_quota_exceeded`、`api_error`、`api_overloaded`、
+  `term_not_in_document`、`term_not_a_semester`、`api_auth`、`api_rate_limited`、`api_quota_exceeded`、`api_error`、`api_failed_precondition`、`api_invalid_argument`、`api_not_found`、`api_server_error`、`api_network`、`api_redirect`、`api_response_too_large`、`api_interaction_failed`、`api_overloaded`、
   `safety_blocked`、`recitation_blocked`、`max_tokens`、`rate_limited`、`access_denied`、`access_unavailable`、`config_missing`、
   `content_too_long`、`content_has_code`、`content_url_rejected`、`daily_limit_user`、`daily_limit_global`。
   步驟：`select_docs`、`call_model`、`parse`、`verify`、`request_check`、`access_check`、`rate_limit`。
+
+**部署後怎麼判讀拆開的代號（2026-12-04 整理；標「未確認」的都沒有真實樣本或官方說明佐證）**
+
+| 代號 | 已知的意義 | 建議處置 |
+|---|---|---|
+| `api_failed_precondition` | Gemini API 舊版疑難排解頁的說明是「所在地區無法使用免費層，需要啟用帳單」。**Interactions API 是否相同：未確認。** Worker 從各地資料中心連出，偶發出現時可能和連出地區有關（推測，未確認） | 先看是全部請求都失敗還是偶發；到 AI Studio 確認專案狀態。不自行啟用帳單 |
+| `api_invalid_argument` | 請求格式或參數被拒（欄位、schema、不支援的設定）。**金鑰無效時可能顯示為 `api_invalid_argument` 而不是 `api_auth`**：舊式 Gemini API 對無效金鑰回 400 `INVALID_ARGUMENT`；**Interactions API 是否也這樣：未確認** | 全部請求都失敗：檢查金鑰（Worker secret）、`GEMINI_MODEL`、請求欄位。偶發：可能和特定請求有關，原因未確認 |
+| `api_not_found` | 404：模型名稱或端點版本不存在 | 檢查 `wrangler.jsonc` 的 `GEMINI_MODEL` 與 `gemini-client.ts` 的 `Api-Revision`。通常是全部請求都失敗，不是偶發 |
+| `api_server_error` | Google 端 5xx（503、504 除外） | 暫時性的，稍後再試；Worker 不重試 |
+| `api_network` | Worker 連不到 Google，或讀到一半中斷 | 暫時性的；持續出現就查 Cloudflare 端 |
+| `api_interaction_failed` | 200，但互動狀態不是完成；我們不讀原因 | 原因未確認；持續出現就用本機的 `live-e2e.ts` 重現 |
+| `api_redirect`、`api_response_too_large` | 正常情況不該出現 | 出現就要調查（可能是端點或中間層異常） |
+| `api_error` | 其他 4xx，或 400 但看不出代碼 | 用本機的 `live-e2e.ts` 重現，看 `http` 與 `google_code` |
+
+- 這張表依據的是專案記錄的官方錯誤頁與手寫的錯誤樣本（`worker/test/fixtures/gemini-error.PLACEHOLDER…`）；**還沒有任何真實的 400 錯誤樣本**，對照可能不完整。Interactions API 的 400 實際用字串 `error.code` 還是舊式的 `error.status`：未確認（目前兩種都讀）。
 
 ## 6. 金鑰規則
 

@@ -117,6 +117,41 @@ describe("哨兵金鑰：經過完整的處理函式", () => {
     });
   }
 
+  // api_error 拆分後的新分類：Google 的回應本文（message、code、status、標頭、轉址目標）帶著哨兵時，
+  // 紀錄只有對應的固定代號、學生只看到「現在無法回答」卡，兩者都找不到哨兵。
+  const splitScenarios: [string, Responder, string][] = [
+    ["400 failed_precondition，message 帶著哨兵", () => json({ error: { code: "failed_precondition", message: withKey("fp") } }, 400), "api_failed_precondition"],
+    ["400 invalid_argument，message 帶著哨兵", () => json({ error: { code: "invalid_argument", message: withKey("ia") } }, 400), "api_invalid_argument"],
+    ["400 parameter_unknown，message 帶著哨兵", () => json({ error: { code: "parameter_unknown", message: withKey("pu") } }, 400), "api_invalid_argument"],
+    ["400 舊式格式（數字 code、status FAILED_PRECONDITION），message 帶著哨兵", () => json({ error: { code: 400, status: "FAILED_PRECONDITION", message: withKey("x") } }, 400), "api_failed_precondition"],
+    ["400 舊式格式（status INVALID_ARGUMENT），details 帶著哨兵", () => json({ error: { code: 400, status: "INVALID_ARGUMENT", message: withKey("API key not valid"), details: [{ reason: SENTINEL }] } }, 400), "api_invalid_argument"],
+    ["400 舊式格式（status NOT_FOUND）", () => json({ error: { code: 400, status: "NOT_FOUND", message: withKey("nf") } }, 400), "api_not_found"],
+    ["400 status 本身就是哨兵（不符合代碼樣式 → api_error）", () => json({ error: { code: 400, status: SENTINEL, message: SENTINEL } }, 400), "api_error"],
+    ["400 code 的最後一段是哨兵（不符合代碼樣式 → api_error）", () => json({ error: { code: `errors/${SENTINEL}`, message: SENTINEL } }, 400), "api_error"],
+    ["404，message 帶著哨兵", () => json({ error: { code: "not_found", message: withKey("nf") } }, 404), "api_not_found"],
+    ["413（其他 4xx），message 帶著哨兵", () => json({ error: { code: "payload_too_large", message: withKey("big") } }, 413), "api_error"],
+    ["502，本文就是哨兵", () => new Response(withKey("Bad Gateway"), { status: 502 }), "api_server_error"],
+    ["500，message 帶著哨兵", () => json({ error: { code: "internal", message: withKey("e") } }, 500), "api_server_error"],
+    ["302 轉址，Location 與本文帶著哨兵", () => new Response(withKey("moved"), { status: 302, headers: { location: `https://other.example/?k=${SENTINEL}` } }), "api_redirect"],
+    ["回應超過 2 MB，內容含哨兵", () => new Response(withKey("x".repeat(2 * 1024 * 1024)), { status: 200 }), "api_response_too_large"],
+    ["丟出 TypeError（訊息含哨兵）", () => { throw new TypeError(withKey("fetch failed")); }, "api_network"],
+    ["200 但互動狀態 failed（欄位帶著哨兵）", () => json({ ...successSample(), status: "failed", error: { code: SENTINEL, message: SENTINEL } }), "api_interaction_failed"],
+  ];
+
+  for (const [label, responder, expected] of splitScenarios) {
+    it(`新分類 ${label}：紀錄只有 ${expected}，學生看到「現在無法回答」，兩者都沒有哨兵`, async () => {
+      const r = await collect(responder);
+      expect(r.rec.calls).toHaveLength(1);
+      expect(logRecords(r.logs).map((l) => [l.error, l.step])).toEqual([[expected, "call_model"]]);
+      expect(JSON.parse(r.text).kind).toBe("unavailable");
+      expect(leaks(r.text), "回應本文").toEqual([]);
+      expect(leaks(r.headers), "回應標頭").toEqual([]);
+      expect(leaks(r.logs.join("\n")), "紀錄").toEqual([]);
+      expect(r.consoleCalls).toEqual([]);
+      for (const line of logRecords(r.logs)) expect(Object.keys(line).sort()).toEqual(["error", "step", "time"]);
+    });
+  }
+
   it("成功的流程：答案卡裡沒有哨兵（模型回的文字也不含），而且 Google 的訊息文字不會轉述給學生", async () => {
     const answer = { ...GOOD_ANSWER };
     const r = await collect(() => json({ ...successSample(), steps: [{ type: "model_output", content: [{ type: "text", text: JSON.stringify(answer) }] }] }));

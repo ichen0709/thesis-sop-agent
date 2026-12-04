@@ -261,7 +261,7 @@ describe("步驟 1：驗證金鑰與網路（不生成）", () => {
     expect(await h.run("step1")).toBe(0);
     expect(h.calls.map((c) => c.url)).toEqual([`${GOOGLE}/models/gemini-3.5-flash-lite`, `${GOOGLE}/models?pageSize=1`]);
     expect(h.calls.every((c) => c.init.method === "GET")).toBe(true);
-    expect(h.output).toContain("[步驟 1] result=not_found http=404 mapped=api_error google_code=not_found");
+    expect(h.output).toContain("[步驟 1] result=not_found http=404 mapped=api_not_found google_code=not_found"); // 預期值變更：改前 mapped=api_error
     expect(h.output).toContain("[步驟 1 備援] result=ok http=200 models_returned=1");
   });
 
@@ -272,13 +272,14 @@ describe("步驟 1：驗證金鑰與網路（不生成）", () => {
     expect(h.output).toContain("[步驟 1 備援] result=failed");
   });
 
+  // 預期值變更：「金鑰無效 400」改前 mapped=api_error、改後 api_invalid_argument（舊式格式讀 error.status）；「500」改前 api_error、改後 api_server_error
   const failures: [string, Responder, string][] = [
-    ["金鑰無效 400", () => json({ error: { code: 400, status: "INVALID_ARGUMENT", message: "API key not valid" } }, 400), "http=400 mapped=api_error google_code=400 google_status=invalid_argument"],
+    ["金鑰無效 400", () => json({ error: { code: 400, status: "INVALID_ARGUMENT", message: "API key not valid" } }, 400), "http=400 mapped=api_invalid_argument google_code=400 google_status=invalid_argument"],
     ["金鑰無效 403", () => json({ error: { code: "permission_denied", message: "x" } }, 403), "http=403 mapped=api_auth google_code=permission_denied"],
     ["401", () => json({ error: { code: "unauthenticated" } }, 401), "http=401 mapped=api_auth google_code=unauthenticated"],
     ["429 速率", () => json({ error: { code: "rate_limit_exceeded" } }, 429), "http=429 mapped=api_rate_limited google_code=rate_limit_exceeded"],
     ["429 每日額度", () => json({ error: { code: "quota_exceeded" } }, 429), "http=429 mapped=api_quota_exceeded google_code=quota_exceeded"],
-    ["500", () => new Response("Internal", { status: 500 }), "http=500 mapped=api_error google_code=null"],
+    ["500", () => new Response("Internal", { status: 500 }), "http=500 mapped=api_server_error google_code=null"],
     ["503", () => json({ error: { code: "service_unavailable", message: "x" } }, 503), "http=503 mapped=api_overloaded google_code=service_unavailable"],
     ["網路被擋", () => { throw new TypeError("fetch failed"); }, "network=network_error"],
     ["逾時", () => { const e = new Error("t"); e.name = "TimeoutError"; throw e; }, "network=timeout"],
@@ -357,7 +358,7 @@ describe("步驟 2：countTokens（假文件庫，不生成）", () => {
     const h = harness(() => json({ error: { code: "invalid_request", message: "x" } }, 400));
     expect(await h.run("step2")).toBe(1);
     expect(h.calls).toHaveLength(1);
-    expect(h.output).toContain("[步驟 2] case=0 result=failed http=400 mapped=api_error google_code=invalid_request");
+    expect(h.output).toContain("[步驟 2] case=0 result=failed http=400 mapped=api_invalid_argument google_code=invalid_request"); // 預期值變更：改前 mapped=api_error
   });
 
   it("回應沒有 totalTokens → 當作失敗並停止", async () => {
@@ -450,7 +451,7 @@ describe("步驟 3：最小真實呼叫", () => {
     expect(await h.run("step3")).toBe(1);
     expect([...h.writes.keys()].sort()).toEqual(["clean/step3-error.json", "raw/step3-request.json", "raw/step3-response.json"]);
     expect(h.output).toContain("[樣本] saved_clean=true kind=error http=400");
-    expect(h.output).toContain("[步驟 3] result=failed code=api_error");
+    expect(h.output).toContain("[步驟 3] result=failed code=api_invalid_argument"); // 預期值變更：改前 code=api_error
     const clean = JSON.parse(h.writes.get("clean/step3-error.json")!);
     expect(clean.error.code).toBe("invalid_request");
     expect(clean.error.message).toMatch(/^<string:\d+>$/);
@@ -466,11 +467,11 @@ describe("步驟 3：最小真實呼叫", () => {
     expect(h.output).toContain("saved_clean=false reason=body_not_json http=502");
   });
 
-  it("網路例外：不寫樣本檔，印 timeout 或 api_error 代號，沒有例外訊息", async () => {
+  it("網路例外：不寫樣本檔，印 api_network 代號（改前 api_error），沒有例外訊息", async () => {
     const h = harness(() => { throw new TypeError(`fetch failed ${KEY}`); }, { yes: true });
     expect(await h.run("step3")).toBe(1);
     expect(h.output).toContain("reason=no_response");
-    expect(h.output).toContain("code=api_error");
+    expect(h.output).toContain("code=api_network");
     expect(leaks(h.output)).toEqual([]);
   });
 

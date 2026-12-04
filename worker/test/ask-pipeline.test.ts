@@ -27,7 +27,7 @@ async function run(outcome: ModelOutcome | null, question = "口試申請表要�
 const codes = (r: { logs: { error: string; step: string }[] }) => r.logs.map((l) => [l.error, l.step]);
 
 describe("模型呼叫失敗（Google 的錯誤已經被轉成固定代號）", () => {
-  const unavailableCodes: ModelFailureCode[] = ["timeout", "api_auth", "api_rate_limited", "api_quota_exceeded", "api_error"];
+  const unavailableCodes: ModelFailureCode[] = ["timeout", "api_auth", "api_rate_limited", "api_quota_exceeded", "api_error", "api_failed_precondition", "api_invalid_argument", "api_not_found", "api_server_error", "api_network", "api_redirect", "api_response_too_large", "api_interaction_failed"];
   for (const code of unavailableCodes) {
     it(`${code} → 無法回答卡，附聯絡方式，記 ${code}`, async () => {
       const r = await run({ kind: "error", code });
@@ -47,7 +47,7 @@ describe("模型呼叫失敗（Google 的錯誤已經被轉成固定代號）", 
   });
 
   it("其他的 unavailable 失敗碼，卡片文字仍是「現在無法回答」，不是忙線卡", async () => {
-    for (const code of ["timeout", "api_auth", "api_rate_limited", "api_quota_exceeded", "api_error"] as ModelFailureCode[]) {
+    for (const code of ["timeout", "api_auth", "api_rate_limited", "api_quota_exceeded", "api_error", "api_failed_precondition", "api_invalid_argument", "api_not_found", "api_server_error", "api_network", "api_redirect", "api_response_too_large", "api_interaction_failed"] as ModelFailureCode[]) {
       const r = await run({ kind: "error", code });
       expect(r.card.message, code).toBe("現在無法回答，請稍後再試，或直接洽系辦。");
     }
@@ -59,10 +59,10 @@ describe("模型呼叫失敗（Google 的錯誤已經被轉成固定代號）", 
     expect(codes(r)).toEqual([["safety_blocked", "call_model"]]);
   });
 
-  it("failed（狀態不是完成也不是截斷）→ 無法回答卡，記 api_error", async () => {
+  it("failed（狀態不是完成也不是截斷）→ 無法回答卡，記 api_interaction_failed", async () => {
     const r = await run({ kind: "failed" });
     expect(r.card.kind).toBe("unavailable");
-    expect(codes(r)).toEqual([["api_error", "call_model"]]);
+    expect(codes(r)).toEqual([["api_interaction_failed", "call_model"]]); // 預期值變更：改前 api_error
   });
 });
 

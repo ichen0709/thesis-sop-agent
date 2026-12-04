@@ -63,11 +63,23 @@ export const BASELINE_PROMPT_TAG = "pb3135f60";
 export const THRESHOLDS = { schema_pct: 99, verify_pct: 90, incomplete: 0 } as const;
 
 /** 這些錯誤代號代表「不是題目本身的問題」：不算完成，下次會重跑。 */
-const INFRA_CODES = new Set(["api_rate_limited", "api_quota_exceeded", "api_auth", "timeout", "api_error", "api_overloaded"]); // 舊進度檔裡 503 的 outcome 是 api_error，所以兩個都要認得
+// 原本的 api_error 拆成更細的代號（api_failed_precondition 到 api_interaction_failed）；這些代號在兩個集合裡的處理和原本的 api_error 完全相同，
+// 行為不變（不新增停止代號，進度檔的 STOP_REASONS 不變）。api_error 仍保留：舊進度檔裡有它，現在也代表「其他 4xx」。
+const SPLIT_API_ERROR_CODES = [
+  "api_failed_precondition",
+  "api_invalid_argument",
+  "api_not_found",
+  "api_server_error",
+  "api_network",
+  "api_redirect",
+  "api_response_too_large",
+  "api_interaction_failed",
+] as const;
+const INFRA_CODES = new Set(["api_rate_limited", "api_quota_exceeded", "api_auth", "timeout", "api_error", "api_overloaded", ...SPLIT_API_ERROR_CODES]); // 舊進度檔裡 503 的 outcome 是 api_error，所以兩個都要認得
 /** 立刻停止的代號。 */
 const STOP_CODES = new Set(["api_rate_limited", "api_quota_exceeded", "api_auth"]);
 /** 算「網路類」的代號（連續 3 次就停止）。HTTP 503 另外計算（連續 3 次也停止）。 */
-const NETWORK_CODES = new Set(["timeout", "api_error"]);
+const NETWORK_CODES = new Set(["timeout", "api_error", ...SPLIT_API_ERROR_CODES]);
 
 /** Google 錯誤本文的 error.code：轉小寫、只取最後一段，而且只收 ^[a-z_]+$；其他一律回 null（不記錄原始文字）。 */
 export function googleCodeOf(text: string): string | null {

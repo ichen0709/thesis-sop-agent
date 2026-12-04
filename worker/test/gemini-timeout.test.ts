@@ -113,12 +113,12 @@ describe("回應本文的大小上限（2 MB，串流讀取）", () => {
     expect((await model(rec).call(REQUEST)).kind).toBe("ok");
   });
 
-  it("多一個位元組 → 視為 api_error", async () => {
+  it("多一個位元組 → 視為 api_response_too_large", async () => {
     const rec = new RecordingSend(() => new Response(bigJson(MAX_RESPONSE_BYTES + 1), { status: 200 }));
-    expect(await model(rec).call(REQUEST)).toEqual({ kind: "error", code: "api_error" });
+    expect(await model(rec).call(REQUEST)).toEqual({ kind: "error", code: "api_response_too_large" }); // 預期值變更：改前 api_error
   });
 
-  it("宣告的 Content-Length 超過上限 → 連本文都不讀（直接取消），直接 api_error", async () => {
+  it("宣告的 Content-Length 超過上限 → 連本文都不讀（直接取消），直接 api_response_too_large", async () => {
     let cancelled = false;
     let pulls = 0;
     const stream = new ReadableStream<Uint8Array>({
@@ -132,7 +132,7 @@ describe("回應本文的大小上限（2 MB，串流讀取）", () => {
     });
     const response = new Response(stream, { status: 200, headers: { "content-length": String(MAX_RESPONSE_BYTES + 1) } });
     const rec = new RecordingSend(() => response);
-    expect(await model(rec).call(REQUEST)).toEqual({ kind: "error", code: "api_error" });
+    expect(await model(rec).call(REQUEST)).toEqual({ kind: "error", code: "api_response_too_large" }); // 預期值變更：改前 api_error
     expect(cancelled).toBe(true);
     expect(pulls).toBeLessThanOrEqual(1); // 只有建立串流時的預先填入，我們沒有讀任何資料
   });
@@ -150,7 +150,7 @@ describe("回應本文的大小上限（2 MB，串流讀取）", () => {
       },
     });
     const rec = new RecordingSend(() => new Response(stream, { status: 200, headers: { "content-length": "10" } }));
-    expect(await model(rec, { maxResponseBytes: 1_000_000 }).call(REQUEST)).toEqual({ kind: "error", code: "api_error" });
+    expect(await model(rec, { maxResponseBytes: 1_000_000 }).call(REQUEST)).toEqual({ kind: "error", code: "api_response_too_large" }); // 預期值變更：改前 api_error
     expect(cancelled).toBe(true);
     expect(sent).toBeLessThan(2_000_000);
   });
@@ -159,7 +159,7 @@ describe("回應本文的大小上限（2 MB，串流讀取）", () => {
     const chunks = Array.from({ length: 50 }, () => new TextEncoder().encode("x".repeat(1000)));
     const stream = new ReadableStream<Uint8Array>({ start(c) { chunks.forEach((x) => c.enqueue(x)); c.close(); } });
     const rec = new RecordingSend(() => new Response(stream, { status: 200 }));
-    expect(await model(rec, { maxResponseBytes: 40_000 }).call(REQUEST)).toEqual({ kind: "error", code: "api_error" });
+    expect(await model(rec, { maxResponseBytes: 40_000 }).call(REQUEST)).toEqual({ kind: "error", code: "api_response_too_large" }); // 預期值變更：改前 api_error
   });
 
   it("錯誤回應的本文太大：讀不完就只依狀態碼分類（429 → api_rate_limited）", async () => {
@@ -167,9 +167,9 @@ describe("回應本文的大小上限（2 MB，串流讀取）", () => {
     expect(await model(rec, { maxResponseBytes: 1000 }).call(REQUEST)).toEqual({ kind: "error", code: "api_rate_limited" });
   });
 
-  it("本文串流中途出錯 → api_error，不丟例外", async () => {
+  it("本文串流中途出錯 → api_network，不丟例外", async () => {
     const stream = new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new TextEncoder().encode("{")); c.error(new Error("中途斷線")); } });
     const rec = new RecordingSend(() => new Response(stream, { status: 200 }));
-    expect(await model(rec).call(REQUEST)).toEqual({ kind: "error", code: "api_error" });
+    expect(await model(rec).call(REQUEST)).toEqual({ kind: "error", code: "api_network" }); // 預期值變更：改前 api_error
   });
 });

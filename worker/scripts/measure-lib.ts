@@ -303,7 +303,8 @@ export interface MeasureDeps {
 
 export type ExitCode = 0 | 1 | 2;
 
-const STOP_CODES = new Set(["api_auth", "api_rate_limited", "api_quota_exceeded"]);
+/** 立刻停止的代號：金鑰、額度，以及「每一題都會一樣失敗」的設定類錯誤（前提條件不符、找不到模型、請求被拒）。 */
+const STOP_CODES = new Set(["api_auth", "api_rate_limited", "api_quota_exceeded", "api_failed_precondition", "api_not_found", "api_invalid_argument"]);
 
 export async function runMeasure(deps: MeasureDeps): Promise<ExitCode> {
   const { out } = deps;

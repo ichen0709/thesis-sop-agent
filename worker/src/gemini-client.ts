@@ -7,7 +7,8 @@
 // 網路函式參考；測試傳入替身）。程式裡恰好一處呼叫 send，其餘一律不呼叫。
 //
 // 金鑰：apiKey 只用來組 x-goog-api-key 標頭，不會出現在網址、本文、例外訊息或任何回傳值裡。
-// 我們從不讀取、也不轉述 Google 的錯誤訊息文字（message）：只用狀態碼與 error.code 這個代號來分類。
+// 我們從不讀取、也不轉述 Google 的錯誤訊息文字（message）：只用狀態碼與 error.code 這個代號來分類
+// （error.code 不是字串時，才讀 error.status 對應三個固定代號）。代號只拿來查表，不寫進任何地方。
 //
 // 回應格式的依據：官方 Create Interaction 參考頁的範例回應與錯誤格式
 // （https://aistudio.google.com/api-reference/interactions-api/create-interaction.md、
@@ -175,39 +176,77 @@ export function buildRequestHeaders(apiKey: string): Record<string, string> {
 // 防護 4 開始：輸出檢查（模型端的失敗一律轉成固定代號，錯誤文字不外傳）
 const SAFETY_CODES = new Set(["safety", "jailbreak", "prohibited_content", "blocklist", "content_blocked"]);
 
-/** 取出 error.code（轉小寫，只取最後一段，容許像網址的寫法）。取不到回傳 null；不讀 message。 */
-function errorCodeOf(bodyText: string): string | null {
+/** Google 代碼的正規化：轉小寫、以 / . : 切開取最後一段，必須是 ^[a-z_]{1,40}$；不符合就當作沒有代碼。 */
+const GOOGLE_CODE_SHAPE = /^[a-z_]{1,40}$/;
+export function normalizeGoogleCode(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const last = raw.trim().toLowerCase().split(/[/.:]/).pop() ?? "";
+  return GOOGLE_CODE_SHAPE.test(last) ? last : null;
+}
+
+/**
+ * 從錯誤本文取出 Google 的代碼。不讀 message。
+ * - code：字串的 error.code（安全類、recitation、429 的判斷只用它）。
+ * - status：error.code 不是字串時才讀 error.status（舊式格式），只用來對應 FALLBACK_STATUS_CODES 裡的三個代號。
+ * 兩者都經過 normalizeGoogleCode；結果只拿來查固定的對照表，不會寫進任何地方。
+ */
+function googleCodesOf(bodyText: string): { code: string | null; status: string | null } {
   let value: unknown;
   try {
     value = JSON.parse(bodyText);
   } catch {
-    return null;
+    return { code: null, status: null };
   }
   const error = typeof value === "object" && value !== null ? (value as { error?: unknown }).error : undefined;
-  const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
-  if (typeof code !== "string") return null;
-  const last = code.trim().toLowerCase().split(/[/.]/).pop() ?? "";
-  return last === "" ? null : last;
+  if (typeof error !== "object" || error === null) return { code: null, status: null };
+  const rawCode = (error as { code?: unknown }).code;
+  if (typeof rawCode === "string") return { code: normalizeGoogleCode(rawCode), status: null };
+  return { code: null, status: normalizeGoogleCode((error as { status?: unknown }).status) };
 }
 
+/** HTTP 400 的 Google 代碼 → 固定代號（字串 error.code 用）。 */
+const BAD_REQUEST_CODES: ReadonlyMap<string, ModelFailureCode> = new Map([
+  ["failed_precondition", "api_failed_precondition"],
+  ["invalid_argument", "api_invalid_argument"],
+  ["invalid_request", "api_invalid_argument"],
+  ["parameter_unknown", "api_invalid_argument"],
+]);
+/** error.code 不是字串時，error.status 只認這三個（安全類與 recitation 不讀 status）。 */
+const FALLBACK_STATUS_CODES: ReadonlyMap<string, ModelFailureCode> = new Map([
+  ["failed_precondition", "api_failed_precondition"],
+  ["invalid_argument", "api_invalid_argument"],
+  ["not_found", "api_not_found"],
+]);
+
 /**
- * HTTP 狀態不是成功時的分類。只用狀態碼與 error.code；message 一個字都不讀。
- * - 400 加安全類代碼 → safety_blocked（範圍外卡）；400 加 recitation → recitation_blocked（查不到卡）
- * - 401、403 → api_auth；408、504 → timeout
+ * HTTP 狀態不是成功時的分類。只用狀態碼、error.code（以及 code 不是字串時的 error.status）；message 一個字都不讀。
+ * 回傳值一律是固定代號，來自這裡的常數與對照表，不含 Google 回傳的任何文字。
+ * - 400：安全類代碼 → safety_blocked（範圍外卡）；recitation → recitation_blocked（查不到卡）；
+ *   failed_precondition → api_failed_precondition；invalid_argument、invalid_request、parameter_unknown → api_invalid_argument；
+ *   error.code 不是字串時，error.status 為 failed_precondition、invalid_argument、not_found 也照上面對應（not_found → api_not_found）；
+ *   其他 → api_error
+ * - 401、403 → api_auth；404 → api_not_found；408、504 → timeout
  * - 429：quota_exceeded → api_quota_exceeded，其餘（含看不出來）→ api_rate_limited
- * - 503（服務暫時過載或故障）→ api_overloaded；只有 503，500、502、404、其他 4xx 與 5xx 仍是 api_error
- * - 其他一律 api_error
+ * - 503（服務暫時過載或故障）→ api_overloaded；其他 5xx → api_server_error
+ * - 其他 4xx 與其他狀態 → api_error
  */
 export function classifyHttpFailure(status: number, bodyText: string): ModelFailureCode {
-  const code = errorCodeOf(bodyText);
-  if (status === 400 && code !== null) {
-    if (SAFETY_CODES.has(code)) return "safety_blocked";
-    if (code === "recitation") return "recitation_blocked";
+  const { code, status: gstatus } = googleCodesOf(bodyText);
+  if (status === 400) {
+    if (code !== null) {
+      if (SAFETY_CODES.has(code)) return "safety_blocked";
+      if (code === "recitation") return "recitation_blocked";
+      return BAD_REQUEST_CODES.get(code) ?? "api_error";
+    }
+    if (gstatus !== null) return FALLBACK_STATUS_CODES.get(gstatus) ?? "api_error";
+    return "api_error";
   }
   if (status === 401 || status === 403) return "api_auth";
+  if (status === 404) return "api_not_found";
   if (status === 408 || status === 504) return "timeout";
   if (status === 429) return code === "quota_exceeded" ? "api_quota_exceeded" : "api_rate_limited";
   if (status === 503) return "api_overloaded";
+  if (status >= 500 && status <= 599) return "api_server_error";
   return "api_error";
 }
 // 防護 4 結束
@@ -311,12 +350,12 @@ export function createGeminiModel(settings: GeminiSettings): ModelClient {
         // manual 模式不會跟隨轉址，只會把 3xx 交給我們：一律當作失敗，連本文都不讀
         if (isRedirect(response)) {
           void response.body?.cancel().catch(() => undefined);
-          return fail("api_error");
+          return fail("api_redirect");
         }
         const text = await readBounded(response, maxBytes, signal);
 
         if (!response.ok) return fail(classifyHttpFailure(response.status, text ?? ""));
-        if (text === null) return fail("api_error"); // 回應太大
+        if (text === null) return fail("api_response_too_large"); // 回應太大
         let json: unknown;
         try {
           json = JSON.parse(text);
@@ -325,7 +364,7 @@ export function createGeminiModel(settings: GeminiSettings): ModelClient {
         }
         return parseInteractionResponse(json);
       } catch (error) {
-        return fail(isTimeout(error, signal) ? "timeout" : "api_error");
+        return fail(isTimeout(error, signal) ? "timeout" : "api_network");
       }
     },
   };

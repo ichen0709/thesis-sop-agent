@@ -15,7 +15,7 @@ export type ModelResult =
   | { kind: "truncated"; usage: ModelUsage }
   /** 完成了但沒有任何文字。上層走「查不到卡」，紀錄 bad_format。 */
   | { kind: "empty"; usage: ModelUsage }
-  /** 供應商回報失敗，或狀態不是預期的完成／截斷。上層走「無法回答」，紀錄 api_error。 */
+  /** 供應商回報失敗，或狀態不是預期的完成／截斷。上層走「無法回答」，紀錄 api_interaction_failed。 */
   | { kind: "failed" }
   /** 回應裡有非預期的步驟（例如函式呼叫）。我們從不開啟工具，所以一律當作格式錯誤。 */
   | { kind: "unexpected_step" }
@@ -28,7 +28,24 @@ export type ModelFailureCode =
   | "api_auth"
   | "api_rate_limited"
   | "api_quota_exceeded"
+  /** 其他 4xx，或 400 但看不出代碼（不認得、沒有、格式不對）。 */
   | "api_error"
+  /** HTTP 400，Google 代碼 failed_precondition。 */
+  | "api_failed_precondition"
+  /** HTTP 400，Google 代碼 invalid_argument、invalid_request、parameter_unknown。 */
+  | "api_invalid_argument"
+  /** HTTP 404。 */
+  | "api_not_found"
+  /** HTTP 5xx（503、504 除外）。 */
+  | "api_server_error"
+  /** 送出或讀取時丟出例外（連不上、DNS、連線中斷），而且不是逾時。 */
+  | "api_network"
+  /** 收到 3xx 轉址（不跟隨）。 */
+  | "api_redirect"
+  /** 回應本文超過上限（2 MB）。 */
+  | "api_response_too_large"
+  /** 收到 200，但互動狀態不是完成也不是截斷（只由 ask.ts 依 kind: "failed" 記錄）。 */
+  | "api_interaction_failed"
   /** HTTP 503：服務暫時過載或故障。卡片文字區分為「暫時忙線」，紀錄有獨立的代號，好累積真實的比例。 */
   | "api_overloaded"
   | "safety_blocked"

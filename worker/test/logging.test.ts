@@ -65,7 +65,7 @@ describe("紀錄隱私", () => {
     await run({}, ask(q), makeEnv({ USER_LIMITER: limiter([false]) }));
     await run({}, ask(q), makeEnv({ GLOBAL_LIMITER: limiter(["throw"]) }));
     // 模型
-    for (const code of ["timeout", "api_auth", "api_rate_limited", "api_quota_exceeded", "api_error", "api_overloaded", "safety_blocked"] as const) {
+    for (const code of ["timeout", "api_auth", "api_rate_limited", "api_quota_exceeded", "api_error", "api_failed_precondition", "api_invalid_argument", "api_not_found", "api_server_error", "api_network", "api_redirect", "api_response_too_large", "api_overloaded", "safety_blocked"] as const) {
       await run({ model: new RecordingModel({ kind: "error", code }) }, ask(q));
     }
     await run({ model: new RecordingModel({ kind: "failed" }) }, ask(q));
@@ -116,7 +116,7 @@ describe("紀錄隱私", () => {
     const seen = new Set(logs.map((l) => JSON.parse(l).error));
     for (const code of [
       "bad_origin", "rate_limited", "internal_error", "timeout", "api_auth", "api_rate_limited", "api_quota_exceeded",
-      "api_error", "api_overloaded", "safety_blocked", "bad_format", "verify_failed", "config_missing", "library_empty", "term_not_a_semester",
+      "api_error", "api_failed_precondition", "api_invalid_argument", "api_not_found", "api_server_error", "api_network", "api_redirect", "api_response_too_large", "api_interaction_failed", "api_overloaded", "safety_blocked", "bad_format", "verify_failed", "config_missing", "library_empty", "term_not_a_semester",
     ]) {
       expect(seen.has(code), code).toBe(true);
     }

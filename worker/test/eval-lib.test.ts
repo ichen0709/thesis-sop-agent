@@ -345,6 +345,20 @@ describe("Gemini 路徑（假模型；不送任何請求）", () => {
     expect(busy.calls()).toBe(2);
   });
 
+  it("設定類錯誤（前提條件不符、找不到模型、請求被拒）也立刻停止；其他拆出來的代號照常繼續", async () => {
+    for (const c of ["api_failed_precondition", "api_not_found", "api_invalid_argument"] as const) {
+      const t = deps(["--limit", "3", "--repeat", "1", "--yes"], { kind: "error", code: c });
+      await runGeminiEval(t.d);
+      expect(t.calls(), c).toBe(1);
+      expect(t.lines.some((l) => l === `[失敗] reason=${c} stopped=true`), c).toBe(true);
+    }
+    for (const c of ["api_error", "api_server_error", "api_network", "api_redirect", "api_response_too_large"] as const) {
+      const t = deps(["--limit", "3", "--repeat", "1", "--yes"], { kind: "error", code: c });
+      await runGeminiEval(t.d);
+      expect(t.calls(), c).toBe(3);
+    }
+  });
+
   it("沒有金鑰、模型不是部署中的那個：不呼叫", async () => {
     const noKey = deps(["--yes"], okText, {});
     expect(await runGeminiEval(noKey.d)).toBe(1);

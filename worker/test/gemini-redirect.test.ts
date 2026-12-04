@@ -46,10 +46,10 @@ describe("請求的 redirect 選項", () => {
 
 describe("收到 3xx 就當作失敗", () => {
   for (const status of [301, 302, 303, 307, 308]) {
-    it(`${status} → api_error，send 只被呼叫一次（沒有跟著轉址、沒有重試），哨兵金鑰沒有外洩`, async () => {
+    it(`${status} → api_redirect，send 只被呼叫一次（沒有跟著轉址、沒有重試），哨兵金鑰沒有外洩`, async () => {
       const rec = new RecordingSend(() => redirectResponse(status));
       const outcome = await model(rec).call(REQUEST);
-      expect(outcome).toEqual({ kind: "error", code: "api_error" });
+      expect(outcome).toEqual({ kind: "error", code: "api_redirect" }); // 預期值變更：改前 api_error
       expect(rec.calls).toHaveLength(1);
       expect(JSON.stringify(outcome)).not.toContain(SENTINEL);
       expect(JSON.stringify(outcome)).not.toContain("other.example");
@@ -74,23 +74,23 @@ describe("收到 3xx 就當作失敗", () => {
     const rec = new RecordingSend(() => new Response(body, { status: 302, headers: { location: "https://other.example/" } }));
     const outcome = await model(rec).call(REQUEST);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(outcome).toEqual({ kind: "error", code: "api_error" });
+    expect(outcome).toEqual({ kind: "error", code: "api_redirect" }); // 預期值變更：改前 api_error
     expect(cancelled).toBe(true);
     expect(pulled).toBe(false);
   });
 
-  it("opaqueredirect（瀏覽器式的轉址回應，狀態碼是 0）→ api_error", async () => {
+  it("opaqueredirect（瀏覽器式的轉址回應，狀態碼是 0）→ api_redirect", async () => {
     const opaque = { status: 0, ok: false, type: "opaqueredirect", headers: new Headers(), body: null } as unknown as Response;
     const rec = new RecordingSend(() => opaque);
-    expect(await model(rec).call(REQUEST)).toEqual({ kind: "error", code: "api_error" });
+    expect(await model(rec).call(REQUEST)).toEqual({ kind: "error", code: "api_redirect" }); // 預期值變更：改前 api_error
     expect(rec.calls).toHaveLength(1);
   });
 
-  it("一般的失敗分類不受影響：429、503、400 仍然是原本的代號", async () => {
+  it("一般的失敗分類不受轉址判斷影響：429、503、500 各自的代號", async () => {
     const run = async (status: number) => model(new RecordingSend(() => json({ error: { code: "x" } }, status))).call(REQUEST);
     expect(await run(429)).toEqual({ kind: "error", code: "api_rate_limited" });
     expect(await run(503)).toEqual({ kind: "error", code: "api_overloaded" });
-    expect(await run(500)).toEqual({ kind: "error", code: "api_error" });
+    expect(await run(500)).toEqual({ kind: "error", code: "api_server_error" }); // 預期值變更：改前 api_error
   });
 
   it("成功回應照常處理", async () => {
@@ -101,7 +101,7 @@ describe("收到 3xx 就當作失敗", () => {
 
 // 實測腳本（Node）把正式客戶端傳來的 init 原樣交給 Node 的 fetch：這裡用本機的 HTTP 伺服器確認真實 fetch 的行為。
 // 網址換成本機伺服器（只在測試的 send 裡換），不連任何外部服務。
-describe("在 Node 的真實 fetch 下（實測腳本的路徑）：manual 與原本的 error 結果等價", () => {
+describe("在 Node 的真實 fetch 下（實測腳本的路徑）：manual 與原本的 error 對學生的結果等價（紀錄代號不同）", () => {
   async function withServer<T>(run: (base: string, seen: string[]) => Promise<T>): Promise<T> {
     const { createServer } = await import("node:http");
     const seen: string[] = [];
@@ -124,7 +124,7 @@ describe("在 Node 的真實 fetch 下（實測腳本的路徑）：manual 與�
     }
   }
 
-  it("Node 的 fetch 在 manual 下把 302 當一般回應交回（不跟隨），正式客戶端把它當 api_error；伺服器只看到一個請求", async () => {
+  it("Node 的 fetch 在 manual 下把 302 當一般回應交回（不跟隨），正式客戶端把它當 api_redirect；伺服器只看到一個請求", async () => {
     await withServer(async (base, seen) => {
       const received: string[] = [];
       const send = async (_url: string, init: Parameters<typeof fetch>[1]) => {
@@ -133,17 +133,19 @@ describe("在 Node 的真實 fetch 下（實測腳本的路徑）：manual 與�
         return response;
       };
       const outcome = await model({ send } as never).call(REQUEST);
-      expect(outcome).toEqual({ kind: "error", code: "api_error" });
+      expect(outcome).toEqual({ kind: "error", code: "api_redirect" }); // 預期值變更：改前 api_error
       expect(received).toEqual(["302 basic"]);
       expect(seen).toEqual(["/a key=sent"]); // 沒有跟到 /b
     });
   });
 
-  it('原本的 redirect: "error" 在 Node 也是失敗（丟例外 → api_error），所以兩種寫法對學生與紀錄的結果相同', async () => {
+  // 說法變更：改前「兩種寫法對學生與紀錄的結果相同」（都是 api_error）；改後學生看到的相同（都是失敗 → 無法回答），
+  // 紀錄代號不同：manual 是 api_redirect，error 模式丟例外是 api_network。正式 Worker 只用 manual。
+  it('原本的 redirect: "error" 在 Node 也是失敗（丟例外 → api_network）；與 manual 對學生的結果相同，紀錄代號不同', async () => {
     await withServer(async (base, seen) => {
       const send = async (_url: string, init: Parameters<typeof fetch>[1]) => fetch(`${base}/a`, { ...init, redirect: "error" });
       const outcome = await model({ send } as never).call(REQUEST);
-      expect(outcome).toEqual({ kind: "error", code: "api_error" });
+      expect(outcome).toEqual({ kind: "error", code: "api_network" }); // 預期值變更：改前 api_error
       expect(seen).toEqual(["/a key=sent"]);
     });
   });

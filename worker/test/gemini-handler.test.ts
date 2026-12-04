@@ -53,7 +53,7 @@ describe("錯誤對應表：Google 的回應 → 學生畫面 → 紀錄代號",
     // [情境, send 的回應, 卡片類型, 紀錄代號, 步驟]
     ["200 completed 但沒有文字", () => json({ ...successSample(), steps: [] }), "no_info", "bad_format", "parse"],
     ["200 incomplete（用完輸出上限）", () => json({ ...successSample(), status: "incomplete" }), "no_info", "max_tokens", "call_model"],
-    ["200 failed", () => json({ ...successSample(), status: "failed" }), "unavailable", "api_error", "call_model"],
+    ["200 failed", () => json({ ...successSample(), status: "failed" }), "unavailable", "api_interaction_failed", "call_model"], // 預期值變更：改前 api_error
     ["200 有非預期的步驟", () => json({ ...successSample(), steps: [{ type: "function_call" }] }), "no_info", "bad_format", "parse"],
     ["200 本文不是 JSON", () => new Response("這不是 JSON", { status: 200 }), "no_info", "bad_format", "parse"],
     ["200 模型文字不是合法的格式", () => json(answerBody("這不是 JSON")), "no_info", "bad_format", "parse"],
@@ -64,20 +64,26 @@ describe("錯誤對應表：Google 的回應 → 學生畫面 → 紀錄代號",
     ["400 blocklist", () => json(err("blocklist"), 400), "out_of_scope", "safety_blocked", "call_model"],
     ["400 content_blocked", () => json(err("content_blocked"), 400), "out_of_scope", "safety_blocked", "call_model"],
     ["400 recitation（不算安全過濾）", () => json(err("recitation"), 400), "no_info", "recitation_blocked", "call_model"],
-    ["400 invalid_request", () => json(err("invalid_request"), 400), "unavailable", "api_error", "call_model"],
+    // 預期值變更（以下四列改前都是 api_error）；學生畫面仍是「現在無法回答」
+    ["400 invalid_request", () => json(err("invalid_request"), 400), "unavailable", "api_invalid_argument", "call_model"],
+    ["400 failed_precondition", () => json(err("failed_precondition"), 400), "unavailable", "api_failed_precondition", "call_model"],
+    ["400 舊式格式 status INVALID_ARGUMENT", () => json({ error: { code: 400, status: "INVALID_ARGUMENT", message: "x" } }, 400), "unavailable", "api_invalid_argument", "call_model"],
+    ["400 不認得的代碼", () => json(err("something_new"), 400), "unavailable", "api_error", "call_model"],
+    ["413（其他 4xx）", () => json(err("payload_too_large"), 413), "unavailable", "api_error", "call_model"],
     ["401", () => json(err("unauthenticated"), 401), "unavailable", "api_auth", "call_model"],
     ["403", () => json(err("permission_denied"), 403), "unavailable", "api_auth", "call_model"],
-    ["404", () => json(err("model_not_found"), 404), "unavailable", "api_error", "call_model"],
+    ["404", () => json(err("model_not_found"), 404), "unavailable", "api_not_found", "call_model"], // 預期值變更：改前 api_error
     ["408", () => json(err("timeout"), 408), "unavailable", "timeout", "call_model"],
     ["429 rate_limit_exceeded", () => json(err("rate_limit_exceeded"), 429), "unavailable", "api_rate_limited", "call_model"],
     ["429 too_many_requests", () => json(err("too_many_requests"), 429), "unavailable", "api_rate_limited", "call_model"],
     ["429 quota_exceeded（每日額度）", () => json(err("quota_exceeded"), 429), "unavailable", "api_quota_exceeded", "call_model"],
-    ["500", () => json(err("api_error"), 500), "unavailable", "api_error", "call_model"],
+    ["500", () => json(err("api_error"), 500), "unavailable", "api_server_error", "call_model"], // 預期值變更：改前 api_error
     ["503（暫時忙線，紀錄是獨立的代號）", () => json(err("service_unavailable"), 503), "unavailable", "api_overloaded", "call_model"],
-    ["502", () => json(err("bad_gateway"), 502), "unavailable", "api_error", "call_model"],
+    ["502", () => json(err("bad_gateway"), 502), "unavailable", "api_server_error", "call_model"], // 預期值變更：改前 api_error
     ["504", () => json(err("deadline_exceeded"), 504), "unavailable", "timeout", "call_model"],
-    ["網路例外", () => { throw new TypeError("fetch failed"); }, "unavailable", "api_error", "call_model"],
-    ["本文超過 2 MB", () => new Response("x".repeat(2 * 1024 * 1024 + 1), { status: 200 }), "unavailable", "api_error", "call_model"],
+    ["網路例外", () => { throw new TypeError("fetch failed"); }, "unavailable", "api_network", "call_model"], // 預期值變更：改前 api_error
+    ["本文超過 2 MB", () => new Response("x".repeat(2 * 1024 * 1024 + 1), { status: 200 }), "unavailable", "api_response_too_large", "call_model"], // 預期值變更：改前 api_error
+    ["302 轉址（不跟隨）", () => new Response(null, { status: 302, headers: { location: "https://elsewhere.test/" } }), "unavailable", "api_redirect", "call_model"],
   ];
 
   for (const [label, responder, kind, code, step] of rows) {
@@ -136,8 +142,18 @@ describe("503：卡片文案區分「暫時忙線」，其他失敗仍是一般�
     for (const word of ["Google", "Gemini", "503", "額度", "api_", "overloaded", "service_unavailable", "demand"]) expect(JSON.stringify(r.card), word).not.toContain(word);
   });
 
-  it("其他的失敗（500、502、網路例外、429）仍是原本的「現在無法回答」文字，不是忙線卡", async () => {
-    for (const responder of [() => json(err("api_error"), 500), () => json(err("bad_gateway"), 502), () => { throw new TypeError("fetch failed"); }, () => json(err("quota_exceeded"), 429)] as Responder[]) {
+  it("其他的失敗（500、502、網路例外、429，以及拆出來的新代號）仍是原本的「現在無法回答」文字，不是忙線卡", async () => {
+    for (const responder of [
+      () => json(err("api_error"), 500),
+      () => json(err("bad_gateway"), 502),
+      () => { throw new TypeError("fetch failed"); },
+      () => json(err("quota_exceeded"), 429),
+      () => json(err("failed_precondition"), 400),
+      () => json(err("invalid_argument"), 400),
+      () => json(err("not_found"), 404),
+      () => new Response("x".repeat(2 * 1024 * 1024 + 1), { status: 200 }),
+      () => json({ ...successSample(), status: "failed" }),
+    ] as Responder[]) {
       const r = await run(responder);
       expect(r.card.message).toBe(UNAVAILABLE_TEXT);
       expect(r.card.message).not.toBe(OVERLOADED_TEXT);
