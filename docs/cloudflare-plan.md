@@ -924,7 +924,7 @@ npm audit --omit=dev
 
 **OKF v0.3（2026-12-03，方案 B，尚未部署）：** 文件庫本身採用 OKF（Open Knowledge Format v0.3）：12 份文件的檔頭各加 `type` 與 `description`（description 是新寫的一句摘要，不是原文），新增 `library/index.md` 目錄（只列公開文件）。現有欄位 `id`、`source`、`version_date`、`public`、`stages` 保留原名，沒有加 `x-` 前綴。兩邊載入端放行 `type`、`description`，略過並檢查 `index.md`，`log.md` 與子資料夾的 `index.md` 報錯；建置時 index 條目與文件不一致（缺漏、多餘、重複、標題或描述不同、列出不公開文件）就失敗；部署前 `check:config` 確認 `library/index.md` 存在。`description` 不進登記表，所以 prompt、打包產物與各階段字數都不變（口試前仍 26,135）。沒有執行官方驗證器（尚未推出）或 validate.sh；符合程度是依 SPEC.md 自己檢查。運籌所的 staged 檔頭也已補上 `type`、`description`（不進 git）。（之後：`type` 改為小寫英文；運籌所要點已搬進 `library/`，repo 已是 13 份、線上仍是 12 份，待部署。）
 
-### 17.17 線上 400 與執行位置：加入 placement（2026-12-05，尚未部署）
+### 17.17 線上 400 與執行位置：加入 placement（2026-12-05，已部署，見部署 D）
 
 **已確認的觀察（使用者執行，結果只有狀態與固定代號）：**
 
@@ -969,3 +969,12 @@ npm audit --omit=dev
 **回復：** 刪除設定後重新部署，或 `wrangler rollback`。wrangler 在「沒寫 placement」與 `mode: "off"` 時都不送出 placement 欄位，所以回復後 placement 是否解除：**未確認**，必須事後確認，必要時到後台手動關閉。
 
 **如果換到美東 Google 仍然拒絕：** 地區不是原因。後續選項：確認 Google 專案的設定（帳單、免費層地區限制）、部署獨立的診斷 Worker 收集更多 `http` 與代號、改用本機 `claude -p` 版作為展示備案。
+
+**部署 D 的結果（2026-12-05，使用者回報；詳細見 `docs/deployment.md` 12.6）：**
+
+- 已確認的事實（記錄日期 2026-12-05）：遠端診斷在 HKG 五個 case 全部 400（`api_invalid_argument`）；同樣的請求在本機 workerd 與 Node 全部成功。診斷用的 `sop-diag` 資料夾已刪除，wrangler 暫存已清理。
+- 部署：版本 ID b6b40a0f-01ef-45f9-b548-62ff8a6b53d9，commit 6bc5e4d，`placement.region = gcp:us-east4`；部署成功，沒有被拒。
+- 部署前對照：同一網站在台灣使用者的連線下，口試前與論文上傳每次都是 `api_invalid_argument`（2026-12-05 13:05 之前的測試）。
+- 部署後驗證（四個階段各一題，`wrangler tail`）：離校、口試後、論文上傳成功（其中兩題第一次遇到 `api_overloaded`（503），1 到 2 分鐘後重試成功，無法分辨是哪兩題）；口試前一題 `verify_failed`（Google 有回應，答案沒有通過引文檢查）。驗證期間 `api_invalid_argument` 0 次、`api_overloaded` 2 次、`verify_failed` 1 次。
+- `cf-placement` 標頭：未檢查，**未確認**。
+- 仍未確認：400 的確切原因（看不到 Google 原文）；香港是否為不支援地區；placement 是否就是讓 400 消失的原因（只有前後對照，沒有排除時間因素）；Worker 實際執行的資料中心；延遲變化（未實測）；日後回復時 placement 是否解除。

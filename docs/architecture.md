@@ -435,7 +435,7 @@ log = "logs/app.log"
 | `DAILY_COUNTER`（Durable Object binding，類別 `DailyCounter`，SQLite） | 每日次數上限 | 每人每日 30 次、全站每日 200 次，寫成程式常數（`worker/src/daily-count.ts`），不在 `vars`；日界線是台灣時間 |
 | `DAILY_COUNTER_SALT`（secret，不在 `vars`） | 每日計數的雜湊鹽值 | 至少 16 字元；本機放 `worker/.dev.vars`，部署放 Cloudflare Worker secret；由使用者自己填；沒設就拒絕並記 `config_missing` |
 | `observability` | Workers Logs | 關閉 |
-| `placement` | 執行位置 | `{ "region": "gcp:us-east4" }`（指定區域，2026-12-05 加入，**尚未部署**）。目的：避開從香港資料中心（HKG）連出時 Google 回 400；兩者的因果**未確認**，見 `docs/cloudflare-plan.md` 17.17。可回復：刪除設定後重新部署，或 `wrangler rollback`（回復後 placement 是否解除：**未確認**）。部署前檢查只接受 `{ region }` 或 `{ mode: "targeted", region }` |
+| `placement` | 執行位置 | `{ "region": "gcp:us-east4" }`（指定區域，2026-12-05 加入，已部署（部署 D，見 docs/deployment.md 12.6））。目的：避開從香港資料中心（HKG）連出時 Google 回 400；兩者的因果**未確認**，見 `docs/cloudflare-plan.md` 17.17。可回復：刪除設定後重新部署，或 `wrangler rollback`（回復後 placement 是否解除：**未確認**）。部署前檢查只接受 `{ region }` 或 `{ mode: "targeted", region }` |
 | `GEMINI_API_KEY`（secret，不在 `vars`） | Gemini API 金鑰 | 本機放 `worker/.dev.vars`（被 git 忽略）；部署放 Cloudflare Worker secret；都由使用者自己填，`.dev.vars.example` 只有變數名稱 |
 
 **紀錄**（`worker/src/applog.ts`）：只記三樣，由注入的函式輸出（Worker 內是 `console.log`）：時間、錯誤代號、失敗的步驟。

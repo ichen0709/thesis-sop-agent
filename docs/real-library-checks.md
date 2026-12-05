@@ -108,6 +108,10 @@
 - 預期的文件 id 是依 `library/` 的內容與檔頭事先推測，**不是保證**；模型可能引用其他同樣相關的文件。引用到不同的文件但內容正確，請寫「一致」並在實測結果註明。
 - 這份清單只驗證答案與出處，不驗證效能（10 ms CPU 是否足夠）。那一項要在正式環境用 `wrangler tail` 觀察（見 `docs/deployment.md` 第 5、10 節）。
 
+## 已知現象
+
+- **很廣的問法得到 `verify_failed`（2026-12-05）：** 「口試前要準備哪些文件？」（階段：口試前）兩次都得到 `verify_failed`，本機一次、線上一次。Google 有回應，但答案沒有通過引文檢查，畫面顯示「文件中沒有這項資訊」。屬於回答品質，之後放進評測處理；目前不修改程式或文件庫。
+
 ## 輸出長度量測工具
 
 `worker/scripts/measure-output.ts`（在 `worker/` 資料夾用 `npx.cmd tsx --env-file=.dev.vars scripts/measure-output.ts --yes ...` 執行，不放進 `package.json`）：用真的 Gemini 跑這份清單的題目，**只輸出數字與固定代號**（題號、階段、狀態、`answer` 字數、四類項目各自最長一項、`term`、引文數量、套用目前上限（`MAX_ANSWER_CHARS`、`MAX_ITEM_CHARS`）會不會被擋），結尾列出每欄的最大值、中位數與會被擋的題號。題目文字、回答、引文、文件內容都不會輸出或存檔；數字另存到 `worker/.live-samples/clean/measure-output.json`（已被 git 忽略）。目的是替 `MAX_ANSWER_CHARS`、`MAX_ITEM_CHARS` 的調整提供依據，工具本身不改任何規則。
