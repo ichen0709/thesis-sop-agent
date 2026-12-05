@@ -33,6 +33,9 @@ const TEAM_DOMAIN = /^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/;
 // 格式未確認：官方頁面沒有寫 AUD 的格式，所以只做寬鬆檢查（32 個以上的英數字）
 const AUD_LOOSE = /^[A-Za-z0-9]{32,}$/;
 const FORBIDDEN_VAR_NAME = /KEY|SALT|TOKEN|SECRET|PASSWORD/i;
+// placement 只接受「指定區域」：{ region } 或 { mode: "targeted", region }。
+// region 的「雲端業者:區域」格式依 Cloudflare 文件的記憶，未確認；wrangler 本身只檢查是非空字串。
+const PLACEMENT_REGION = /^(gcp|aws|azure):[a-z0-9-]{2,40}$/;
 const FORBIDDEN_CONTENT = /sample|demo|library_ok/i;
 
 /** 去掉整行 // 註解後解析（wrangler 接受註解；其他測試直接 JSON.parse，所以現在的檔案沒有註解）。 */
@@ -85,6 +88,20 @@ export function checkConfig(config: unknown, text: string): CheckResult {
   const sqlite = migrations.some((m) => isObj(m) && Array.isArray(m["new_sqlite_classes"]) && m["new_sqlite_classes"].includes("DailyCounter"));
   const legacy = migrations.some((m) => isObj(m) && m["new_classes"] !== undefined);
   if (!sqlite || legacy) problems.push("migrations 必須用 new_sqlite_classes（免費方案只能用 SQLite 儲存）");
+
+  // placement：可不寫；寫了只能是指定區域（smart、hint、host、hostname 一律失敗）
+  if (config["placement"] !== undefined) {
+    const placement = config["placement"];
+    if (!isObj(placement)) {
+      problems.push("placement 必須是物件");
+    } else {
+      const keys = Object.keys(placement).sort().join(",");
+      const shapeOk = keys === "region" || (keys === "mode,region" && placement["mode"] === "targeted");
+      if (!shapeOk) problems.push("placement 只能是 { region } 或 { mode: \"targeted\", region }（不可以用 smart、hint、host、hostname）");
+      const region = placement["region"];
+      if (typeof region !== "string" || !PLACEMENT_REGION.test(region)) problems.push("placement.region 格式不對（必須像 gcp:us-east4）");
+    }
+  }
 
   // 沒有其他儲存
   for (const key of ["kv_namespaces", "d1_databases", "r2_buckets", "queues", "vectorize"]) {

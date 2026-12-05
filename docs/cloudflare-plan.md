@@ -923,3 +923,49 @@ npm audit --omit=dev
 **修業要點與運籌所要點（2026-12-02）：** 三份修業要點（企管系碩士班、碩士在職專班、博士班經營管理國際組）已刪除「沿革」段（歷次通過與修正日期條列），這是「只清版面雜訊、逐字不改寫」原則的例外；原位置各留一行【編註】，條文逐字不變，最新通過日期見檔頭 `version_date`。刪除後口試前為 26,135 字（餘裕 3,865）。運籌管理研究所碩士班修業要點當時已轉換備好（`public: false`，暫放本機 `raw_docs/staged/`）；2026-12-03 系辦來信確認為公開文件，已搬進 `library/` 並改為 `public: true`，口試前為 27,672 字（餘裕 2,328）。repo 已是 13 份（含運籌所修業要點，系辦 2026-12-03 來信確認為公開文件），線上仍是 12 份，待部署。
 
 **OKF v0.3（2026-12-03，方案 B，尚未部署）：** 文件庫本身採用 OKF（Open Knowledge Format v0.3）：12 份文件的檔頭各加 `type` 與 `description`（description 是新寫的一句摘要，不是原文），新增 `library/index.md` 目錄（只列公開文件）。現有欄位 `id`、`source`、`version_date`、`public`、`stages` 保留原名，沒有加 `x-` 前綴。兩邊載入端放行 `type`、`description`，略過並檢查 `index.md`，`log.md` 與子資料夾的 `index.md` 報錯；建置時 index 條目與文件不一致（缺漏、多餘、重複、標題或描述不同、列出不公開文件）就失敗；部署前 `check:config` 確認 `library/index.md` 存在。`description` 不進登記表，所以 prompt、打包產物與各階段字數都不變（口試前仍 26,135）。沒有執行官方驗證器（尚未推出）或 validate.sh；符合程度是依 SPEC.md 自己檢查。運籌所的 staged 檔頭也已補上 `type`、`description`（不進 git）。（之後：`type` 改為小寫英文；運籌所要點已搬進 `library/`，repo 已是 13 份、線上仍是 12 份，待部署。）
+
+### 17.17 線上 400 與執行位置：加入 placement（2026-12-05，尚未部署）
+
+**已確認的觀察（使用者執行，結果只有狀態與固定代號）：**
+
+- 線上 Worker：論文上傳（請求本文 57,391 位元組）與口試前（70,754 位元組）回 400，記為 `api_invalid_argument`；離校（41,942）與口試後（51,040）成功。部署 B 時，口試前（66,363 位元組）曾在線上成功（由部署 B 的驗證題推得，當時沒有記錄所選階段）。
+- 診斷用的獨立 Worker（只重用 `createGeminiModel`，放在 repo 外，用完刪除），五個 case（口試前、論文上傳、離校、口試後、離校補白到 70,754 位元組）：
+  - 本機 workerd（`wrangler dev`，台灣）：五個全部成功。
+  - Node（`measure-output.ts`）：成功。
+  - `wrangler dev --remote`（colo=HKG）：五個全部 400（`api_invalid_argument`），包括 42KB 的離校。
+- 兩條路徑共用同一個組請求函式，請求本文逐位元組相同（離線計算）。
+
+**推論與未確認：**
+
+- 400 與連出位置相關。上面的觀察不支持「請求大小、內容或程式碼造成」：同一份程式與請求在台灣全部成功，在 HKG 連最小的請求也失敗。
+- 香港是否在 Gemini API 支援地區之外：**未確認**（這次沒有查官方頁面）。
+- Google 回 400 的確切原因：**未確認**（我們不讀 Google 的錯誤訊息，只有狀態碼與代號）。
+- 正式網站的離校、口試後成功，表示正式請求不一定都從 HKG 連出；正式請求實際從哪個資料中心連出：**未確認**。「大請求才失敗」可能只是巧合：**未確認**。
+
+**決定：** 在 `wrangler.jsonc` 加 `"placement": { "region": "gcp:us-east4" }`（指定區域），讓 Worker 改在美東執行。
+
+- 依據：已安裝的 wrangler 4.153 的設定 schema 與驗證程式。`placement` 有四種寫法且互斥：`{ mode: "off"|"smart", hint? }`、`{ mode?: "targeted", region }`、`{ mode?: "targeted", host }`、`{ mode?: "targeted", hostname }`；`hint` 不能與 `region`／`host`／`hostname` 同時出現，三者只能擇一。wrangler 只檢查 `region` 是非空字串，不檢查格式。
+- `region` 的「雲端業者:區域」格式（`gcp:us-east4`）：依 Cloudflare 文件的記憶，**未確認**；格式錯誤只會在真正部署時被拒（`--dry-run` 檢查不到），被拒時線上舊版本照常運作。
+- 免費方案是否支援指定區域的 placement：**未確認**。
+- 選美東而不是東京或台灣：美國一定在 Gemini 支援地區內，最能看出「換連出位置就被接受」。確認有效後，可改 `gcp:asia-northeast1`（東京）降低延遲。`gcp:asia-east1`（彰化）會被對應到哪個資料中心：**未確認**，可能仍是 HKG。
+- 無法先用 `wrangler dev --remote` 驗證：wrangler 4.153 建立遠端預覽時把 placement 固定設為空（原始碼 `createRemoteWorkerInit`），設定不會生效。所以直接在正式設定試（方法 B），驗證不如預期就回復。
+- `wrangler.sample.jsonc` 加同樣的設定，讓「範例設定與正式設定沒有分歧」的測試保持原樣，不放寬。
+- 部署前檢查（`check-deploy-config.ts`）：placement 可不寫；寫了只能是 `{ region }` 或 `{ mode: "targeted", region }`，`region` 必須符合 `^(gcp|aws|azure):[a-z0-9-]{2,40}$`；`smart`、`hint`、`host`、`hostname` 一律失敗。
+
+**預期影響（推估，沒有實測）：**
+
+- 每次提問多約 0.4～0.8 秒（台灣到美東往返約 180～220 ms，Durable Object 的位置在建立時就固定，可能仍在亞洲：**未確認**）。
+- `run_worker_first: true`：每個網頁檔都經過 Worker，每個檔案可能多約 0.2 秒；placement 是否也套用在靜態資源：**未確認**。
+- 限流計數改在同一處（官方說計數依資料中心各自計算，依記憶，**未確認**），實際上會比較嚴格。
+- Access 在 Worker 之前處理，不受影響；Host 檢查、CSP 不受影響（Host 標頭不變是推測，**未確認**）。
+- 每日計次規則不變：呼叫模型前就扣，驗證用的提問都會計次。
+
+**確認執行位置：**
+
+- 回應標頭 `cf-placement`：Smart Placement 會出現；指定區域時是否出現：**未確認**。
+- `wrangler tail` 的 `request.cf.colo` 是請求進入的資料中心，不是 Worker 執行的位置，不能用來確認。
+- 不在正式紀錄加 colo：`request.cf.colo` 回答不了問題；要知道實際執行位置需要另一個對外連線，會違反「只有一處送出」的隔離規則。
+
+**回復：** 刪除設定後重新部署，或 `wrangler rollback`。wrangler 在「沒寫 placement」與 `mode: "off"` 時都不送出 placement 欄位，所以回復後 placement 是否解除：**未確認**，必須事後確認，必要時到後台手動關閉。
+
+**如果換到美東 Google 仍然拒絕：** 地區不是原因。後續選項：確認 Google 專案的設定（帳單、免費層地區限制）、部署獨立的診斷 Worker 收集更多 `http` 與代號、改用本機 `claude -p` 版作為展示備案。

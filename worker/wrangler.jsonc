@@ -25,5 +25,6 @@
     "MAX_BODY_BYTES": "8192",
     "GEMINI_MODEL": "gemini-3.5-flash-lite"
   },
-  "observability": { "enabled": false }
+  "observability": { "enabled": false },
+  "placement": { "region": "gcp:us-east4" }
 }

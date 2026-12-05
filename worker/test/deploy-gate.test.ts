@@ -136,6 +136,113 @@ describe("ACCESS 三個值：全空或全填，不接受半套", () => {
   });
 });
 
+describe("placement：可不寫；寫了只能是指定區域", () => {
+  it("現行的 wrangler.jsonc：placement 恰好是 { region: \"gcp:us-east4\" }", () => {
+    expect(current().placement).toEqual({ region: "gcp:us-east4" });
+  });
+
+  it("不寫 placement → 通過", () => {
+    const c = real();
+    delete c.placement;
+    expect(check(c)).toEqual({ ok: true, access: "closed", problems: [] });
+    const f = filled();
+    delete f.placement;
+    expect(check(f)).toEqual({ ok: true, access: "filled", problems: [] });
+  });
+
+  it("{ region } 與 { mode: \"targeted\", region } → 通過；其他合格的區域寫法也通過", () => {
+    for (const placement of [
+      { region: "gcp:us-east4" },
+      { mode: "targeted", region: "gcp:us-east4" },
+      { region: "aws:us-east-1" },
+      { region: "azure:eastus" },
+      { region: "gcp:asia-northeast1" },
+    ]) {
+      const c = real();
+      c.placement = placement;
+      expect(check(c), JSON.stringify(placement)).toEqual({ ok: true, access: "closed", problems: [] });
+    }
+  });
+
+  it("smart、hint、host、hostname、mode 不是 targeted、多了未知的鍵、不是物件 → 全部失敗", () => {
+    const bad: unknown[] = [
+      { mode: "smart" },
+      { mode: "smart", hint: "gcp:us-east4" },
+      { mode: "off" },
+      { hint: "gcp:us-east4", region: "gcp:us-east4" },
+      { host: "example.com:443" },
+      { hostname: "example.com" },
+      { mode: "targeted", host: "example.com:443" },
+      { mode: "targeted", hostname: "example.com" },
+      { region: "gcp:us-east4", host: "example.com:443" },
+      { region: "gcp:us-east4", hostname: "example.com" },
+      { mode: "smart", region: "gcp:us-east4" },
+      { mode: "TARGETED", region: "gcp:us-east4" },
+      { mode: "targeted" },
+      { region: "gcp:us-east4", extra: true },
+      {},
+      "gcp:us-east4",
+      ["gcp:us-east4"],
+      null,
+      true,
+    ];
+    for (const placement of bad) {
+      const c = real();
+      c.placement = placement;
+      const r = check(c);
+      expect(r.ok, JSON.stringify(placement)).toBe(false);
+      expect(r.problems.join("\n"), JSON.stringify(placement)).toContain("placement");
+    }
+  });
+
+  it("region 格式不對 → 失敗（空字串、沒有業者、未知業者、大寫、空白、太短、太長、多一段、含路徑）", () => {
+    const bad: unknown[] = [
+      "",
+      "us-east4",
+      "gcp:",
+      ":us-east4",
+      "oracle:us-east4",
+      "GCP:us-east4",
+      "gcp:US-EAST4",
+      " gcp:us-east4",
+      "gcp:us-east4 ",
+      "gcp:u",
+      `gcp:${"a".repeat(41)}`,
+      "gcp:us-east4:extra",
+      "gcp:us_east4",
+      "gcp:us-east4/x",
+      "gcp://us-east4",
+      42,
+    ];
+    for (const region of bad) {
+      const c = real();
+      c.placement = { region };
+      const r = check(c);
+      expect(r.ok, JSON.stringify(region)).toBe(false);
+      expect(r.problems.join("\n"), JSON.stringify(region)).toContain("placement.region");
+    }
+    const edge = real();
+    edge.placement = { region: `gcp:${"a".repeat(40)}` };
+    expect(check(edge).ok).toBe(true); // 40 字是上限，剛好通過
+  });
+
+  it("runCheck 對壞的 placement 結束碼 1，訊息不印出設定值", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "deploy-gate-placement-"));
+    try {
+      const c = filled();
+      c.placement = { mode: "smart", hint: "secret-looking-hint-value" };
+      const file = path.join(dir, "wrangler.jsonc");
+      writeFileSync(file, JSON.stringify(c), "utf-8");
+      const r = runCheck(file, LIBRARY_INDEX_PATH);
+      expect(r.exitCode).toBe(1);
+      expect(r.stderr.join("\n")).toContain("placement");
+      expect(r.stderr.join("\n")).not.toContain("secret-looking-hint-value");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("其他一律檢查的項目", () => {
   it("workers_dev 不是 true（沒有自訂網域時）→ 失敗", () => {
     for (const v of [false, undefined]) {
