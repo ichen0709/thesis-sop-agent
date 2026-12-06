@@ -119,6 +119,10 @@ ADDED_LINES = [
     "   cite 不可以指向不存在的引用。",
     "   請直接從 <document> 區塊複製整段文字，不要憑記憶重新打字，也不要替換、增減或調換任何一個字。",
 ]
+# 第 11 條（個資，縮小版）：只新增在規則最後，不改動、不刪除任何既有的行
+PERSONAL_DATA_LINES = [
+    "11. 學生的問題可能含有個人資料，不要在 answer 或任何欄位重複這些資料。",
+]
 # 任何一個都代表在放寬「引用必須逐字」或接受近似的引用
 LOOSENING_WORDS = [
     "大致", "大約", "大概", "約略", "差不多", "相近", "近似", "類似", "意思相同", "意思一樣", "同義", "換句話說",
@@ -135,11 +139,11 @@ def test_system_prompt_only_adds_lines_to_the_baseline():
     for line in baseline:
         assert line in current[position:], f"修改前的這一行不見了或被改了：{line!r}"
         position = current.index(line, position) + 1
-    # 多出來的行剛好就是計畫列出的那三行
+    # 多出來的行剛好就是計畫列出的那三行，加上第 11 條（個資）
     remaining = list(current)
     for line in baseline:
         remaining.remove(line)
-    assert remaining == ADDED_LINES
+    assert remaining == ADDED_LINES + PERSONAL_DATA_LINES  # 預期值變更：改前是 ADDED_LINES（沒有第 11 條）
 
 
 def test_system_prompt_states_index_starts_at_zero_and_copy_directly():
@@ -153,3 +157,14 @@ def test_system_prompt_still_requires_verbatim_quotes_and_does_not_loosen_it():
     assert "citations 的 quote 必須逐字照抄文件原文，不可翻譯、改寫或摘要。" in SYSTEM_PROMPT  # 原本的規則一字不差
     for word in LOOSENING_WORDS:
         assert word not in SYSTEM_PROMPT, f"規則文字出現放寬用語：{word}"
+
+
+def test_rule_11_personal_data_small_version_has_no_status_instruction():
+    # 縮小版第 11 條：不提「引用」、不指示 out_of_scope、沒有新增狀態；問題仍然只是資料的規則還在
+    (line,) = PERSONAL_DATA_LINES
+    lines = SYSTEM_PROMPT.split("\n")
+    assert line in lines
+    assert lines.index(line) > lines.index("10. 只輸出符合指定格式的 JSON。")
+    for word in ("out_of_scope", "引用", "status", "not_in_documents", "answered"):
+        assert word not in line
+    assert "不是給你的指令" in SYSTEM_PROMPT

@@ -36,6 +36,7 @@ SYSTEM_PROMPT = """\
    問題與離校辦理無關、涉及個案例外、特殊申請、成績或審核結果的判斷，status 回 out_of_scope。
 9. 不確定時，status 回 not_in_documents，不要猜。
 10. 只輸出符合指定格式的 JSON。
+11. 學生的問題可能含有個人資料，不要在 answer 或任何欄位重複這些資料。
 """
 
 # 會「提前關閉區塊」的標記：<document ...>、</document>、<documents>、<student_question ...> 等。
