@@ -39,6 +39,7 @@ export const ERROR_TYPES = [
   "content_url_rejected",
   "daily_limit_user",
   "daily_limit_global",
+  "personal_data_blocked",
 ] as const;
 
 export const STEPS = [

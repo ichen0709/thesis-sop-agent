@@ -6,12 +6,13 @@ import { AccessVerifier } from "./access";
 import { AppLog, type ErrorType, type Step } from "./applog";
 import { InputError, ask, validateInput } from "./ask";
 import { readLimitedBody, parseJsonObject } from "./body";
-import { DISCLAIMER, UI_TEXT, UNAVAILABLE_TEXT, contactBlock, dailyLimitCard, rateLimitedCard, messageCard } from "./cards";
+import { DISCLAIMER, UI_TEXT, UNAVAILABLE_TEXT, contactBlock, dailyLimitCard, personalDataCard, rateLimitedCard, messageCard } from "./cards";
 import type { Contact } from "./contact";
 import { DEFAULT_DAILY_LIMITS, type DailyEnv, type DailyLimits, checkDaily, taiwanDay } from "./daily-count";
 import { type Env, localBypassState, parseConfig } from "./env";
 import { hostAllowed, originAllowed, withSecurityHeaders } from "./guard";
 import type { ModelClient } from "./model";
+import { containsPersonalData } from "./pii-check";
 import { checkRateLimit } from "./ratelimit";
 import { type Library } from "./selector";
 import type { Stages } from "./stages";
@@ -103,6 +104,12 @@ export function createHandler(deps: HandlerDeps): (request: Request, env: Env) =
       } catch (e) {
         if (e instanceof InputError) return badRequest(e.code);
         throw e;
+      }
+      // 送出前的個資檢查（盡力而為，只檢查特定格式，見 pii-check.ts）：排在輸入驗證之後、每日次數之前，
+      // 所以被擋下時不扣每日次數、不呼叫模型；回固定卡片（不回顯輸入、不說明是哪一種），紀錄只有固定代號。
+      if (containsPersonalData(input.question, { emails: deps.contact?.emails.map((e) => e.address) ?? [] })) {
+        note("personal_data_blocked", "request_check");
+        return json(personalDataCard(contact));
       }
       // c. 每日次數（台灣時間的日界線）。排在每分鐘限制與輸入驗證之後：被擋下或格式不對的請求不扣次數；
       //    一旦送出，不論模型成功或失敗（含 503）都算一次，因為額度可能已被消耗。

@@ -146,6 +146,19 @@ export function dailyLimitCard(contact: ContactBlock | null = null): MessageCard
   return card;
 }
 
+/**
+ * 問題含有個人資料（送出前檢查）時的文字。固定文字：不回顯使用者輸入，也不說明是哪一種；
+ * 括號裡的例子是固定清單，不代表偵測到了哪一種。
+ */
+export const PERSONAL_DATA_TEXT = "你的問題看起來含有個人資料（例如電子郵件、電話、學號、身分證字號或卡號），所以沒有送出。請刪除個人資料後重新提問。";
+
+/** 個資檢查擋下時的卡片。沿用 unavailable 類型（API 合約不變），只是文字不同。 */
+export function personalDataCard(contact: ContactBlock | null = null): MessageCard {
+  const card: MessageCard = { kind: "unavailable", message: PERSONAL_DATA_TEXT };
+  if (contact !== null) card.contact = contact;
+  return card;
+}
+
 export interface CardItem {
   label: string | null;
   text: string;

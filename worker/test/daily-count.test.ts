@@ -338,9 +338,11 @@ describe("放進處理函式：順序、卡片與紀錄", () => {
   it("問題與回答不會進到計數器（儲存的列裡找不到）", async () => {
     const { handle } = setup();
     const env = makeEnv();
-    await post(handle, env, "我的學號是 B12345678，口試申請表要什麼時候送？");
+    // 問題文字只放標記字串（不含會被個資檢查擋下的格式），確保請求真的到達計數器
+    await post(handle, env, "我的標記字串是 NUM-MARKER-4482，口試申請表要什麼時候送？");
+    expect(env.DAILY_COUNTER.calls.length).toBe(1); // 新增：確認計數器真的被呼叫過，下面的「找不到」才有意義
     const stored = JSON.stringify(env.DAILY_COUNTER.rows()) + JSON.stringify(env.DAILY_COUNTER.calls);
-    expect(stored).not.toContain("B12345678");
+    expect(stored).not.toContain("NUM-MARKER-4482");
     expect(stored).not.toContain("口試");
     expect(stored).not.toContain("local");
     void readJson;

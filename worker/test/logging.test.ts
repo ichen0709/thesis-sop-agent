@@ -24,6 +24,7 @@ const WORKER = fileURLToPath(new URL("..", import.meta.url));
 const SECRETS = [
   "Q-MARKER-731",
   "B09123456",
+  "NUM-MARKER-4482",
   "STAGE-MARKER-XYZ",
   "evil-host-marker.example",
   "evil-origin-marker.example",
@@ -52,7 +53,8 @@ describe("紀錄隱私", () => {
       await s.handle(request, env);
       logs.push(...s.logs);
     };
-    const q = "Q-MARKER-731 我的學號是 B09123456";
+    // 問題文字只放標記字串：不能含任何會被個資檢查擋下的格式（否則請求在送出前就被擋，後面的情境都驗證不到）
+    const q = "Q-MARKER-731 我的標記字串是 NUM-MARKER-4482";
     const ip = { "cf-connecting-ip": "203.0.113.9", "x-forwarded-for": "203.0.113.9" };
 
     // 守門
@@ -61,6 +63,8 @@ describe("紀錄隱私", () => {
     // 輸入
     await run({}, ask(q, "STAGE-MARKER-XYZ", { headers: ip }));
     await run({}, req("/api/ask", { method: "POST", body: q + " 不是 JSON" }));
+    // 個資檢查（送出前擋下：固定代號 personal_data_blocked）
+    await run({}, ask("Q-MARKER-731 我的信箱是 x@evil.test", "口試前", { headers: ip }));
     // 次數限制
     await run({}, ask(q), makeEnv({ USER_LIMITER: limiter([false]) }));
     await run({}, ask(q), makeEnv({ GLOBAL_LIMITER: limiter(["throw"]) }));
@@ -116,7 +120,7 @@ describe("紀錄隱私", () => {
     const seen = new Set(logs.map((l) => JSON.parse(l).error));
     for (const code of [
       "bad_origin", "rate_limited", "internal_error", "timeout", "api_auth", "api_rate_limited", "api_quota_exceeded",
-      "api_error", "api_failed_precondition", "api_invalid_argument", "api_not_found", "api_server_error", "api_network", "api_redirect", "api_response_too_large", "api_interaction_failed", "api_overloaded", "safety_blocked", "bad_format", "verify_failed", "config_missing", "library_empty", "term_not_a_semester",
+      "api_error", "api_failed_precondition", "api_invalid_argument", "api_not_found", "api_server_error", "api_network", "api_redirect", "api_response_too_large", "api_interaction_failed", "api_overloaded", "personal_data_blocked", "safety_blocked", "bad_format", "verify_failed", "config_missing", "library_empty", "term_not_a_semester",
     ]) {
       expect(seen.has(code), code).toBe(true);
     }

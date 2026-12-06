@@ -92,6 +92,7 @@
 | 200 完成，但沒有文字、本文不是 JSON、結構不對、zod 驗證失敗 | 查不到卡 | `bad_format`（`parse`） |
 | 200，回應裡有非預期的步驟（例如函式呼叫） | 查不到卡 | `bad_format`（`parse`） |
 | 出處驗證沒過 | 查不到卡 | `verify_failed`（`verify`） |
+| 問題含有特定格式的個人資料（送出前的個資檢查，排在輸入驗證之後、每日計次之前；不呼叫模型、不扣每日次數） | 無法回答（固定文字「你的問題看起來含有個人資料（例如電子郵件、電話、學號、身分證字號或卡號），所以沒有送出。請刪除個人資料後重新提問。」，不回顯輸入、不說明是哪一種） | `personal_data_blocked`（`request_check`） |
 | 每人每日或全站每日次數用完 | 無法回答（文字「今天的提問次數已用完，請明天再試，或直接洽系辦。」） | `daily_limit_user`／`daily_limit_global`（`rate_limit`） |
 | 回答太長、含程式碼區塊、或含不在引用文件內的網址（內容限制） | 查不到卡 | `content_too_long`／`content_has_code`／`content_url_rejected`（`verify`） |
 | 我們自己的每分鐘限制 | 無法回答（文字「提問太頻繁，請等約一分鐘再試」） | `rate_limited`（`rate_limit`） |
@@ -105,7 +106,7 @@
   代號：`timeout`、`bad_format`、`verify_failed`、`library_empty`、`bad_origin`、`over_budget`、`internal_error`、
   `term_not_in_document`、`term_not_a_semester`、`api_auth`、`api_rate_limited`、`api_quota_exceeded`、`api_error`、`api_failed_precondition`、`api_invalid_argument`、`api_not_found`、`api_server_error`、`api_network`、`api_redirect`、`api_response_too_large`、`api_interaction_failed`、`api_overloaded`、
   `safety_blocked`、`recitation_blocked`、`max_tokens`、`rate_limited`、`access_denied`、`access_unavailable`、`config_missing`、
-  `content_too_long`、`content_has_code`、`content_url_rejected`、`daily_limit_user`、`daily_limit_global`。
+  `content_too_long`、`content_has_code`、`content_url_rejected`、`daily_limit_user`、`daily_limit_global`、`personal_data_blocked`（個資檢查，見 17.18）。
   步驟：`select_docs`、`call_model`、`parse`、`verify`、`request_check`、`access_check`、`rate_limit`。
 
 **部署後怎麼判讀拆開的代號（2026-12-04 整理；標「未確認」的都沒有真實樣本或官方說明佐證）**
@@ -978,3 +979,17 @@ npm audit --omit=dev
 - 部署後驗證（四個階段各一題，`wrangler tail`）：離校、口試後、論文上傳成功（其中兩題第一次遇到 `api_overloaded`（503），1 到 2 分鐘後重試成功，無法分辨是哪兩題）；口試前一題 `verify_failed`（Google 有回應，答案沒有通過引文檢查）。驗證期間 `api_invalid_argument` 0 次、`api_overloaded` 2 次、`verify_failed` 1 次。
 - `cf-placement` 標頭：未檢查，**未確認**。
 - 仍未確認：400 的確切原因（看不到 Google 原文）；香港是否為不支援地區；placement 是否就是讓 400 消失的原因（只有前後對照，沒有排除時間因素）；Worker 實際執行的資料中心；延遲變化（未實測）；日後回復時 placement 是否解除。
+
+### 17.18 送出前的個資檢查（2026-12-06，尚未部署；system prompt 補充條文評估中，尚未採用）
+
+起因：講師要求說明並加強「使用者輸入個資時系統怎麼處理」，建議 system prompt 特別指示模型，並盡量在送給第三方服務之前先擋住。完整說明與限制見 `docs/data-handling.md` 1.1。
+
+- **第一層（Worker，送出前）：** `worker/src/pii-check.ts`。檢查電子郵件（放行 `data/contact.json` 裡已有的信箱）、台灣手機、身分證字號（含檢查碼）、信用卡號（含 Luhn）、學號關鍵字版（「學號」或 student ID 後面隔空白、冒號、「是」「為」，最多 4 個字元，緊跟 7 位以上英數字且至少有一個數字）。被擋下：不扣每日次數、不呼叫模型、回固定卡片、紀錄只有 `personal_data_blocked`（`request_check`）。順序：每分鐘限流 → 本文 → 輸入驗證 → 個資檢查 → 每日計次 → 模型。
+- **第二層（prompt 補充條文）：評估中，尚未採用。** 曾在 `SYSTEM_PROMPT` 加一條「不要重複問題裡的個資」的規則，量測後暫時拆出，`SYSTEM_PROMPT` 目前與 HEAD 相同。量測觀察見下方。
+- **刻意不做：** 市話（會誤擋學生詢問系辦電話）、居留證（檢查碼演算法未確認）、姓名與地址（沒有可靠規則）、前端檢查（可被繞過，不能取代 Worker 端）、本機版（Python）的個資檢查。
+- **與預設的小差異：** 學號關鍵字版要求英數字串「至少有一個數字」，因為只要求 7 位以上英數字時，英文問句 `student ID registration` 會被誤擋。
+- **學號規則放寬（同日）：** 原本只允許空白與冒號，「學號是 410123456」不會被擋；已放寬為允許「是」「為」，連接詞最多 4 個字元。因此 `logging.test.ts`、`daily-count.test.ts` 原本含「學號是 B…」的測試問題改用不含個資格式的標記字串。
+- **限制：** 只檢查特定格式；無法偵測姓名與地址；無法防止刻意閃避；目前沒有 prompt 層的保護；本機版沒有這項檢查；Cloudflare 與 Google 那一側的紀錄不在我們控制內。**不得寫成「已防住個資」。**
+- **已確認的觀察（2026-12-06，修改之前）：** 使用者以明顯是假的信箱、電話、學號、身分證字號各問一題，四題都沒有被擋，答案中也沒有重複出現該資料；只是四次觀察，不代表模型一定不會重複。
+- **量測觀察（prompt 補充條文，評估中）：** 本機量測（2026-12-06，都在 prompt 加了該條文之後）：第 25 題（口試前，運籌所畢業學分，預期 not_in_documents）6 次中 out_of_scope 4 次、not_in_documents 2 次；同一題在沒有該條文時，昨晚本機 3 次全部 not_in_documents，線上曾出現 1 次 out_of_scope。第 1 題（預期 answered）6 次中 verify_failed 4 次、answered 2 次，沒有該條文之前的基準未確認。其他 8 題（4、5、8、11、15、16、17、22）各 1 次，狀態都符合預期。**樣本很小，未確認這些變化是否由該條文造成，也不能當成已證實。**因此該條文已從程式拆出，改存成補丁檔、暫不採用；補丁不在 repo 內，要重新評估時再套用。
+- **未確認：** 補充條文是否真的造成上述變化；基準量測（第 1、25 題各 5 次）待使用者執行；正式環境的行為（尚未部署）。
