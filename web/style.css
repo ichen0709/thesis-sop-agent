@@ -90,6 +90,7 @@ h1 { font-size: 1.25rem; margin: 0 0 4px; }
 .card.warn { background: var(--warn-bg); border-color: var(--warn-border); }
 .card.unavailable { background: var(--bad-bg); border-color: var(--bad-border); }
 .card .message { margin: 0; }
+.card .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .contact { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
 .contact h3 { font-size: 0.95rem; margin: 0 0 4px; }
 .contact .contact-hint { font-weight: 400; color: var(--muted); margin-left: 4px; }

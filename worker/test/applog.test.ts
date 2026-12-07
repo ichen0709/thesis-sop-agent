@@ -43,6 +43,8 @@ describe("紀錄只有時間、錯誤類型、失敗步驟", () => {
       "api_interaction_failed",
       "api_overloaded",
       "personal_data_blocked",
+      "personal_data_confirm_needed",
+      "personal_data_confirmed",
       "safety_blocked",
       "max_tokens",
       "rate_limited",

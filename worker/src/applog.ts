@@ -40,6 +40,8 @@ export const ERROR_TYPES = [
   "daily_limit_user",
   "daily_limit_global",
   "personal_data_blocked",
+  "personal_data_confirm_needed",
+  "personal_data_confirmed",
 ] as const;
 
 export const STEPS = [

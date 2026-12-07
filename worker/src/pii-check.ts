@@ -5,7 +5,7 @@
 //     「學號」或 student ID 關鍵字後面（隔著空白、冒號、「是」「為」，最多 4 個字元）緊跟的英數字。
 //   - 無法偵測姓名與地址；也不處理市話、居留證；無法防止刻意閃避（例如把數字拆開、夾雜文字）。
 //   - 本機版（Python）沒有這項檢查。
-// 這個函式只回傳「有或沒有」，不回傳是哪一種、也不回傳任何命中的內容；呼叫端只能顯示固定訊息、記固定代號。
+// 這些函式只回傳固定的分級（none／confirm／block）或布林，不回傳是哪一種、也不回傳任何命中的內容；呼叫端只能顯示固定訊息、記固定代號。
 // 純函式：不碰網路、不記錄、不丟例外。
 
 // 防護 3 開始：問題當資料（送出前的個資檢查）
@@ -66,30 +66,41 @@ export function luhnValid(digits: string): boolean {
 // （全形冒號在 NFKC 之後已經是半形冒號。）
 const STUDENT_ID = /(?:學號|student[\s_-]?id)[\s:是為]{0,4}([a-z0-9]{7,})/g;
 
-/** 問題文字是否含有上述格式的個人資料。 */
-export function containsPersonalData(question: string, allow: PersonalDataAllow = {}): boolean {
+/**
+ * 檢查結果的分級（只有三種固定值，不含命中的內容或種類）：
+ *   "none"    沒有命中。
+ *   "confirm" 命中電子郵件、台灣手機或學號關鍵字：可以請使用者確認後放行。
+ *   "block"   命中身分證字號或信用卡號：一律擋下，不能確認放行（這兩種有檢查碼，誤判很少，放行的後果最重）。
+ * 同時命中兩級時取較嚴格的 "block"。
+ */
+export type PersonalDataLevel = "none" | "confirm" | "block";
+
+export function classifyPersonalData(question: string, allow: PersonalDataAllow = {}): PersonalDataLevel {
   const text = question.normalize("NFKC").replace(INVISIBLE, "").toLowerCase();
 
-  // 電子郵件（系辦的公開信箱放行）
+  // 一律擋下的類型：身分證字號（含檢查碼）、信用卡號（含 Luhn）
+  for (const m of text.matchAll(NATIONAL_ID)) {
+    if (validNationalId(m[0])) return "block";
+  }
+  for (const m of text.matchAll(CARD_CANDIDATE)) {
+    if (luhnValid(m[0].replace(/[ -]/g, ""))) return "block";
+  }
+
+  // 可以確認放行的類型：電子郵件（系辦的公開信箱放行）、台灣手機、學號關鍵字
   const allowed = new Set((allow.emails ?? []).map((e) => e.normalize("NFKC").trim().toLowerCase()));
   for (const m of text.matchAll(EMAIL)) {
-    if (!allowed.has(m[0])) return true;
+    if (!allowed.has(m[0])) return "confirm";
   }
-
-  if (MOBILE_LOCAL.test(text) || MOBILE_INTL.test(text)) return true;
-
-  for (const m of text.matchAll(NATIONAL_ID)) {
-    if (validNationalId(m[0])) return true;
-  }
-
-  for (const m of text.matchAll(CARD_CANDIDATE)) {
-    if (luhnValid(m[0].replace(/[ -]/g, ""))) return true;
-  }
-
+  if (MOBILE_LOCAL.test(text) || MOBILE_INTL.test(text)) return "confirm";
   for (const m of text.matchAll(STUDENT_ID)) {
-    if (/\d/.test(m[1]!)) return true;
+    if (/\d/.test(m[1]!)) return "confirm";
   }
 
-  return false;
+  return "none";
+}
+
+/** 問題文字是否含有上述任何一種格式的個人資料（不分級）。 */
+export function containsPersonalData(question: string, allow: PersonalDataAllow = {}): boolean {
+  return classifyPersonalData(question, allow) !== "none";
 }
 // 防護 3 結束

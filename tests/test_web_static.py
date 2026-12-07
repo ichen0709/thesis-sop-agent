@@ -146,7 +146,7 @@ def test_all_dom_writes_in_app_js_are_inside_the_marked_protection_block():
     begin = APP_JS.index("防護 5 開始")
     end = APP_JS.index("防護 5 結束")
     block = APP_JS[begin:end]
-    for fn in ("renderItem", "renderAnswerCard", "renderMessageCard", "renderCard", "addHistoryEntry"):
+    for fn in ("renderItem", "renderAnswerCard", "renderMessageCard", "renderCard", "renderConfirmCard", "addHistoryEntry"):
         assert f"function {fn}" in block
 
 
@@ -312,3 +312,32 @@ def test_local_version_meta_has_neither_privacy_hint_nor_waiting_long(client):
     """本機版（FastAPI）的 /api/meta 沒有 Worker 專屬的兩個鍵，所以頁面完全不顯示它們、也不啟動計時器。"""
     text = client.get("/api/meta").json()["text"]
     assert "waiting_long" not in text and "privacy_hint" not in text
+
+
+# --- 個資確認卡（Worker 版）：前端只在頁面記憶體保留原問題，不用任何儲存空間、不寫死文字 ---
+
+
+def test_confirm_card_is_rendered_inside_the_protection_block_with_safe_js_only():
+    block = APP_JS[APP_JS.index("防護 5 開始"):APP_JS.index("防護 5 結束")]
+    fn = block[block.index("function renderConfirmCard"):]
+    fn = fn[: fn.index(chr(10) + "}" + chr(10)) + 3]
+    assert "makeEl(" in fn
+    for bad in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "setAttribute", "onclick"):
+        assert bad not in fn
+
+
+def test_confirm_card_buttons_use_event_listeners_not_inline_handlers():
+    assert APP_JS.count('addEventListener("click"') >= 2
+    assert not re.search(r"on(click|submit|load|error)\s*=", INDEX.lower())
+
+
+def test_confirm_card_labels_and_text_come_from_the_server_card():
+    assert "card.edit_label" in APP_JS and "card.confirm_label" in APP_JS and "card.message" in APP_JS
+    assert "仍要送出" not in APP_JS and "修改問題" not in APP_JS
+
+
+def test_confirm_flag_is_only_sent_when_the_user_pressed_the_button():
+    assert APP_JS.count("confirm_personal_data") == 2  # 判斷卡片類型一次、請求欄位一次（只在 confirm_personal_data: true 那一處送出）
+    assert "confirm_personal_data: true" in APP_JS
+    for word in ("localStorage", "sessionStorage", "indexedDB", "document.cookie"):
+        assert word not in APP_JS

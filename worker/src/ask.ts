@@ -19,7 +19,7 @@ import {
   verify,
 } from "./verify";
 
-export type InputErrorCode = "empty_question" | "question_too_long" | "bad_stage" | "stage_required";
+export type InputErrorCode = "empty_question" | "question_too_long" | "bad_stage" | "stage_required" | "bad_confirm";
 
 export class InputError extends Error {
   constructor(readonly code: InputErrorCode) {
@@ -34,7 +34,7 @@ export function validateInput(
   data: Record<string, unknown>,
   maxQuestionChars: number,
   stageNames: readonly string[],
-): { question: string; stage: string | null } {
+): { question: string; stage: string | null; confirmPersonalData: boolean } {
   const raw = data["question"];
   if (typeof raw !== "string") throw new InputError("empty_question");
   const question = pyStrip(cleanText(raw));
@@ -52,7 +52,11 @@ export function validateInput(
   }
   // 有階段可選時一定要選（沒選不呼叫模型、不扣每日次數）；沒有任何階段可選時才允許不選
   if (stage === null && stageNames.length > 0) throw new InputError("stage_required");
-  return { question, stage };
+  // 個資確認欄位：只接受布林值 true／false（沒帶等於 false）；其他型別一律 400。
+  // 這個值只用在當次請求（決定要不要放行），不傳給模型、不記錄、不保存。
+  const rawConfirm = data["confirm_personal_data"];
+  if (rawConfirm !== undefined && typeof rawConfirm !== "boolean") throw new InputError("bad_confirm");
+  return { question, stage, confirmPersonalData: rawConfirm === true };
 }
 // 防護 3 結束
 

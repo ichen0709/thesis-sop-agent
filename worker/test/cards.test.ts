@@ -16,6 +16,10 @@ import {
   messageCard,
   overloadedCard,
   rateLimitedCard,
+  PERSONAL_DATA_CONFIRM_TEXT,
+  PERSONAL_DATA_TEXT,
+  personalDataCard,
+  personalDataConfirmCard,
 } from "../src/cards";
 import { parseContactText } from "../src/contact";
 import { parseModelResponse } from "../src/schema";
@@ -152,6 +156,25 @@ describe("Worker 版新增的文字與卡片", () => {
     expect(CONTACT_TITLE).toBe("系所聯絡方式");
     expect(CONTACT_HINT).toBe("（請依你的班別或所屬單位選擇）");
     expect(text).toContain(CONTACT_CHECKED_PREFIX.trim().toLowerCase().slice(0, 4));
+  });
+});
+
+describe("個資確認卡與擋下卡", () => {
+  it("確認卡：新的卡片類型、文字與按鈕標籤都固定，沒有 contact，不回顯輸入", () => {
+    expect(personalDataConfirmCard()).toStrictEqual({
+      kind: "confirm_personal_data",
+      message: PERSONAL_DATA_CONFIRM_TEXT,
+      edit_label: "修改問題",
+      confirm_label: "仍要送出",
+    });
+    expect(PERSONAL_DATA_CONFIRM_TEXT).toContain("原樣送到 Google");
+    expect(PERSONAL_DATA_CONFIRM_TEXT).not.toContain("已防住");
+  });
+
+  it("擋下卡：仍是 unavailable 類型，文字與確認卡不同，並說明沒有確認選項", () => {
+    expect(personalDataCard()).toStrictEqual({ kind: "unavailable", message: PERSONAL_DATA_TEXT });
+    expect(PERSONAL_DATA_TEXT).not.toBe(PERSONAL_DATA_CONFIRM_TEXT);
+    expect(PERSONAL_DATA_TEXT).toContain("無法確認後送出");
   });
 });
 

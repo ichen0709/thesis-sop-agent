@@ -147,16 +147,33 @@ export function dailyLimitCard(contact: ContactBlock | null = null): MessageCard
 }
 
 /**
- * 問題含有個人資料（送出前檢查）時的文字。固定文字：不回顯使用者輸入，也不說明是哪一種；
- * 括號裡的例子是固定清單，不代表偵測到了哪一種。
+ * 問題含有身分證字號或卡號（送出前檢查，一律擋下）時的文字。固定文字：不回顯使用者輸入；
+ * 這兩種資料沒有確認放行的選項，所以文字直接寫明（這不是偵測結果的回顯，而是這張卡片的固定用途）。
  */
-export const PERSONAL_DATA_TEXT = "你的問題看起來含有個人資料（例如電子郵件、電話、學號、身分證字號或卡號），所以沒有送出。請刪除個人資料後重新提問。";
+export const PERSONAL_DATA_TEXT = "你的問題看起來含有身分證字號或卡號，所以沒有送出，也無法確認後送出。請刪除這些資料後重新提問。";
 
-/** 個資檢查擋下時的卡片。沿用 unavailable 類型（API 合約不變），只是文字不同。 */
+/** 個資檢查一律擋下（身分證字號、信用卡號）時的卡片。沿用 unavailable 類型（API 合約不變），只是文字不同。 */
 export function personalDataCard(contact: ContactBlock | null = null): MessageCard {
   const card: MessageCard = { kind: "unavailable", message: PERSONAL_DATA_TEXT };
   if (contact !== null) card.contact = contact;
   return card;
+}
+
+/** 個資檢查命中「可確認放行」的類型時的文字（固定文字：不回顯輸入、不說明是哪一種）。 */
+export const PERSONAL_DATA_CONFIRM_TEXT = "你的問題看起來含有個人資料（例如電子郵件、電話或學號）。如果仍要送出，這些內容會原樣送到 Google Gemini 處理，可能被用於改進產品或由人工審閱。你可以修改問題，或確認後仍要送出。";
+export const PERSONAL_DATA_EDIT_LABEL = "修改問題";
+export const PERSONAL_DATA_SEND_LABEL = "仍要送出";
+
+/** 確認卡：前端畫出兩個按鈕。文字與按鈕標籤都在卡片裡，前端不另外寫死文字。 */
+export interface ConfirmCard {
+  kind: "confirm_personal_data";
+  message: string;
+  edit_label: string;
+  confirm_label: string;
+}
+
+export function personalDataConfirmCard(): ConfirmCard {
+  return { kind: "confirm_personal_data", message: PERSONAL_DATA_CONFIRM_TEXT, edit_label: PERSONAL_DATA_EDIT_LABEL, confirm_label: PERSONAL_DATA_SEND_LABEL };
 }
 
 export interface CardItem {

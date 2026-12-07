@@ -6,13 +6,13 @@ import { AccessVerifier } from "./access";
 import { AppLog, type ErrorType, type Step } from "./applog";
 import { InputError, ask, validateInput } from "./ask";
 import { readLimitedBody, parseJsonObject } from "./body";
-import { DISCLAIMER, UI_TEXT, UNAVAILABLE_TEXT, contactBlock, dailyLimitCard, personalDataCard, rateLimitedCard, messageCard } from "./cards";
+import { DISCLAIMER, UI_TEXT, UNAVAILABLE_TEXT, contactBlock, dailyLimitCard, personalDataCard, personalDataConfirmCard, rateLimitedCard, messageCard } from "./cards";
 import type { Contact } from "./contact";
 import { DEFAULT_DAILY_LIMITS, type DailyEnv, type DailyLimits, checkDaily, taiwanDay } from "./daily-count";
 import { type Env, localBypassState, parseConfig } from "./env";
 import { hostAllowed, originAllowed, withSecurityHeaders } from "./guard";
 import type { ModelClient } from "./model";
-import { containsPersonalData } from "./pii-check";
+import { classifyPersonalData } from "./pii-check";
 import { checkRateLimit } from "./ratelimit";
 import { type Library } from "./selector";
 import type { Stages } from "./stages";
@@ -107,9 +107,20 @@ export function createHandler(deps: HandlerDeps): (request: Request, env: Env) =
       }
       // 送出前的個資檢查（盡力而為，只檢查特定格式，見 pii-check.ts）：排在輸入驗證之後、每日次數之前，
       // 所以被擋下時不扣每日次數、不呼叫模型；回固定卡片（不回顯輸入、不說明是哪一種），紀錄只有固定代號。
-      if (containsPersonalData(input.question, { emails: deps.contact?.emails.map((e) => e.address) ?? [] })) {
+      // 身分證字號、信用卡號：一律擋下。電子郵件、台灣手機、學號關鍵字：第一次回確認卡（不呼叫模型、不扣每日次數），
+      // 使用者按「仍要送出」才帶 confirm_personal_data: true 再送一次，這時才往下走（照常扣每日次數、呼叫模型）。
+      // 確認欄位只在這一個請求裡有效，不保存；確認的請求仍然通過上面所有的限流與輸入驗證。
+      const piiLevel = classifyPersonalData(input.question, { emails: deps.contact?.emails.map((e) => e.address) ?? [] });
+      if (piiLevel === "block") {
         note("personal_data_blocked", "request_check");
         return json(personalDataCard(contact));
+      }
+      if (piiLevel === "confirm") {
+        if (!input.confirmPersonalData) {
+          note("personal_data_confirm_needed", "request_check");
+          return json(personalDataConfirmCard());
+        }
+        note("personal_data_confirmed", "request_check");
       }
       // c. 每日次數（台灣時間的日界線）。排在每分鐘限制與輸入驗證之後：被擋下或格式不對的請求不扣次數；
       //    一旦送出，不論模型成功或失敗（含 503）都算一次，因為額度可能已被消耗。

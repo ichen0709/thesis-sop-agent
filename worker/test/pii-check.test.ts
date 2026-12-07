@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseQuestionTable } from "../scripts/measure-lib";
-import { containsPersonalData, luhnValid, validNationalId } from "../src/pii-check";
+import { classifyPersonalData, containsPersonalData, luhnValid, validNationalId } from "../src/pii-check";
 
 const ROOT = new URL("../..", import.meta.url);
 
@@ -234,5 +234,40 @@ describe("穩健性", () => {
   it("只回傳 true 或 false：不回傳命中的內容或種類", () => {
     expect(containsPersonalData(`我的信箱 ${EMAIL}`)).toBe(true);
     expect(containsPersonalData("口試申請表")).toBe(false);
+  });
+});
+
+describe("分級：一律擋下（block）與可確認放行（confirm）", () => {
+  it("身分證字號、信用卡號 → block", () => {
+    for (const q of [ID_A, `身分證 ${ID_Z}`, CARD_VISA, "4111 1111 1111 1111", `卡號 ${CARD_AMEX}`]) {
+      expect(classifyPersonalData(q), q).toBe("block");
+    }
+  });
+
+  it("電子郵件、台灣手機、學號關鍵字 → confirm", () => {
+    for (const q of [`信箱 ${EMAIL}`, "0912-345-678", "+886 912 345 678", "學號：410123456", "student ID 410123456", "我的學號是 410123456"]) {
+      expect(classifyPersonalData(q), q).toBe("confirm");
+    }
+  });
+
+  it("沒有命中 → none；系辦公開信箱放行 → none", () => {
+    for (const q of ["碩士班畢業要修幾學分？", "學號是什麼", "03-890-3012", ""]) expect(classifyPersonalData(q), q).toBe("none");
+    expect(classifyPersonalData(`請問 ${CONTACT_EMAIL}`, { emails: [CONTACT_EMAIL] })).toBe("none");
+  });
+
+  it("同時命中兩級 → 取較嚴格的 block（不論順序）", () => {
+    expect(classifyPersonalData(`${EMAIL} ${CARD_VISA}`)).toBe("block");
+    expect(classifyPersonalData(`${CARD_VISA} ${EMAIL}`)).toBe("block");
+    expect(classifyPersonalData(`0912345678 ${ID_A}`)).toBe("block");
+  });
+
+  it("學號關鍵字加檢查碼正確的身分證格式（例如 A123456789）→ block（被當成身分證字號）", () => {
+    expect(classifyPersonalData("學號為：A123456789")).toBe("block");
+  });
+
+  it("containsPersonalData 與分級一致：只要不是 none 就是 true（既有行為不變）", () => {
+    for (const q of [ID_A, EMAIL, "0912345678", "學號 410123456", "口試申請表", ""]) {
+      expect(containsPersonalData(q), q).toBe(classifyPersonalData(q) !== "none");
+    }
   });
 });

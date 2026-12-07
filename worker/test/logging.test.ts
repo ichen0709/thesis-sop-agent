@@ -34,6 +34,8 @@ const SECRETS = [
   "EXC-MARKER-C:/Users/secret",
   "secret-internal-detail",
   "teacher@example.test",
+  "x@evil.test", // 個資檢查情境用的假信箱
+  "4111 1111 1111 1111", // 個資檢查情境用的測試卡號
   "口試辦理流程", // 文件標題
   "oral-exam", // 文件 id
 ];
@@ -63,8 +65,10 @@ describe("紀錄隱私", () => {
     // 輸入
     await run({}, ask(q, "STAGE-MARKER-XYZ", { headers: ip }));
     await run({}, req("/api/ask", { method: "POST", body: q + " 不是 JSON" }));
-    // 個資檢查（送出前擋下：固定代號 personal_data_blocked）
+    // 個資檢查（送出前）：信箱 → 回確認卡（personal_data_confirm_needed）；確認後放行（personal_data_confirmed）；卡號 → 一律擋下（personal_data_blocked）
     await run({}, ask("Q-MARKER-731 我的信箱是 x@evil.test", "口試前", { headers: ip }));
+    await run({}, req("/api/ask", { method: "POST", body: JSON.stringify({ question: "Q-MARKER-731 我的信箱是 x@evil.test", stage: "口試前", confirm_personal_data: true }), headers: ip }));
+    await run({}, ask("Q-MARKER-731 卡號 4111 1111 1111 1111", "口試前", { headers: ip }));
     // 次數限制
     await run({}, ask(q), makeEnv({ USER_LIMITER: limiter([false]) }));
     await run({}, ask(q), makeEnv({ GLOBAL_LIMITER: limiter(["throw"]) }));
@@ -120,7 +124,7 @@ describe("紀錄隱私", () => {
     const seen = new Set(logs.map((l) => JSON.parse(l).error));
     for (const code of [
       "bad_origin", "rate_limited", "internal_error", "timeout", "api_auth", "api_rate_limited", "api_quota_exceeded",
-      "api_error", "api_failed_precondition", "api_invalid_argument", "api_not_found", "api_server_error", "api_network", "api_redirect", "api_response_too_large", "api_interaction_failed", "api_overloaded", "personal_data_blocked", "safety_blocked", "bad_format", "verify_failed", "config_missing", "library_empty", "term_not_a_semester",
+      "api_error", "api_failed_precondition", "api_invalid_argument", "api_not_found", "api_server_error", "api_network", "api_redirect", "api_response_too_large", "api_interaction_failed", "api_overloaded", "personal_data_blocked", "personal_data_confirm_needed", "personal_data_confirmed", "safety_blocked", "bad_format", "verify_failed", "config_missing", "library_empty", "term_not_a_semester",
     ]) {
       expect(seen.has(code), code).toBe(true);
     }

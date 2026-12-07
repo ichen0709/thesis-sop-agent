@@ -92,7 +92,9 @@
 | 200 完成，但沒有文字、本文不是 JSON、結構不對、zod 驗證失敗 | 查不到卡 | `bad_format`（`parse`） |
 | 200，回應裡有非預期的步驟（例如函式呼叫） | 查不到卡 | `bad_format`（`parse`） |
 | 出處驗證沒過 | 查不到卡 | `verify_failed`（`verify`） |
-| 問題含有特定格式的個人資料（送出前的個資檢查，排在輸入驗證之後、每日計次之前；不呼叫模型、不扣每日次數） | 無法回答（固定文字「你的問題看起來含有個人資料（例如電子郵件、電話、學號、身分證字號或卡號），所以沒有送出。請刪除個人資料後重新提問。」，不回顯輸入、不說明是哪一種） | `personal_data_blocked`（`request_check`） |
+| 問題含有信箱、手機或學號關鍵字（送出前的個資檢查，排在輸入驗證之後、每日計次之前；不呼叫模型、不扣每日次數） | 確認卡（卡片類型 `confirm_personal_data`，固定文字、不回顯輸入、不說明是哪一種，兩個按鈕「修改問題」「仍要送出」）；使用者確認後重送（`confirm_personal_data: true`）才放行 | `personal_data_confirm_needed`、確認後 `personal_data_confirmed`（`request_check`） |
+| 問題含有身分證字號或信用卡號（一律擋下，不能確認放行） | 無法回答（固定文字「你的問題看起來含有身分證字號或卡號，所以沒有送出，也無法確認後送出。請刪除這些資料後重新提問。」，不回顯輸入） | `personal_data_blocked`（`request_check`） |
+| `confirm_personal_data` 不是布林值 | HTTP 400 `bad_confirm`（不呼叫模型、不扣每日次數、不記代號） | 無 |
 | 每人每日或全站每日次數用完 | 無法回答（文字「今天的提問次數已用完，請明天再試，或直接洽系辦。」） | `daily_limit_user`／`daily_limit_global`（`rate_limit`） |
 | 回答太長、含程式碼區塊、或含不在引用文件內的網址（內容限制） | 查不到卡 | `content_too_long`／`content_has_code`／`content_url_rejected`（`verify`） |
 | 我們自己的每分鐘限制 | 無法回答（文字「提問太頻繁，請等約一分鐘再試」） | `rate_limited`（`rate_limit`） |
@@ -106,7 +108,7 @@
   代號：`timeout`、`bad_format`、`verify_failed`、`library_empty`、`bad_origin`、`over_budget`、`internal_error`、
   `term_not_in_document`、`term_not_a_semester`、`api_auth`、`api_rate_limited`、`api_quota_exceeded`、`api_error`、`api_failed_precondition`、`api_invalid_argument`、`api_not_found`、`api_server_error`、`api_network`、`api_redirect`、`api_response_too_large`、`api_interaction_failed`、`api_overloaded`、
   `safety_blocked`、`recitation_blocked`、`max_tokens`、`rate_limited`、`access_denied`、`access_unavailable`、`config_missing`、
-  `content_too_long`、`content_has_code`、`content_url_rejected`、`daily_limit_user`、`daily_limit_global`、`personal_data_blocked`（個資檢查，見 17.18）。
+  `content_too_long`、`content_has_code`、`content_url_rejected`、`daily_limit_user`、`daily_limit_global`、`personal_data_blocked`、`personal_data_confirm_needed`、`personal_data_confirmed`（個資檢查，見 17.18、17.19）。
   步驟：`select_docs`、`call_model`、`parse`、`verify`、`request_check`、`access_check`、`rate_limit`。
 
 **部署後怎麼判讀拆開的代號（2026-12-04 整理；標「未確認」的都沒有真實樣本或官方說明佐證）**
@@ -994,3 +996,22 @@ npm audit --omit=dev
 - **量測觀察（prompt 第 11 條）：** 本機量測（2026-12-06）：**第 25 題**（口試前，運籌所畢業學分，預期 not_in_documents）：沒有第 11 條共 8 次全是 not_in_documents（昨晚 3 次、今晚 5 次）；完整版第 11 條 6 次中 4 次 out_of_scope、2 次 not_in_documents；縮小版 5 次中 1 次 out_of_scope、4 次 not_in_documents。**第 1 題**（預期 answered）：沒有第 11 條 5 次中 3 次 verify_failed、2 次 answered（本來就偏高，與第 11 條無關）；完整版 6 次中 4 次 verify_failed；縮小版 5 次中 3 次 api_overloaded、2 次 answered，無法比較。**未確認與限制：**樣本小，無法確定縮小版對行為完全沒有影響；完整版補丁因為使第 25 題偏向 out_of_scope 而未採用，其中「引用」與「回 out_of_scope」兩處是最可能的原因（推測，未確認）；prompt 條文只是對模型的請求，不是保證；Worker 端的送出前檢查才是主要防護。
 - **部署與驗證（已部署，見 `docs/deployment.md` 12.7 部署 E，Version ID 289401e9-7fe0-4494-af7b-0f9934d4916e，commit 5afb7d7，含 29d6d50）：** 部署後驗證（2026-12-06，使用者回報，用明顯是假的資料）：信箱、電話、學號、身分證字號四種各問一題，四題都被擋下，畫面顯示固定提示，沒有重複輸入的內容。離校一般問題：第一次遇到忙線（`api_overloaded`，503）；3 分鐘後再試一次得到「現在無法回答」，錯誤代號沒有抓到，原因未確認；之後在 23:42、23:46、23:48 各問一次離校，三次都有答案。這是使用者回報的單次觀察。**未回報／未確認：** 被擋的請求在 `wrangler tail` 是否顯示 `personal_data_blocked`、是否沒有 `call_model` 紀錄；被擋的請求是否沒有扣每日次數；下述「現在無法回答」的錯誤代號；Cloudflare 與 Google 那一側是否保存問題內容。
 - **未確認：** 縮小版對其他題目的影響（只量了第 1、25 題，第 1 題因 api_overloaded 無法比較）；上述未回報項目。
+
+### 17.19 個資處理改成「偵測後確認」（2026-12-07，尚未部署）
+
+**起因（講師建議）：** 把「偵測到就擋下」改成「偵測到後反問使用者，使用者認為安全或堅持送出就放行」，像 Agent 的 Auto Mode：辨認，不是擋。
+
+**決定（乙案）：** 信用卡號與身分證字號仍一律擋下（沿用 `unavailable` 卡與 `personal_data_blocked`）；電子郵件、台灣手機、學號關鍵字回確認卡，使用者確認後放行。
+
+- **API：** 請求可帶選填布林欄位 `confirm_personal_data`；只接受 `true`／`false`，其他型別回 400 `bad_confirm`。欄位只在該次請求中讀取，不傳給模型、不進計數器與紀錄、不保存。確認請求仍通過每分鐘限流、本文大小、階段必選與長度驗證。沒命中卻帶 `true`：忽略。
+- **卡片：** 新增卡片類型 `confirm_personal_data`（`message`、`edit_label`、`confirm_label`；標籤在卡片裡，不動 `/api/meta` 的 UI 文字）。舊前端（沒有更新）會把它當警示卡顯示 `message`，只是沒有按鈕。
+- **前端：** 只在頁面記憶體（函式參數與閉包）保留原問題；不用任何儲存空間；新的畫面函式在「防護 5」區塊內；不用 `innerHTML`、不用 inline handler。
+- **計次：** 偵測請求不扣每日次數、不呼叫模型；確認後的請求照常扣每日次數、呼叫模型。兩個請求**都**算每分鐘次數：每人每分鐘上限 3 次，所以被偵測到的一題會用掉 2 次（決定：不調整限額，只在文件寫明這個代價）。
+- **紀錄：** 新增 `personal_data_confirm_needed`、`personal_data_confirmed`（步驟都是 `request_check`）；`personal_data_blocked` 只用於一律擋下的類型。只有固定代號，不含內容。
+- **取捨：**
+  - 一律擋下的兩種（卡號、身分證字號）有檢查碼，誤判很少，放行的後果最重，所以不給確認選項。（推測：誤判很少是依檢查碼的性質，沒有用真實資料量測；未確認。）
+  - 信箱、手機、學號可能出於正當理由，所以可確認。（推測，未確認。）
+  - 與講師「辨認，不是擋」的方向不完全一致：卡號與身分證字號仍然擋；兩種擋下卡片的文字不同，等於透露「命中的是一律擋下的那一級」，但不透露內容。
+  - 副作用：「學號為：A123456789」這類關鍵字後面接檢查碼正確的身分證格式，會被當成身分證字號而一律擋下。
+- **如實寫明：** 確認放行後，信箱、手機、學號會**原樣送到 Google**；這是提醒與確認，不是阻擋，**不得寫成「已防住個資」**。限制不變：無法偵測姓名與地址、不處理市話與居留證、無法防止刻意閃避、本機版沒有這項檢查、Cloudflare 與 Google 那一側的紀錄不在我們控制內。
+- **未確認：** 瀏覽器實際互動（確認卡、兩個按鈕、修改問題、仍要送出）尚待使用者手動確認；正式環境的行為（尚未部署）；學生是否會理解確認卡的文字；每分鐘 3 次的限額下，被偵測到的學生體驗。

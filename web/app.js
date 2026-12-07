@@ -92,6 +92,30 @@ function renderMessageCard(card) {
 function renderCard(card) {
   return card.kind === "answer" ? renderAnswerCard(card) : renderMessageCard(card);
 }
+// 個資確認卡（Worker 版）：文字與兩個按鈕的標籤都來自伺服器的卡片。onEdit／onConfirm 由呼叫端提供。
+function renderConfirmCard(card, onEdit, onConfirm) {
+  const box = makeEl("div", "", "card warn confirm");
+  box.appendChild(makeEl("p", card.message, "message"));
+  const actions = makeEl("div", "", "actions");
+  const editButton = makeEl("button", card.edit_label, "secondary");
+  const confirmButton = makeEl("button", card.confirm_label, "secondary");
+  let used = false;
+  const settle = (action) => {
+    if (used) {
+      return;
+    }
+    used = true;
+    editButton.disabled = true;
+    confirmButton.disabled = true;
+    action();
+  };
+  editButton.addEventListener("click", () => settle(onEdit));
+  confirmButton.addEventListener("click", () => settle(onConfirm));
+  actions.appendChild(editButton);
+  actions.appendChild(confirmButton);
+  box.appendChild(actions);
+  return box;
+}
 
 function addHistoryEntry(question, stage) {
   const entry = makeEl("div", "", "entry");
@@ -200,13 +224,20 @@ async function submit(event) {
     return;
   }
   const entry = addHistoryEntry(question, stage);
+  await sendQuestion(entry, question, stage, false);
+}
+
+// 送出一次請求並把結果畫在這一則紀錄裡。confirmPersonalData 為 true 時，請求多帶確認欄位
+// （使用者在確認卡按了確認按鈕）。原問題只存在這個函式的參數與下面的閉包裡（頁面記憶體），
+// 不寫入任何儲存空間；按鈕按過一次就失效。
+async function sendQuestion(entry, question, stage, confirmPersonalData) {
   scrollToEntry(entry);
   setBusy(true);
   const watchdog = waitingLongText !== "" ? startWatchdog() : null;
   const request = {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question, stage }),
+    body: JSON.stringify(confirmPersonalData ? { question, stage, confirm_personal_data: true } : { question, stage }),
   };
   if (watchdog) {
     request.signal = watchdog.signal;
@@ -224,9 +255,34 @@ async function submit(event) {
     return;
   }
   const card = result ?? unavailableCard();
+  if (card.kind === "confirm_personal_data") {
+    // 先收起「等待中」，再畫確認卡；使用者選擇之前不會呼叫模型
+    entry.appendChild(
+      renderConfirmCard(
+        card,
+        () => {
+          questionBox.value = question;
+          updateForm();
+          questionBox.focus({ preventScroll: true });
+        },
+        () => {
+          if (busy) {
+            return;
+          }
+          sendQuestion(entry, question, stage, true);
+        },
+      ),
+    );
+    scrollToEntry(entry);
+    questionBox.value = ""; // 原問題已經在這則紀錄上，也在上面的閉包裡（頁面記憶體）；輸入框先清空，按確認卡的修改按鈕才放回來
+    setBusy(false);
+    return;
+  }
   entry.appendChild(renderCard(card));
   scrollToEntry(entry); // 卡片加進去後內容變高，再對齊一次這一則的開頭
-  questionBox.value = "";
+  if (!confirmPersonalData) {
+    questionBox.value = ""; // 確認後重送時，輸入框裡可能是使用者新打的字，不要清掉
+  }
   setBusy(false);
   questionBox.focus({ preventScroll: true });
 }
