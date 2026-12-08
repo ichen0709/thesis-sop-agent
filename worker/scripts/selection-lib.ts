@@ -50,6 +50,14 @@ export const MAX_CONSECUTIVE_INVALID = 5;
 export const CLASS_KEYWORDS = /運籌|博士|碩士|在職|國際組|企管/;
 export const isClassUnspecified = (question: string): boolean => !CLASS_KEYWORDS.test(question);
 
+/**
+ * 強制名單：這些題一律視為「沒指定班別」（人工判定，優先於關鍵字規則；其他題維持關鍵字規則）。
+ * t-30 到 t-35 是使用者在線上觀察到的真實問法（2026-12-08），其中 t-30 的題目文字有「碩士」但沒有說是哪個班別。
+ */
+export const FORCED_UNSPECIFIED: ReadonlySet<string> = new Set(["t-30", "t-31", "t-32", "t-33", "t-34", "t-35"]);
+
+export const isUnspecifiedQuestion = (q: { id: string; question: string }): boolean => FORCED_UNSPECIFIED.has(q.id) || isClassUnspecified(q.question);
+
 /** 最終卡片類型對應的預期狀態（卡片 kind：answer、no_info、out_of_scope、unavailable…）。 */
 const EXPECTED_CARD: Record<ExpectedStatus, string> = { answered: "answer", not_in_documents: "no_info", out_of_scope: "out_of_scope" };
 
@@ -362,7 +370,7 @@ function baseRecord(q: Question, run: number, project: SelectionProject): SelRec
     stage: q.stage,
     expected: [...q.expected_docs],
     expected_status: q.expected_status,
-    unspecified_class: isClassUnspecified(q.question),
+    unspecified_class: isUnspecifiedQuestion(q),
     candidates: [],
     skipped: null,
     via: null,
@@ -698,8 +706,8 @@ export async function runSelection(deps: SelectionDeps): Promise<ExitCode> {
     out(line("計畫", { mode: m, questions: scored.length, repeat: o.repeat, calls: n, max_calls: o.maxCalls, gap_sec: o.gapSec, est_minutes: estMinutes(n), daily_quota_share: pct(n, 500), yes: o.yes }));
   }
   // 暫定的「沒指定班別」名單：讓人核對規則有沒有抓錯（全部調整用題目，不限已確認）
-  const unspec = project.questions.filter((q) => isClassUnspecified(q.question));
-  out(line("未指定班別名單", { rule: "keyword", questions: unspec.length, qids: ids(unspec.map((q) => q.id)), scored_qids: ids(unspec.filter((q) => q.confirmed).map((q) => q.id)) }));
+  const unspec = project.questions.filter(isUnspecifiedQuestion);
+  out(line("未指定班別名單", { rule: "keyword", questions: unspec.length, qids: ids(unspec.map((q) => q.id)), scored_qids: ids(unspec.filter((q) => q.confirmed).map((q) => q.id)), forced_ids: ids(project.questions.filter((q) => FORCED_UNSPECIFIED.has(q.id)).map((q) => q.id)) }));
 
   if (scored.length === 0) {
     out(line("用法", { reason: "no_confirmed_questions" }));

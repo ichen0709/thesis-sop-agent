@@ -22,7 +22,9 @@ import {
   callsFor,
   effectiveCount,
   hitOf,
+  FORCED_UNSPECIFIED,
   isClassUnspecified,
+  isUnspecifiedQuestion,
   loadSelectionProject,
   mean,
   median,
@@ -598,6 +600,39 @@ describe("沒指定班別的題：選中文件涵蓋幾個班別", () => {
     const u = find(r, "未指定班別").find((l) => l.includes("rule=keyword") && !l.includes("名單"))!;
     expect(u).toContain("classes_dist=2:1");
     expect(u).toContain("classes_mean=2.00");
+  });
+});
+
+// ---- 強制名單 ----
+describe("沒指定班別的強制名單：t-30 到 t-35 一律視為未指定", () => {
+  it("名單就是 t-30 到 t-35 這六題", () => {
+    expect([...FORCED_UNSPECIFIED]).toEqual(["t-30", "t-31", "t-32", "t-33", "t-34", "t-35"]);
+  });
+  it("名單內的題，即使題目文字有班別關鍵字也算未指定；其他題維持關鍵字規則", () => {
+    expect(isClassUnspecified("碩士要讀幾年才算超過？")).toBe(false); // 關鍵字規則會說「有指定」
+    expect(isUnspecifiedQuestion({ id: "t-30", question: "碩士要讀幾年才算超過？" })).toBe(true);
+    expect(isUnspecifiedQuestion({ id: "t-35", question: "運籌所口試委員" })).toBe(true);
+    expect(isUnspecifiedQuestion({ id: "t-29", question: "博士生口試" })).toBe(false); // 不在名單，照關鍵字
+    expect(isUnspecifiedQuestion({ id: "t-36", question: "博士生口試" })).toBe(false);
+    expect(isUnspecifiedQuestion({ id: "t-20", question: "論文怎麼上傳" })).toBe(true); // 不在名單，沒有關鍵字
+  });
+  it("接進腳本：名單內的題在逐題表與名單輸出都算未指定，名單另印 forced_ids；其他題不受影響", async () => {
+    const specs: Spec[] = [{ id: "t-30", docs: [A], text: "標記 t-30 SENTINEL 碩士要讀幾年才算超過？" }, { id: "x-01", docs: [B], text: "標記 x-01 SENTINEL 運籌所學分" }];
+    const m = new Scripted(byMarker({ "t-30": ids([A, B]), "x-01": ids([B]) }));
+    const r = await run(["--select-only", "--yes"], bankText(specs), m);
+    const rows = Object.fromEntries(find(r, "逐題").map((l) => [field(l, "qid")!, l]));
+    expect(rows["t-30"]).toContain("unspec=true");
+    expect(rows["x-01"]).toContain("unspec=false");
+    const list = find(r, "未指定班別名單")[0]!;
+    expect(list).toContain("qids=t-30 scored_qids=t-30");
+    expect(list).toContain("forced_ids=t-30");
+    const summary = find(r, "未指定班別").find((l) => !l.includes("名單"))!;
+    expect(summary).toContain("qids=t-30 scored_qids=t-30");
+    expect(summary).toContain("classes_dist=2:1");
+  });
+  it("乾跑也印名單；沒有名單內題目時 forced_ids 是 -", async () => {
+    const r = await run([], bankText([{ id: "x-01", docs: [A] }]));
+    expect(find(r, "未指定班別名單")[0]).toContain("forced_ids=-");
   });
 });
 

@@ -111,7 +111,7 @@ describe("eval/questions.json（調整用題庫）", () => {
   const questions = parseBank(QUESTIONS_TEXT, "tune");
 
   it("格式正確、題號不重複、全部是 tune", () => {
-    expect(questions.length).toBe(32);
+    expect(questions.length).toBe(38);
     expect(new Set(questions.map((x) => x.id)).size).toBe(questions.length);
     expect(questions.every((x) => x.split === "tune")).toBe(true);
   });
@@ -123,7 +123,7 @@ describe("eval/questions.json（調整用題庫）", () => {
   });
 
   it("保留驗證檔不存在時照常運作", () => {
-    expect(loadBanks(QUESTIONS_TEXT, null).length).toBe(32);
+    expect(loadBanks(QUESTIONS_TEXT, null).length).toBe(38);
   });
 });
 
@@ -317,7 +317,7 @@ describe("Gemini 路徑（假模型；不送任何請求）", () => {
     expect(t.calls()).toBe(0);
     expect(t.sends()).toBe(0);
     expect(t.writes).toEqual([]);
-    expect(t.lines[0]).toMatch(/^\[計畫\] path=gemini model=gemini-3\.5-flash-lite split=tune questions=32 repeat=3 requests=96 /);
+    expect(t.lines[0]).toMatch(/^\[計畫\] path=gemini model=gemini-3\.5-flash-lite split=tune questions=38 repeat=3 requests=114 /);
     expect(t.lines[1]).toBe("[用法] reason=need_yes");
   });
 

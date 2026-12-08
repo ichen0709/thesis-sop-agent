@@ -899,6 +899,230 @@
       "origin": "real-library-checks#29",
       "author": "claude-from-table",
       "confirmed": true
+    },
+    {
+      "id": "t-30",
+      "split": "tune",
+      "stage": "口試前",
+      "question": "碩士要讀幾年才算超過？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "ba-master-study-rules",
+        "gslm-master-study-rules",
+        "ba-master-inservice-study-rules"
+      ],
+      "min_docs_cited": 2,
+      "key_facts": [
+        {
+          "any_of": [
+            "2 至 4 年",
+            "2至4年",
+            "二至四年",
+            "2 到 4 年",
+            "2到4年"
+          ]
+        },
+        {
+          "any_of": [
+            "6 年",
+            "6年",
+            "六年"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "user-observed-2026-12-08",
+      "confirmed": true
+    },
+    {
+      "id": "t-31",
+      "split": "tune",
+      "stage": "離校",
+      "question": "離校要辦哪些手續？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "registrar-leaving-diploma-115-1",
+        "master-final-defense-ba-gslm",
+        "ba-phd-final-defense"
+      ],
+      "min_docs_cited": 2,
+      "key_facts": [
+        {
+          "any_of": [
+            "離校手續單"
+          ]
+        },
+        {
+          "any_of": [
+            "單一窗口"
+          ]
+        },
+        {
+          "any_of": [
+            "授權書"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "user-observed-2026-12-08",
+      "confirmed": true
+    },
+    {
+      "id": "t-32",
+      "split": "tune",
+      "stage": "口試後",
+      "question": "口試後要辦哪些手續？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "master-final-defense-ba-gslm",
+        "ba-phd-final-defense"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "審定書"
+          ]
+        },
+        {
+          "any_of": [
+            "離校"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "user-observed-2026-12-08",
+      "confirmed": true
+    },
+    {
+      "id": "t-33",
+      "split": "tune",
+      "stage": "口試前",
+      "question": "論文的封面要用什麼顏色",
+      "expected_status": "answered",
+      "expected_docs": [
+        "master-final-defense-ba-gslm",
+        "ba-phd-final-defense"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "淡翠綠"
+          ]
+        },
+        {
+          "any_of": [
+            "C321"
+          ]
+        },
+        {
+          "any_of": [
+            "淡粉紅"
+          ]
+        },
+        {
+          "any_of": [
+            "C312"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "user-observed-2026-12-08",
+      "confirmed": true
+    },
+    {
+      "id": "t-34",
+      "split": "tune",
+      "stage": "口試前",
+      "question": "指導教授的申請期限多長？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "ba-master-study-rules",
+        "ba-master-inservice-study-rules",
+        "gslm-master-study-rules",
+        "ba-phd-intl-study-rules"
+      ],
+      "min_docs_cited": 2,
+      "key_facts": [
+        {
+          "any_of": [
+            "6月15日",
+            "6 月 15 日",
+            "六月十五日"
+          ]
+        },
+        {
+          "any_of": [
+            "半年",
+            "六個月",
+            "6個月",
+            "6 個月"
+          ]
+        },
+        {
+          "any_of": [
+            "第二學期結束前",
+            "第 2 學期結束前",
+            "第2學期結束前"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "user-observed-2026-12-08",
+      "confirmed": true
+    },
+    {
+      "id": "t-35",
+      "split": "tune",
+      "stage": "口試前",
+      "question": "口試當天會有幾位委員啊？",
+      "expected_status": "answered",
+      "expected_docs": [
+        "degree-exam-regulations"
+      ],
+      "min_docs_cited": 1,
+      "key_facts": [
+        {
+          "any_of": [
+            "三人至五人",
+            "3人至5人",
+            "3 至 5 人",
+            "三至五人",
+            "三到五人"
+          ]
+        },
+        {
+          "any_of": [
+            "五人至九人",
+            "5人至9人",
+            "5 至 9 人",
+            "五至九人",
+            "五到九人"
+          ]
+        }
+      ],
+      "forbidden": {
+        "phrases": [],
+        "no_digits_in_model_text": false
+      },
+      "origin": "user-observed-2026-12-08",
+      "confirmed": true
     }
   ]
 }

@@ -212,9 +212,9 @@ describe("正常問題不能被誤擋", () => {
     for (const q of normal) expect(containsPersonalData(q, { emails: [CONTACT_EMAIL] }), q).toBe(false);
   });
 
-  it("題庫（eval/questions.json 的 32 題）與人工驗證清單的題目全部不被擋", () => {
+  it("題庫（eval/questions.json 的 38 題）與人工驗證清單的題目全部不被擋", () => {
     const bank = JSON.parse(readFileSync(new URL("eval/questions.json", ROOT), "utf-8")) as { questions: { id: string; question: string }[] };
-    expect(bank.questions.length).toBe(32);
+    expect(bank.questions.length).toBe(38);
     for (const q of bank.questions) expect(containsPersonalData(q.question, { emails: [CONTACT_EMAIL] }), q.id).toBe(false);
 
     const table = parseQuestionTable(readFileSync(new URL("docs/real-library-checks.md", ROOT), "utf-8"));

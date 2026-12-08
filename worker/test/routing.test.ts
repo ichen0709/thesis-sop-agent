@@ -326,7 +326,7 @@ describe("真實文件庫的分析表（初稿由 AI 擬、人工審核）", () 
 
   it("每份文件的 example_questions 都與題庫（eval/questions.json）的每一題不相同也不相近", () => {
     const evalQuestions = parseEvalQuestions(readFileSync(path.join(REPO_ROOT, "eval", "questions.json"), "utf-8"));
-    expect(evalQuestions.length).toBe(32);
+    expect(evalQuestions.length).toBe(38);
     for (const e of entries()) {
       for (const q of e.example_questions) {
         for (const t of evalQuestions) expect(tooSimilar(q, t.question), `${e.id}：${q} ↔ ${t.id}`).toBe(false);
