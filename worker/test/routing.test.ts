@@ -137,7 +137,7 @@ describe("buildRoutingTable：欄位檢查", () => {
       },
     });
     expect(r.problems).toContain(`a：summary 超過 ${ROUTING_LIMITS.summaryMax} 字`);
-    expect(r.problems.some((p) => p.startsWith("a：topics 需要 3 到 12 項"))).toBe(true);
+    expect(r.problems.some((p) => p.startsWith("a：topics 需要 3 到 24 項"))).toBe(true);
     expect(r.problems.some((p) => p.startsWith("a：example_questions 需要 3 到 5 項"))).toBe(true);
     expect(r.problems.some((p) => p.startsWith("a：not_for 需要 0 到 5 項"))).toBe(true);
   });
@@ -164,6 +164,20 @@ describe("buildRoutingTable：欄位檢查", () => {
     expect(r.problems).toContain("a：topics 必須是非空字串的清單");
     expect(r.problems).toContain("a：example_questions 必須是非空字串的清單");
     expect(r.problems).toContain("b：topics 必須是非空字串的清單");
+  });
+
+  it("topics 上限是 24：剛好 24 項通過", () => {
+    expect(ROUTING_LIMITS.topicsMax).toBe(24);
+    const topics = Array.from({ length: 24 }, (_, i) => `主題${i + 1}`);
+    const r = table({ a: { ...GOOD, topics: j(topics) } });
+    expect(r.problems).toEqual([]);
+    expect(r.table[0]?.topics).toHaveLength(24);
+  });
+
+  it("topics 上限是 24：25 項報錯", () => {
+    const topics = Array.from({ length: 25 }, (_, i) => `主題${i + 1}`);
+    const r = table({ a: { ...GOOD, topics: j(topics) } });
+    expect(r.problems.some((p) => p.startsWith("a：topics 需要 3 到 24 項"))).toBe(true);
   });
 
   it("同一份文件的項目重複 → 有問題", () => {
@@ -264,7 +278,7 @@ describe("runBuild 與語意分析表", () => {
     const bad = makeProject({ "library/a.md": doc("a", "內文。\n", { ...GOOD, topics: j(["甲"]) }) });
     const first = runBuild({ root: bad, out: outDir(ok) });
     expect(first.exitCode).toBe(1);
-    expect(first.stderr.join("\n")).toContain("a：topics 需要 3 到 12 項");
+    expect(first.stderr.join("\n")).toContain("a：topics 需要 3 到 24 項");
     expect(() => readFileSync(path.join(outDir(ok), ROUTING_FILE))).toThrow();
   });
 

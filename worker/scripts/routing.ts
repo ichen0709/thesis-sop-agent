@@ -21,7 +21,7 @@ import { ROUTING_FIELDS, type RawRouting } from "./library";
 export const ROUTING_LIMITS = {
   summaryMax: 80,
   topicsMin: 3,
-  topicsMax: 12,
+  topicsMax: 24,
   topicMax: 16,
   questionsMin: 3,
   questionsMax: 5,

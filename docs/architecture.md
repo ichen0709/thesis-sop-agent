@@ -291,7 +291,7 @@ description: 一句話的摘要         # 新寫的摘要，只用在 index.md�
 （內文）
 ```
 
-- **語意分析表欄位（選文件用，2026-12-07 新增，選填；見 `docs/cloudflare-plan.md` 17.20）：** `summary`（一句摘要，80 字內）、`topics`（關鍵詞，3 到 12 個）、`example_questions`（這份文件能回答的問題範例，3 到 5 題，每題 40 字內，**不得與 `eval/questions.json` 的題目相同或相近**）、`not_for`（明確不適用的對象，選填）。內容初稿由 AI 擬、人工審核。`build:library` 檢查後只為公開文件產生 `worker/src/generated/routing.ts`；這四個欄位不進 `LibraryDoc`、不進回答用的 prompt。只要有一份公開文件寫了其中任何一欄，所有公開文件都必須有前三欄。本機版（Python）認得並忽略這四個欄位。
+- **語意分析表欄位（選文件用，2026-12-07 新增，選填；見 `docs/cloudflare-plan.md` 17.20）：** `summary`（一句摘要，80 字內）、`topics`（關鍵詞，3 到 24 個；原為 3 到 12 個，2026-12-09 依整體覆蓋檢查改為 24）、`example_questions`（這份文件能回答的問題範例，3 到 5 題，每題 40 字內，**不得與 `eval/questions.json` 的題目相同或相近**）、`not_for`（明確不適用的對象，選填）。內容初稿由 AI 擬、人工審核。`build:library` 檢查後只為公開文件產生 `worker/src/generated/routing.ts`；這四個欄位不進 `LibraryDoc`、不進回答用的 prompt。只要有一份公開文件寫了其中任何一欄，所有公開文件都必須有前三欄。本機版（Python）認得並忽略這四個欄位。
 
 - **OKF v0.3：** 文件庫最上層的 `index.md` 是目錄（`okf_version`、`title`、`description` 加條目 `- [標題](./檔名.md) - 描述`），只列公開文件，標題與描述必須和各文件檔頭一致，建置時檢查。`type`、`description` 不進登記表，所以不影響 prompt、字數預算與出處驗證。
 
