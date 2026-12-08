@@ -9,6 +9,7 @@ import { type Env } from "./env";
 import { modelFromEnv } from "./gemini-env";
 import { CONTACT, MAX_PROMPT_CHARS, STAGES } from "./generated/data";
 import { LIBRARY } from "./generated/library";
+import { ROUTING_TABLE } from "./generated/routing";
 import { createHandler } from "./handler";
 
 // Durable Object 的類別必須從主程式匯出，wrangler 才找得到（每日計數，見 daily-count.ts）
@@ -29,6 +30,7 @@ export default {
       stages: STAGES,
       contact: CONTACT,
       maxPromptChars: MAX_PROMPT_CHARS,
+      routing: ROUTING_TABLE,
       model: modelFromEnv(env, http),
       access,
       logSink: (line) => console.log(line),

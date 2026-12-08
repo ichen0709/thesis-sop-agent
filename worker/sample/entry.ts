@@ -9,6 +9,7 @@ import { modelFromEnv } from "../src/gemini-env";
 import { createHandler } from "../src/handler";
 import { CONTACT, MAX_PROMPT_CHARS, STAGES } from "./generated/data";
 import { LIBRARY } from "./generated/library";
+import { ROUTING_TABLE } from "./generated/routing";
 
 // Durable Object 的類別必須從主程式匯出（每日計數）
 export { DailyCounter } from "../src/daily-counter-do";
@@ -31,6 +32,7 @@ export default {
       stages: STAGES,
       contact: CONTACT,
       maxPromptChars: MAX_PROMPT_CHARS,
+      routing: ROUTING_TABLE,
       model: modelFromEnv(env, http),
       access,
       logSink: (line) => console.log(line),

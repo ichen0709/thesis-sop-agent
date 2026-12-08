@@ -81,6 +81,20 @@ export function parseConfig(env: Env): Config {
   };
 }
 
+/**
+ * 選文件開關（預設關閉）。只認 "on"（去掉前後空白、不分大小寫）；沒寫、空字串、寫錯一律關閉。
+ * 打開時每個問題會多一次 Gemini 呼叫，所以全站每分鐘上限要同時調成 7（見 scripts/check-deploy-config.ts）。
+ * 不放進 Config，免得既有的設定結構與測試預期值改變。
+ */
+export interface SelectionEnv {
+  /** 非機密：選文件開關。只有 "on" 才打開；沒寫或其他值都是關閉。（與 DAILY_COUNTER 的 DailyEnv 同樣另外宣告。） */
+  DOC_SELECTION?: string;
+}
+
+export function docSelectionOn(env: Env & SelectionEnv): boolean {
+  return (env.DOC_SELECTION ?? "").trim().toLowerCase() === "on";
+}
+
 export type BypassState = "off" | "active" | "refused";
 
 /**

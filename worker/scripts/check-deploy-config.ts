@@ -36,6 +36,12 @@ const FORBIDDEN_VAR_NAME = /KEY|SALT|TOKEN|SECRET|PASSWORD/i;
 // placement 只接受「指定區域」：{ region } 或 { mode: "targeted", region }。
 // region 的「雲端業者:區域」格式依 Cloudflare 文件的記憶，未確認；wrangler 本身只檢查是非空字串。
 const PLACEMENT_REGION = /^(gcp|aws|azure):[a-z0-9-]{2,40}$/;
+/**
+ * 選文件（vars.DOC_SELECTION = "on"）打開時，每個問題會送兩次 Gemini 呼叫（選文件一次、回答一次）。
+ * 免費層每分鐘 15 次，全站 8 次 × 2 = 16 會超過，所以打開時全站每分鐘上限必須是 7（7 × 2 = 14）。
+ * 關閉（沒寫或 "off"）時不檢查這一項，維持原本的 8。
+ */
+export const GLOBAL_LIMIT_WHEN_SELECTING = 7;
 const FORBIDDEN_CONTENT = /sample|demo|library_ok/i;
 
 /** 去掉整行 // 註解後解析（wrangler 接受註解；其他測試直接 JSON.parse，所以現在的檔案沒有註解）。 */
@@ -80,6 +86,19 @@ export function checkConfig(config: unknown, text: string): CheckResult {
   const limiterNames = limiters.map((r) => (isObj(r) ? r["name"] : undefined));
   if (limiterNames.length !== 2 || !limiterNames.includes("USER_LIMITER") || !limiterNames.includes("GLOBAL_LIMITER")) {
     problems.push("ratelimits 必須恰好有 USER_LIMITER 與 GLOBAL_LIMITER");
+  }
+  // 選文件開關：只接受 "on"／"off"（沒寫等於 off）；on 時全站每分鐘上限必須是 7（限流是部署設定，程式沒辦法在執行時改它）
+  const selectionSwitch = vars["DOC_SELECTION"];
+  if (selectionSwitch !== undefined) {
+    if (selectionSwitch !== "on" && selectionSwitch !== "off") {
+      problems.push('DOC_SELECTION 只能寫 "on" 或 "off"（沒寫等於 off）');
+    } else if (selectionSwitch === "on") {
+      const global = limiters.find((r) => isObj(r) && r["name"] === "GLOBAL_LIMITER");
+      const simple = isObj(global) && isObj(global["simple"]) ? global["simple"] : null;
+      if (simple === null || simple["limit"] !== GLOBAL_LIMIT_WHEN_SELECTING) {
+        problems.push(`DOC_SELECTION 是 on 時，GLOBAL_LIMITER 的 limit 必須是 ${GLOBAL_LIMIT_WHEN_SELECTING}（每個問題會呼叫兩次 Gemini，免費層每分鐘 15 次）`);
+      }
+    }
   }
   const bindings = isObj(config["durable_objects"]) && Array.isArray(config["durable_objects"]["bindings"]) ? config["durable_objects"]["bindings"] : [];
   const hasCounter = bindings.some((b) => isObj(b) && b["name"] === "DAILY_COUNTER" && b["class_name"] === "DailyCounter");

@@ -138,6 +138,11 @@ export interface SendInit {
 }
 export type Send = (url: string, init: SendInit) => Promise<Response>;
 
+/** 請求可以把上限調小（選文件用），不能調大：沒給、不是正整數、或比預設大，一律取預設。 */
+function boundedPositive(value: number | undefined, ceiling: number): number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0 && value < ceiling ? value : ceiling;
+}
+
 /**
  * 請求本文。只有這六個欄位；明確不送：tools、tool_choice、agent、environment、env、
  * previous_interaction_id、background、stream、safety_settings、temperature／top_p／top_k、
@@ -149,13 +154,13 @@ export function buildRequestBody(model: string, request: ModelRequest): Record<s
     system_instruction: request.system_prompt,
     input: request.prompt,
     generation_config: {
-      max_output_tokens: MAX_OUTPUT_TOKENS,
+      max_output_tokens: boundedPositive(request.token_limit, MAX_OUTPUT_TOKENS),
       thinking_level: THINKING_LEVEL,
     },
     response_format: {
       type: "text",
       mime_type: "application/json",
-      schema: buildResponseSchema(),
+      schema: request.output_schema ?? buildResponseSchema(),
     },
     store: false,
   };
@@ -337,7 +342,7 @@ export function createGeminiModel(settings: GeminiSettings): ModelClient {
 
   return {
     async call(request: ModelRequest): Promise<ModelOutcome> {
-      const signal = makeSignal(timeoutMs); // 同一個 signal 管「送出請求」與「讀完回應本文」
+      const signal = makeSignal(boundedPositive(request.timeout_ms, timeoutMs)); // 同一個 signal 管「送出請求」與「讀完回應本文」；逾時只能縮短
       try {
         const init: SendInit = {
           method: "POST",

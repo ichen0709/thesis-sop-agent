@@ -295,6 +295,7 @@ description: 一句話的摘要         # 新寫的摘要，只用在 index.md�
 
 - **OKF v0.3：** 文件庫最上層的 `index.md` 是目錄（`okf_version`、`title`、`description` 加條目 `- [標題](./檔名.md) - 描述`），只列公開文件，標題與描述必須和各文件檔頭一致，建置時檢查。`type`、`description` 不進登記表，所以不影響 prompt、字數預算與出處驗證。
 
+- **選文件（階段 2，2026-12-08；開關 `DOC_SELECTION`，預設 `off`，見 `docs/cloudflare-plan.md` 17.20）：** 打開時，`ask()` 在 `selectDocuments(階段)` 之後多一步：第一次 Gemini 呼叫只送問題、階段與該階段候選文件的語意分析表（不含文件本文），輸出 `{"doc_ids": [...]}`（最多 3 份）；Worker 嚴格驗證（只有 `doc_ids` 一個欄位、1 到 3 個、都在候選裡、不重複），通過才只把選中的文件放進回答用的 prompt；失敗或輸出無效一律退回「該階段全部放入」（等同這個問題多一次呼叫）。模組在 `worker/src/doc-select.ts`；選文件與回答走同一個 `ModelClient`（同一個 `GeminiClient`、同一個網路函式），沒有第二個對外送出點。選文件那次的輸出上限 256、逾時 15 秒（回答用 4096、60 秒）。出處驗證、聯絡資訊與字數預算不變（驗證用的是實際放進 prompt 的文件）。開關打開時全站每分鐘上限必須是 7（關閉時維持 8），由 `npm run check:config` 把關。
 - 三個必填欄位對應需求說明：`source`、`version_date`、`public`。
 - **檔頭是唯一的登記處。** 程式啟動時掃描 `library/`，建出登記表，不另外維護第二份清單，避免兩邊不一致。
 - 缺欄位或日期格式錯誤，啟動時直接報錯並指出是哪個檔案。
@@ -443,7 +444,8 @@ log = "logs/app.log"
 **紀錄**（`worker/src/applog.ts`）：只記三樣，由注入的函式輸出（Worker 內是 `console.log`）：時間、錯誤代號、失敗的步驟。
 
 - 代號（固定列舉）：`timeout`、`bad_format`、`verify_failed`、`library_empty`、`bad_origin`、`over_budget`、`internal_error`、`term_not_in_document`、`term_not_a_semester`、`api_auth`、`api_rate_limited`、`api_quota_exceeded`、`api_error`（其他 4xx，或看不出代碼的 400）、`api_failed_precondition`、`api_invalid_argument`、`api_not_found`、`api_server_error`、`api_network`、`api_redirect`、`api_response_too_large`、`api_interaction_failed`（原本都記成 `api_error`，2026-12-04 拆開，對照見 `docs/cloudflare-plan.md` 第 5 節）、`api_overloaded`（HTTP 503）、`safety_blocked`、`recitation_blocked`、`max_tokens`、`rate_limited`、`access_denied`、`access_unavailable`、`config_missing`、`content_too_long`、`content_has_code`、`content_url_rejected`（Worker 版的回答內容限制，見 `docs/cloudflare-plan.md` 17.12）、`daily_limit_user`、`daily_limit_global`（每日次數上限，見 17.13）、`personal_data_blocked`、`personal_data_confirm_needed`、`personal_data_confirmed`（送出前的個資檢查，見 17.18、17.19）。
-- 步驟：`select_docs`、`call_model`、`parse`、`verify`、`request_check`、`access_check`、`rate_limit`。
+- 步驟：`select_docs`、`call_model`、`parse`、`verify`、`request_check`、`access_check`、`rate_limit`、`select_call`（選文件，2026-12-08 新增）。
+- 選文件新增兩個代號：`select_invalid`（選文件的輸出不合格）、`select_fallback`（退回「該階段全部放入」）；選文件呼叫本身失敗時沿用既有的模型失敗代號，步驟記 `select_call`。紀錄仍只有時間、代號、步驟，不含問題、文件 id 或分析表內容。見 `docs/cloudflare-plan.md` 17.20。
 - **不記**：問題、階段、回答、設定值、信箱、IP、`Host`／`Origin` 的值、例外與 Google 的錯誤訊息、金鑰。紀錄函式只接受固定代號。
 
 ## 11. 安全五項防護

@@ -7,10 +7,12 @@
 import type { AppLog, ErrorType, Step } from "./applog";
 import { type AnswerCard, type ContactBlock, type MessageCard, buildAnswerCard, cleanText, messageCard, overloadedCard } from "./cards";
 import { checkContent } from "./content-limits";
+import { chooseDocuments } from "./doc-select";
 import { MIN_QUOTE_CHARS } from "./env";
 import type { ModelClient } from "./model";
 import { SYSTEM_PROMPT, StageError, buildPrompt, validateStage } from "./prompt";
 import { pyLen, pyStrip } from "./pystr";
+import type { RoutingEntry } from "./routing";
 import { SchemaError, parseModelResponse } from "./schema";
 import { type Library, selectDocuments, selectionById } from "./selector";
 import {
@@ -69,6 +71,11 @@ export interface AskDeps {
   log: AppLog;
   /** 文件總字數上限；沒給或 0 = 不限制。 */
   maxPromptChars?: number;
+  /**
+   * 選文件（DOC_SELECTION）。沒給或 null = 關閉（既有流程，完全不變）；
+   * 有給 = 先用分析表選文件再回答，每個問題多一次 Gemini 呼叫。
+   */
+  docSelection?: { routing: readonly RoutingEntry[] } | null;
 }
 
 /**
@@ -82,7 +89,7 @@ export async function ask(deps: AskDeps, question: string, stage: string | null)
   const noInfo = () => messageCard("no_info", deps.contact);
 
   try {
-    const selection = selectDocuments(deps.library, stage, deps.maxPromptChars ?? 0);
+    let selection = selectDocuments(deps.library, stage, deps.maxPromptChars ?? 0);
     if (selection.status === "library_empty") {
       note("library_empty");
       return unavailable();
@@ -93,6 +100,19 @@ export async function ask(deps: AskDeps, question: string, stage: string | null)
       return unavailable();
     }
     if (selection.status === "no_docs_for_stage") return noInfo(); // 正常結果，不算錯誤，不記錄
+
+    // 選文件（只有開關打開、而且模型已接上時）。失敗或輸出無效一律退回「該階段全部放入」＝ 現有流程，
+    // 等同這個問題多一次呼叫。紀錄只有固定代號（原因，再加 select_fallback），不含任何內容。
+    if (deps.docSelection && deps.model !== null) {
+      step = "select_call";
+      const chosen = await chooseDocuments(deps.model, question, stage, selection.docs.map((d) => d.id), deps.docSelection.routing);
+      if (chosen.kind === "fallback") {
+        for (const reason of chosen.reasons) note(reason);
+      } else if (chosen.kind === "selected") {
+        const keep = new Set(chosen.ids);
+        selection = { status: "ok", docs: selection.docs.filter((d) => keep.has(d.id)) };
+      }
+    }
 
     step = "call_model";
     if (deps.model === null) {

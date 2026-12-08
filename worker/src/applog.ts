@@ -42,6 +42,9 @@ export const ERROR_TYPES = [
   "personal_data_blocked",
   "personal_data_confirm_needed",
   "personal_data_confirmed",
+  // 選文件（DOC_SELECTION 打開時）：輸出無效，與退回「該階段全部放入」。選文件呼叫本身的失敗沿用上面的模型失敗代號。
+  "select_invalid",
+  "select_fallback",
 ] as const;
 
 export const STEPS = [
@@ -52,6 +55,7 @@ export const STEPS = [
   "request_check",
   "access_check",
   "rate_limit",
+  "select_call",
 ] as const;
 
 export type ErrorType = (typeof ERROR_TYPES)[number];

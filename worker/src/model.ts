@@ -63,6 +63,15 @@ export interface ModelRequest {
   system_prompt: string;
   /** 文件區塊、階段與問題（問題與文件都只是資料）。 */
   prompt: string;
+  /**
+   * 選填，只有「選文件」那次呼叫會用：結構化輸出的 JSON schema（沒給就是回答用的格式）。
+   * 與供應商無關的 JSON schema 物件；怎麼放進請求由 gemini-client.ts 決定。
+   */
+  output_schema?: Record<string, unknown>;
+  /** 選填：輸出上限（含思考）。只能比預設更小，更大的值一律取預設。 */
+  token_limit?: number;
+  /** 選填：這次呼叫的逾時毫秒數。只能比預設更短，更長的值一律取預設。 */
+  timeout_ms?: number;
 }
 
 /**

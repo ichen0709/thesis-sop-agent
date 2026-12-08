@@ -9,11 +9,12 @@ import { readLimitedBody, parseJsonObject } from "./body";
 import { DISCLAIMER, UI_TEXT, UNAVAILABLE_TEXT, contactBlock, dailyLimitCard, personalDataCard, personalDataConfirmCard, rateLimitedCard, messageCard } from "./cards";
 import type { Contact } from "./contact";
 import { DEFAULT_DAILY_LIMITS, type DailyEnv, type DailyLimits, checkDaily, taiwanDay } from "./daily-count";
-import { type Env, localBypassState, parseConfig } from "./env";
+import { type Env, type SelectionEnv, docSelectionOn, localBypassState, parseConfig } from "./env";
 import { hostAllowed, originAllowed, withSecurityHeaders } from "./guard";
 import type { ModelClient } from "./model";
 import { classifyPersonalData } from "./pii-check";
 import { checkRateLimit } from "./ratelimit";
+import type { RoutingEntry } from "./routing";
 import { type Library } from "./selector";
 import type { Stages } from "./stages";
 import { lastUpdatedOf } from "./meta";
@@ -24,6 +25,8 @@ export interface HandlerDeps {
   contact: Contact | null;
   /** 每個階段文件總字數的上限（來自 config.toml，建置時打包）；沒給或 0 = 不限制。 */
   maxPromptChars?: number;
+  /** 語意分析表（選文件用，來自建置時打包的 generated/routing.ts）；沒給 = 空表。只有 DOC_SELECTION 打開時才會用到。 */
+  routing?: readonly RoutingEntry[];
   /** 模型由外面注入；null 代表還沒接上（問答會回「無法回答」並記 config_missing）。 */
   model: ModelClient | null;
   access: AccessVerifier;
@@ -137,7 +140,8 @@ export function createHandler(deps: HandlerDeps): (request: Request, env: Env) =
         note("internal_error", "rate_limit");
         return json(messageCard("unavailable", contact));
       }
-      const card = await ask({ library: deps.library, contact, model: deps.model, log, maxPromptChars: deps.maxPromptChars ?? 0 }, input.question, input.stage);
+      const docSelection = docSelectionOn(env as Env & SelectionEnv) ? { routing: deps.routing ?? [] } : null; // 預設關閉；打開時每個問題多一次呼叫
+      const card = await ask({ library: deps.library, contact, model: deps.model, log, maxPromptChars: deps.maxPromptChars ?? 0, docSelection }, input.question, input.stage);
       return json(card);
     }
     if (path.startsWith("/api/")) return json({ error: "not_found" }, 404);

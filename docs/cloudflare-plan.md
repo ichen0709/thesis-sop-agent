@@ -108,8 +108,8 @@
   代號：`timeout`、`bad_format`、`verify_failed`、`library_empty`、`bad_origin`、`over_budget`、`internal_error`、
   `term_not_in_document`、`term_not_a_semester`、`api_auth`、`api_rate_limited`、`api_quota_exceeded`、`api_error`、`api_failed_precondition`、`api_invalid_argument`、`api_not_found`、`api_server_error`、`api_network`、`api_redirect`、`api_response_too_large`、`api_interaction_failed`、`api_overloaded`、
   `safety_blocked`、`recitation_blocked`、`max_tokens`、`rate_limited`、`access_denied`、`access_unavailable`、`config_missing`、
-  `content_too_long`、`content_has_code`、`content_url_rejected`、`daily_limit_user`、`daily_limit_global`、`personal_data_blocked`、`personal_data_confirm_needed`、`personal_data_confirmed`（個資檢查，見 17.18、17.19）。
-  步驟：`select_docs`、`call_model`、`parse`、`verify`、`request_check`、`access_check`、`rate_limit`。
+  `content_too_long`、`content_has_code`、`content_url_rejected`、`daily_limit_user`、`daily_limit_global`、`personal_data_blocked`、`personal_data_confirm_needed`、`personal_data_confirmed`（個資檢查，見 17.18、17.19）、`select_invalid`、`select_fallback`（選文件，見 17.20）。
+  步驟：`select_docs`、`call_model`、`parse`、`verify`、`request_check`、`access_check`、`rate_limit`、`select_call`（選文件，見 17.20）。
 
 **部署後怎麼判讀拆開的代號（2026-12-04 整理；標「未確認」的都沒有真實樣本或官方說明佐證）**
 
@@ -1031,3 +1031,14 @@ npm audit --omit=dev
 - 不檢查 `eval/holdout.json`：example_questions 只與 `eval/questions.json` 比對（依指示）。
 - `expected_docs` 由使用者與夥伴逐題確認；`confirmed` 沒有被修改。
 - **未確認：** 分析表內容是否能讓模型選對文件（階段 3 評測）；相似度門檻 0.6 是依我們草稿的實際結果訂的，不是依大量資料訂的。
+
+**階段 2（Worker 選文件模組，2026-12-08，已實作、尚未部署、尚未評測）：**
+- **開關：** 環境變數 `DOC_SELECTION`，只認 `"on"`（去掉前後空白、不分大小寫）；沒寫、空字串、寫錯一律關閉。預設關閉；**正式的 `wrangler.jsonc` 沒有寫這個變數**，所以目前行為與部署 F 完全相同。關閉時完全不碰選文件的程式，既有測試的預期值一個都沒改。
+- **流程（方案乙）：** `selectDocuments(階段)` 之後，若開關打開而且模型已接上，先做一次選文件呼叫：只送「問題、階段、該階段候選文件的分析表」，**不含文件本文**；輸出 `{"doc_ids": [...]}`，最多 3 份；結構化輸出的 schema 把每個 id 限制在候選清單內（enum）。Worker 另外嚴格驗證（zod strictObject，只有 `doc_ids` 一個欄位、1 到 3 個、都在候選裡、不重複），**不做任何修補**（不剝程式碼圍欄、不去重複、不丟掉不在候選裡的 id）。通過才只把選中的文件（依候選原本順序）放進回答用的 prompt。候選只有 1 份時不呼叫選文件。
+- **失敗一律退回現有流程：** 選文件失敗或輸出無效時，退回「該階段全部放入」。**這等同這個問題多一次呼叫**（先呼叫選文件，再照舊呼叫回答），不是「不算重試」。選文件呼叫本身不重試（每次最多一次）。分析表是空的、或候選缺分析表時，不呼叫選文件，直接退回。
+- **同一個客戶端：** 選文件與回答用同一個 `ModelClient`（同一個 `GeminiClient`、同一個網路函式），`gemini-client.ts` 仍然只有一處呼叫 `send`，沒有第二個對外送出點。`ModelRequest` 多了三個選填欄位：`output_schema`（選文件的 schema）、`token_limit`（輸出上限，只能比預設小）、`timeout_ms`（逾時，只能比預設短）。選文件用 256 與 15 秒（回答用 4096 與 60 秒）；沒給這三個欄位時請求與以前完全相同。思考等級沿用 `low`（**未確認**：256 個 token 含思考，`low` 是否夠用、是否有更低的等級可用，要在階段 3 實測；不夠用時會被截斷，記 `max_tokens` 並退回）。
+- **紀錄：** 新增步驟 `select_call`；新增代號 `select_invalid`（輸出不合格）、`select_fallback`（退回）。選文件呼叫本身失敗時沿用模型失敗代號（例如 `api_overloaded`、`timeout`、`safety_blocked`）、被截斷記 `max_tokens`，步驟都是 `select_call`，之後再加一筆 `select_fallback`。成功時沒有任何紀錄。紀錄仍只有時間、代號、步驟。
+- **防護 3：** 選文件的 prompt 是固定規則加固定區塊（`<routing_table>`、`<entry>`、`<student_stage>`、`<student_question>`）；問題與分析表內容先經 `neutralizeForSelection`（回答用的 `neutralize` 加上 `routing_table`、`entry` 兩個標記），區塊不會被問題或分析表裡的標記關閉；系統提示明說區塊內都是資料。有對應測試。
+- **全站每分鐘上限：** 打開時每個問題送兩次 Gemini 呼叫，原本的 8 × 2 = 16 會超過免費層每分鐘 15 次，所以**打開時全站每分鐘上限調為 7**（7 × 2 = 14）；關閉時維持 8。每分鐘限制與每日次數仍然**每個問題各計一次**（在 `ask()` 之前），不因為兩次呼叫而重複計。限流是 `wrangler.jsonc` 的部署設定，程式在執行時無法改它，所以由 `npm run check:config`（`scripts/check-deploy-config.ts`）檢查：`DOC_SELECTION` 是 `"on"` 時，`GLOBAL_LIMITER` 的 `limit` 必須是 7，否則部署前檢查失敗；值只能是 `"on"` 或 `"off"`。關閉或沒寫時不檢查這一項。**要打開開關時，需要同時改 `wrangler.jsonc`（加 `"DOC_SELECTION": "on"`，並把 `GLOBAL_LIMITER` 的 limit 改成 7），而且 `test/no-fake-switch.test.ts` 裡「vars 只有允許的鍵」的清單與 `test/ratelimit-config.test.ts` 裡寫死的 8 都要隨之更新；這幾處是打開開關時才會碰到的既有預期值，這次沒有動。**
+- **未確認：** 選文件的 prompt 措辭與分析表能否讓模型選對文件（階段 3 評測）；`low` 思考等級加 256 token 是否夠用；選文件失敗退回的實際比例；503 與選文件的關聯（每個問題兩次呼叫是否讓 503 更常出現）；未指定班別的一般問題是否因此能同時選到博士班與碩士班的文件（見 `docs/real-library-checks.md` 已知現象）。
+- **資料處理：** 開關打開時，同一個問題會送到 Google **兩次**（選文件一次、回答一次）；兩次都包含問題原文，確認放行的個資也一樣。見 `docs/data-handling.md`。
