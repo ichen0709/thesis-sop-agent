@@ -14,7 +14,7 @@ import { AppLog } from "../src/applog";
 import { InputError, ask, validateInput } from "../src/ask";
 import { type ContactBlock, contactBlock } from "../src/cards";
 import { parseContactText } from "../src/contact";
-import { chooseDocuments } from "../src/doc-select";
+import { MAX_SELECTED_DOCS, chooseDocuments } from "../src/doc-select";
 import { DEFAULT_MODEL, type Send, createGeminiModel, validApiKey, validModelName } from "../src/gemini-client";
 import type { ModelClient, ModelOutcome, ModelRequest } from "../src/model";
 import { buildPrompt } from "../src/prompt";
@@ -471,7 +471,7 @@ export interface Summary {
   candidates_missing_qids: string[];
   select: { calls: number; ok: number; invalid: number; fallback: number; max_tokens: number; skipped: number; other: Record<string, number> };
   docs_per_question: { mean: number | null; dist: string };
-  at_cap: { qids: string[]; expected_ge3: string[]; miss: string[] };
+  at_cap: { qids: string[]; expected_ge_cap: string[]; miss: string[] };
   empty_expected: { runs: number; dist: string; by_doc: string };
   unspecified_class: { qids: string[]; scored_qids: string[]; classes_dist: string; classes_mean: number | null };
   prompt: { mean_selected: number | null; mean_all: number | null; ratio: number | null; tokens_on: number | null; tokens_off: number | null };
@@ -522,7 +522,7 @@ export function summarize(records: readonly SelRecord[], scored: readonly Questi
   const attempted = selectRecs.filter((r) => r.via !== "skipped");
   const count = (code: string) => failedSelect.filter((r) => r.select_codes.includes(code)).length;
 
-  const full = done.filter((r) => r.via === "selected" && r.selected.length === 3);
+  const full = done.filter((r) => r.via === "selected" && r.selected.length === MAX_SELECTED_DOCS);
   const uniq = (rs: readonly SelRecord[]) => [...new Set(rs.map((r) => r.qid))];
   const emptyRecs = done.filter((r) => r.expected.length === 0);
   const byDoc = new Map<string, number>();
@@ -570,7 +570,7 @@ export function summarize(records: readonly SelRecord[], scored: readonly Questi
       other,
     },
     docs_per_question: { mean: mean(selectRecs.map((r) => r.selected.length)), dist: dist(selectRecs.map((r) => r.selected.length)) },
-    at_cap: { qids: uniq(full), expected_ge3: uniq(full.filter((r) => r.expected.length >= 3)), miss: uniq(full.filter((r) => r.hit === "miss" || r.hit === "partial")) },
+    at_cap: { qids: uniq(full), expected_ge_cap: uniq(full.filter((r) => r.expected.length >= MAX_SELECTED_DOCS)), miss: uniq(full.filter((r) => r.hit === "miss" || r.hit === "partial")) },
     empty_expected: { runs: emptyRecs.length, dist: dist(emptyRecs.map((r) => r.selected.length)), by_doc: [...byDoc.entries()].sort().map(([d, n]) => `${d}:${n}`).join(",") || "-" },
     unspecified_class: {
       qids: [...new Set(unspec.map((r) => r.qid))],
@@ -642,7 +642,7 @@ export function formatSummary(s: Summary): string[] {
   const c = s.select;
   out.push(line("選文件", { calls: c.calls, ok: c.ok, success_rate: pct(c.ok, c.calls), select_invalid: c.invalid, select_fallback: c.fallback, max_tokens: c.max_tokens, skipped_single_candidate: c.skipped, other: Object.keys(c.other).length === 0 ? null : Object.entries(c.other).sort().map(([k, n]) => `${k}:${n}`).join(",") }));
   out.push(line("份數", { mean: fix(s.docs_per_question.mean, 2), dist: s.docs_per_question.dist }));
-  out.push(line("選滿上限", { questions: s.at_cap.qids.length, qids: ids(s.at_cap.qids), expected_ge3: ids(s.at_cap.expected_ge3), with_miss: ids(s.at_cap.miss) }));
+  out.push(line("選滿上限", { questions: s.at_cap.qids.length, qids: ids(s.at_cap.qids), expected_ge_cap: ids(s.at_cap.expected_ge_cap), with_miss: ids(s.at_cap.miss) }));
   out.push(line("空預期", { runs: s.empty_expected.runs, selected_count_dist: s.empty_expected.dist, by_doc: s.empty_expected.by_doc }));
   const u = s.unspecified_class;
   out.push(line("未指定班別", { rule: "keyword", questions: u.qids.length, qids: ids(u.qids), scored_qids: ids(u.scored_qids), classes_dist: u.classes_dist, classes_mean: fix(u.classes_mean, 2) }));

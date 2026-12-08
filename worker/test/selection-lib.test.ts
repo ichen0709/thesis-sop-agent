@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { ModelClient, ModelOutcome, ModelRequest } from "../src/model";
-import { parseSelection } from "../src/doc-select";
+import { MAX_SELECTED_DOCS, parseSelection } from "../src/doc-select";
 import type { LibraryDoc } from "../src/selector";
 import { assembleLibrary } from "../scripts/library";
 import { buildRoutingTable } from "../scripts/routing";
@@ -87,6 +87,8 @@ const C = "degree-exam-regulations";
 const U = "thesis-upload-guide";
 const M = "master-final-defense-ba-gslm";
 const R = "registrar-leaving-diploma-115-1";
+const I = "ba-master-inservice-study-rules";
+const F = "thesis-format-guide";
 
 // ---- 模擬的模型 ----
 type Pick = (req: ModelRequest) => ModelOutcome;
@@ -399,9 +401,9 @@ describe("--select-only：召回、精確與各項統計", () => {
     { id: "x-01", docs: [A] }, // 選對
     { id: "x-02", docs: [B] }, // 選錯
     { id: "x-03", docs: [A, C], group: "g-one" }, // 部分命中
-    { id: "x-04", docs: [A], group: "g-one" }, // 選滿 3 份而且命中
+    { id: "x-04", docs: [A], group: "g-one" }, // 選滿上限（4 份）而且命中
     { id: "x-05" }, // 查不到類
-    { id: "x-06", docs: [U, M, R], stage: "論文上傳" }, // 預期 3 份，選滿 3 份
+    { id: "x-06", docs: [U, M, R, F], stage: "論文上傳" }, // 預期 4 份，選滿上限（4 份）
     { id: "x-07", docs: [A], confirmed: false },
   ];
   const model = () =>
@@ -410,9 +412,9 @@ describe("--select-only：召回、精確與各項統計", () => {
         "x-01": ids([A]),
         "x-02": ids([A, C]),
         "x-03": ids([A, B]),
-        "x-04": ids([C, B, A]),
+        "x-04": ids([C, B, A, I]),
         "x-05": ids([B, C]),
-        "x-06": ids([R, M, U]),
+        "x-06": ids([R, M, U, F]),
       }),
     );
 
@@ -440,11 +442,19 @@ describe("--select-only：召回、精確與各項統計", () => {
     expect(recall[1]).toContain("view=selection_only n=5");
 
     expect(find(r, "選文件")[0]).toContain("calls=6 ok=6 success_rate=100.0% select_invalid=0 select_fallback=0 max_tokens=0 skipped_single_candidate=0");
-    expect(find(r, "選滿上限")[0]).toContain(`questions=2 qids=x-04+x-06 expected_ge3=x-06 with_miss=-`);
+    expect(find(r, "選滿上限")[0]).toContain(`questions=2 qids=x-04+x-06 expected_ge_cap=x-06 with_miss=-`);
     expect(find(r, "空預期")[0]).toContain(`runs=1 selected_count_dist=2:1 by_doc=${C}:1,${B}:1`);
-    expect(find(r, "份數")[0]).toContain("dist=1:1,2:3,3:2");
+    expect(find(r, "份數")[0]).toContain("dist=1:1,2:3,4:2");
   });
 
+  it("「選滿上限」跟著 MAX_SELECTED_DOCS 走：選 3 份不算選滿，選到上限（4 份）才算", async () => {
+    expect(MAX_SELECTED_DOCS).toBe(4);
+    const three = await run(["--select-only", "--yes"], bankText([{ id: "x-01", docs: [A, B, C] }]), new Scripted(byMarker({ "x-01": ids([A, B, C]) })));
+    expect(find(three, "選滿上限")[0]).toContain("questions=0 qids=- expected_ge_cap=- with_miss=-");
+    const four = await run(["--select-only", "--yes"], bankText([{ id: "x-01", docs: [A, B, C, I] }, { id: "x-02", docs: [A] }]), new Scripted(byMarker({ "x-01": ids([A, B, C, I]), "x-02": ids([A, B, C, I]) })));
+    expect(find(four, "選滿上限")[0]).toContain("questions=2 qids=x-01+x-02 expected_ge_cap=x-01 with_miss=-");
+    expect(JSON.stringify(four.lines)).not.toContain("expected_ge3");
+  });
   it("每次呼叫之間都等待間隔（共 n-1 次），用的是 --gap 的秒數", async () => {
     const r = await run(["--select-only", "--yes", "--gap", "7"], bankText(specs), model());
     expect(r.slept).toEqual(Array(5).fill(7000));
