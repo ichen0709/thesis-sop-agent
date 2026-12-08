@@ -35,7 +35,7 @@
       },
       "origin": "real-library-checks#01",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-02",
@@ -62,7 +62,7 @@
       },
       "origin": "real-library-checks#02",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-03",
@@ -102,7 +102,7 @@
       },
       "origin": "real-library-checks#03",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-04",
@@ -129,7 +129,7 @@
       },
       "origin": "real-library-checks#04",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-05",
@@ -159,7 +159,7 @@
       },
       "origin": "real-library-checks#05",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-06",
@@ -185,7 +185,7 @@
       },
       "origin": "real-library-checks#06",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-07",
@@ -210,7 +210,7 @@
       },
       "origin": "real-library-checks#07",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-08",
@@ -242,7 +242,7 @@
       },
       "origin": "real-library-checks#08",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-09",
@@ -272,7 +272,7 @@
       },
       "origin": "real-library-checks#09",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-10",
@@ -303,7 +303,7 @@
       },
       "origin": "real-library-checks#10",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-11",
@@ -334,7 +334,7 @@
       },
       "origin": "real-library-checks#11",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-12",
@@ -367,7 +367,7 @@
       },
       "origin": "real-library-checks#12",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-13",
@@ -400,7 +400,7 @@
       },
       "origin": "real-library-checks#13",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-14",
@@ -432,7 +432,7 @@
       },
       "origin": "real-library-checks#14",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-15",
@@ -449,7 +449,7 @@
       },
       "origin": "real-library-checks#15",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-16",
@@ -466,7 +466,7 @@
       },
       "origin": "real-library-checks#16",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-17",
@@ -483,7 +483,7 @@
       },
       "origin": "real-library-checks#17",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-18",
@@ -508,7 +508,7 @@
       },
       "origin": "real-library-checks#18",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-19",
@@ -538,7 +538,7 @@
       },
       "origin": "real-library-checks#19",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-20",
@@ -570,7 +570,7 @@
       },
       "origin": "real-library-checks#20",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-21",
@@ -597,7 +597,7 @@
       },
       "origin": "real-library-checks#21",
       "author": "claude-from-table",
-      "confirmed": false,
+      "confirmed": true,
       "group": "ba-master-credit-transfer"
     },
     {
@@ -631,7 +631,7 @@
       },
       "origin": "real-library-checks#22",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-23",
@@ -662,7 +662,7 @@
       },
       "origin": "real-library-checks#23",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-24",
@@ -689,7 +689,7 @@
       },
       "origin": "real-library-checks#24",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-25",
@@ -706,7 +706,7 @@
       },
       "origin": "real-library-checks#25",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-26",
@@ -723,7 +723,7 @@
       },
       "origin": "real-library-checks#26",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-27",
@@ -758,7 +758,7 @@
       },
       "origin": "real-library-checks#27",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-29a",
@@ -786,7 +786,7 @@
       },
       "origin": "real-library-checks#29",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-29b",
@@ -814,7 +814,7 @@
       },
       "origin": "real-library-checks#29",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-29c",
@@ -842,7 +842,7 @@
       },
       "origin": "real-library-checks#29",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-29d",
@@ -870,7 +870,7 @@
       },
       "origin": "real-library-checks#29",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     },
     {
       "id": "t-29e",
@@ -898,7 +898,7 @@
       },
       "origin": "real-library-checks#29",
       "author": "claude-from-table",
-      "confirmed": false
+      "confirmed": true
     }
   ]
 }

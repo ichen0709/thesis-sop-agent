@@ -132,3 +132,28 @@ npx.cmd tsx scripts/eval-score.ts --run <run_id_A> --run <run_id_B> --yes   # �
 
 - 文件庫雜湊：`library/` 底下所有 `.md`（含 `index.md`，不含封存資料夾），依路徑排序後串接「路徑 \0 內容 \0」取 SHA-256。換行一律轉成 `\n`，所以 CRLF 不影響。TypeScript 與 Python 算法相同，兩邊測試用同一組輸入核對。
 - 評分時，文件庫或題庫的雜湊與執行時不同就拒絕評分；兩次執行的雜湊不同就不出比較。
+
+## 9. 選文件的評測（`measure-selection.ts`，2026-12-08）
+
+評估 `DOC_SELECTION`（見 `docs/cloudflare-plan.md` 17.20）的工具。與上面的提示詞評測是兩件事：這裡只量「選對文件」與「打開開關後最終卡片有沒有變差」，不評回答品質（不比對 `key_facts`）。
+
+- **檔案：** `worker/scripts/measure-selection.ts`（入口）、`worker/scripts/selection-lib.ts`（邏輯）；離線測試 `worker/test/selection-lib.test.ts`、`worker/test/selection-isolation.test.ts`。只由使用者手動執行，不放進 `package.json`，不進 Worker 打包。
+- **題庫：** 只讀 `eval/questions.json`；程式裡沒有保留驗證題庫的名稱，讀檔白名單只有四個檔案（`eval/questions.json`、`data/stages.json`、`data/contact.json`、`config.toml`），有測試。只計入 `confirmed: true` 的題；沒確認的只回報題數（`unconfirmed_not_scored`）。**程式不修改題庫，`confirmed` 由使用者自己改。**
+- **用法（在 `worker/` 資料夾，PowerShell）：**
+  - `npx.cmd tsx --env-file=.dev.vars scripts/measure-selection.ts`：乾跑，只印計畫（題數、各模式的呼叫次數、預估時間、佔每日額度的比例、沒指定班別名單），不呼叫、不要求金鑰。`--dry-run` 同義。
+  - `--select-only --yes`：每題只做選文件那一次呼叫（召回、精確、成功率）。
+  - `--e2e --yes`：同一題在開關關閉與打開下各跑一次完整的 `ask()`（每題 3 次呼叫）。**要明確寫 `--select-only` 或 `--e2e` 才會真的呼叫**（沒寫會被拒絕，`need_mode`）。
+  - `--only t-01,t-02`、`--repeat 1~3`（預設 1）、`--gap 秒數`（5 到 600，預設 15，**每次呼叫之間**都等）、`--max-calls N`（預設上限 100；計畫次數超過時必須同時給 `--yes` 與明確的 `--max-calls`，絕對上限 400）。
+  - 停止碼：`api_auth`、`api_rate_limited`、`api_quota_exceeded`、`api_failed_precondition`、`api_not_found`、`api_invalid_argument` 立刻停；連續 3 次逾時（`three_timeouts`）、連續 5 次 `select_invalid`（`five_select_invalid`）、用完總次數（`max_calls_reached`）也停。
+- **輸出只有數字、固定代號、題號與文件 id**（不含題目、回答、引文、文件內容、分析表內容；有哨兵字串測試）。結果另存 `worker/.live-samples/clean/measure-selection.json`（已被 git 忽略）。輸出的行：
+  - `[題數]`：總題數與「有效題數」（同一個 `group` 的題算一題）並列，分別列有 `expected_docs` 與沒有的；沒確認的題數另列。
+  - `[逐題]`：題號、階段、輪次、`via`（`selected` 選文件成功／`fallback` 退回全部／`skipped` 候選不到 2 份）、選中的 doc id、expected 的 doc id、`hit`（`hit` 全中／`partial` 只中一部分／`miss` 全漏／`none` 預期為空）、漏掉的 id、選中份數、涵蓋班別數、是否判定為未指定班別、選文件失敗的代號；`--e2e` 另有開／關的最終卡片類型。
+  - `[召回]`：嚴格召回（包含所有 expected_docs）、有效題數版（group 先平均）、部分召回、精確。兩種視角：`in_prompt`（實際放進 prompt 的，退回的也算）與 `selection_only`（只算選文件成功的）。
+  - `[候選不含預期]`：expected_docs 根本不在該階段候選裡的題（題庫資料問題，不是選文件的錯）。
+  - `[選文件]`：呼叫數、成功數與成功率、`select_invalid`、`select_fallback`、`max_tokens` 次數，以及其他模型失敗代號各幾次。
+  - `[份數]`、`[選滿上限]`（選滿 3 份的題號，其中 expected 數量 3 份以上的題號，以及其中有漏選的題號）、`[空預期]`（expected_docs 為空的題：選到幾份的分布與各文件被選到的次數，**不判對錯**）、`[未指定班別]`（名單與選中文件涵蓋的班別數）。
+  - `[prompt]`、`[成本]`：回答 prompt 字數（選中 vs 該階段全部）與比例；`--e2e` 才有 token（API 回報的用量）與延遲（每題兩次呼叫加總，開／關各一欄，中位數與最大值）。
+  - `[端到端]`：開／關最終卡片類型一致的題數、`關>開` 的轉換矩陣（例如 `answer>no_info` 是退步）、各自與預期狀態吻合的題數、`verify_failed` 次數。
+- **「沒指定班別」是暫定的關鍵字判定：** 題庫沒有班別欄位，題目文字沒有出現「運籌、博士、碩士、在職、國際組、企管」就算沒指定。名單每次都會印出來，**請人工核對**；它可能抓錯（例如題目沒寫班別但答案其實只適用一個班別）。「涵蓋幾個班別」讀文件本文第一行「適用班別：…」，寫「兩者皆適用」的文件不算專屬班別，同樣是暫定算法。
+- **未確認 / 限制：** 題數少（有 `expected_docs` 的題約 27 題，其中 6 題屬同一個 group），一題差約 3.7 個百分點，單次結果不能當結論；分析表是在讀過公開文件後擬的，用調整用題庫調表再評分會高估，保留驗證題庫要留到最後一次；`--e2e` 的 token 只有回答那次的用量，沒有只算 token 不呼叫的介面；沒有量回答品質；延遲是這台機器到 Google 的實測值，不代表 Worker 上的延遲。
+- **額度：** 呼叫次數與對免費層（每分鐘 15 次、每天 500 次）的估算見 `docs/cloudflare-plan.md` 17.20。`.dev.vars` 的金鑰若與線上網站同一把，會共用額度；展示或有人在用的時候不要跑。
