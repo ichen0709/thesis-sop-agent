@@ -115,6 +115,25 @@ def test_unknown_field_is_rejected_to_catch_typos(tmp_path):
     assert "不認得的欄位 stage" in str(load_error(tmp_path))
 
 
+def test_routing_fields_are_recognized_and_ignored(tmp_path):
+    # Worker 版「選文件」用的語意分析表欄位：本機版認得、忽略，不進文件內容
+    write_doc(
+        tmp_path,
+        summary='"一句摘要"',
+        topics="[甲, 乙, 丙]",
+        example_questions="[問題一, 問題二, 問題三]",
+        not_for="[博士班]",
+    )
+    doc = load_library(tmp_path).by_id["sample-doc"]
+    assert doc.body.strip() == "內文。"
+    assert not hasattr(doc, "summary") and not hasattr(doc, "topics")
+
+
+def test_typo_near_routing_fields_is_still_rejected(tmp_path):
+    write_doc(tmp_path, summery='"一句摘要"')
+    assert "不認得的欄位 summery" in str(load_error(tmp_path))
+
+
 def test_no_front_matter_is_rejected(tmp_path):
     (tmp_path / "plain.md").write_text("只有內文，沒有檔頭\n", encoding="utf-8")
     err = load_error(tmp_path)

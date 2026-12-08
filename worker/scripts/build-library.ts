@@ -32,11 +32,14 @@ import {
   unknownLibraryStages,
   type RawFile,
 } from "./library";
+import { ROUTING_LIMITS, buildRoutingTable, parseEvalQuestions } from "./routing";
 
 const WORKER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DEFAULT_ROOT = path.resolve(WORKER_DIR, "..");
 export const DEFAULT_OUT = path.join(WORKER_DIR, "src", "generated");
 export const GENERATED_FILES = ["library.ts", "data.ts", "manifest.json"] as const;
+/** 語意分析表的產出（選文件用）；與上面三個分開列，讓既有「產出清單」的檢查不變。 */
+export const ROUTING_FILE = "routing.ts";
 const RAW_DOCS_DIR_NAME = "raw_docs";
 /** 任何階段的餘裕低於這個字數就印警告（不失敗）。 */
 export const BUDGET_WARN_MARGIN = 1000;
@@ -150,7 +153,7 @@ function listFiles(libraryDir: string): { files: { rel: string; abs: string }[];
 }
 
 function removeGenerated(out: string): void {
-  for (const name of GENERATED_FILES) rmSync(path.join(out, name), { force: true });
+  for (const name of [...GENERATED_FILES, ROUTING_FILE]) rmSync(path.join(out, name), { force: true });
 }
 
 export function runBuild(options: BuildOptions = {}): BuildResult {
@@ -230,6 +233,25 @@ export function runBuild(options: BuildOptions = {}): BuildResult {
   }
   const library: Library = assembled.library;
 
+  // 語意分析表（選文件用）：檔頭四個欄位的檢查；example_questions 不得與 eval/questions.json 的題目相同或相近。
+  // 只有在有文件寫了分析表欄位時才會讀題庫檔。
+  let evalFailure: string | null = null;
+  const routing = buildRoutingTable(library.docs, assembled.routing, () => {
+    const text = readText(path.join(root, "eval", "questions.json"));
+    if (text === null) return null;
+    try {
+      return parseEvalQuestions(text);
+    } catch (e) {
+      evalFailure = (e as Error).message;
+      return null;
+    }
+  });
+  if (evalFailure !== null) return failed(`語意分析表檢查失敗，建置失敗：${evalFailure}`);
+  for (const w of routing.warnings) stderr.push(`警告：${w}`);
+  if (routing.problems.length > 0) {
+    return failed("語意分析表有問題，建置失敗：", ...routing.problems.map((p) => `  ${p}`));
+  }
+
   const unknown = unknownLibraryStages(library, stages.names);
   if (unknown.length > 0) {
     stderr.push(`警告：有文件的 stages 不在階段選單裡，選了階段後這些文件會選不到：${unknown.join("、")}`);
@@ -249,6 +271,10 @@ export function runBuild(options: BuildOptions = {}): BuildResult {
     `export const STAGES: Stages = ${JSON.stringify(stages, null, 2)};\n\n` +
     `export const CONTACT: Contact | null = ${JSON.stringify(contactLoad.contact, null, 2)};\n\n` +
     `export const MAX_PROMPT_CHARS = ${maxPromptChars};\n`;
+  const routingTs =
+    HEADER +
+    'import type { RoutingEntry } from "../routing";\n\n' +
+    `export const ROUTING_TABLE: RoutingEntry[] = ${JSON.stringify(routing.table, null, 2)};\n`;
   const manifest = buildManifest(library, stages, contactLoad.contact !== null);
   const manifestJson = JSON.stringify(manifest, null, 2) + "\n";
 
@@ -264,7 +290,7 @@ export function runBuild(options: BuildOptions = {}): BuildResult {
   for (const probe of assembled.private_probes) {
     const needles = [`"id": ${JSON.stringify(probe.id)}`, `"title": ${JSON.stringify(probe.title)}`];
     if (Array.from(probe.body_head).length >= 12) needles.push(JSON.stringify(probe.body_head).slice(1, -1));
-    for (const text of [libraryTs, dataTs, manifestJson]) {
+    for (const text of [libraryTs, dataTs, manifestJson, routingTs]) {
       if (needles.some((n) => text.includes(n))) {
         return failed("自我檢查失敗：不公開文件的內容出現在產出裡，建置失敗（請回報這個問題）。");
       }
@@ -276,6 +302,7 @@ export function runBuild(options: BuildOptions = {}): BuildResult {
   writeFileSync(path.join(out, "library.ts"), libraryTs, "utf-8");
   writeFileSync(path.join(out, "data.ts"), dataTs, "utf-8");
   writeFileSync(path.join(out, "manifest.json"), manifestJson, "utf-8");
+  writeFileSync(path.join(out, ROUTING_FILE), routingTs, "utf-8");
 
   for (const d of library.docs) {
     const scope = d.stages.length > 0 ? d.stages.join("、") : "所有階段";
@@ -287,6 +314,7 @@ export function runBuild(options: BuildOptions = {}): BuildResult {
     stdout.push(`  字數：${x.scope} ${x.chars}${maxPromptChars > 0 ? `／${maxPromptChars}（餘裕 ${maxPromptChars - x.chars}）` : ""}`);
   }
   stdout.push(`階段選單：${stages.names.length} 個；聯絡方式：${contactLoad.contact ? "已收錄" : "未收錄"}`);
+  stdout.push(routing.table.length > 0 ? `語意分析表：${routing.table.length} 份、共 ${routing.chars} 字（上限 ${ROUTING_LIMITS.tableMaxChars}）` : "語意分析表：沒有（文件檔頭沒有寫分析表欄位）");
   stdout.push(`產出：${out}`);
   return { exitCode: 0, stdout, stderr };
 }

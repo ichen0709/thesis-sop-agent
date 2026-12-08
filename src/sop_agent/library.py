@@ -24,7 +24,10 @@ ARCHIVE_DIR_NAME = "library_archive"
 REQUIRED_FIELDS = ("id", "title", "source", "version_date", "public")
 # type、description 是 OKF（Open Knowledge Format v0.3）的欄位：只用在 index.md 的一致性檢查，
 # 不放進 LibraryDoc，所以不會進 prompt，也不影響字數預算與出處驗證。
-OPTIONAL_FIELDS = ("stages", "type", "description")
+# summary、topics、example_questions、not_for 是 Worker 版「選文件」用的語意分析表欄位：
+# 本機版只認得（不報「不認得的欄位」）並忽略，不檢查內容、不放進 LibraryDoc；內容的檢查在 worker/scripts/routing.ts。
+ROUTING_FIELDS = ("summary", "topics", "example_questions", "not_for")
+OPTIONAL_FIELDS = ("stages", "type", "description", *ROUTING_FIELDS)
 # OKF 的保留檔名。只有文件庫最上層的 index.md 被當成目錄；其他位置的 index.md 與任何 log.md 都報問題。
 INDEX_FILE_NAME = "index.md"
 OKF_RESERVED_NAMES = ("index.md", "log.md")

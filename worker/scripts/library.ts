@@ -13,7 +13,13 @@ export const ARCHIVE_DIR_NAME = "library_archive";
 export const REQUIRED_FIELDS = ["id", "title", "source", "version_date", "public"] as const;
 // type、description 是 OKF（Open Knowledge Format v0.3）的欄位：只用在 index.md 的一致性檢查，
 // 不放進 LibraryDoc，所以不會進 prompt、打包產物，也不影響字數預算與出處驗證。
-export const OPTIONAL_FIELDS = ["stages", "type", "description"] as const;
+// 語意分析表欄位（選文件用，見 scripts/routing.ts）：這裡只「認得」它們，不檢查內容、不放進 LibraryDoc，
+// 所以不會進 prompt 與打包的文件資料；內容的檢查在 routing.ts。本機版（Python）同樣認得並忽略這四個欄位。
+export const ROUTING_FIELDS = ["summary", "topics", "example_questions", "not_for"] as const;
+export type RoutingField = (typeof ROUTING_FIELDS)[number];
+/** 檔頭裡這四個欄位的原始值（沒寫的欄位不在裡面）。 */
+export type RawRouting = Partial<Record<RoutingField, unknown>>;
+export const OPTIONAL_FIELDS = ["stages", "type", "description", ...ROUTING_FIELDS] as const;
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -101,6 +107,7 @@ interface ParsedFile {
   isPublic: boolean;
   problems: string[];
   okf: OkfFields;
+  routing: RawRouting;
 }
 
 function isNonEmptyString(v: unknown): v is string {
@@ -141,7 +148,7 @@ const NO_OKF: OkfFields = { type: null, description: null };
 
 function parseFile(bytes: Uint8Array, rel: string): ParsedFile {
   const header = readHeader(bytes);
-  if ("problem" in header) return { doc: null, isPublic: true, problems: [header.problem], okf: NO_OKF };
+  if ("problem" in header) return { doc: null, isPublic: true, problems: [header.problem], okf: NO_OKF, routing: {} };
   const { meta } = header;
   const split = { body: header.body };
 
@@ -195,10 +202,16 @@ function parseFile(bytes: Uint8Array, rel: string): ParsedFile {
     else problems.push(`欄位 ${field} 是空的或格式不對`);
   }
 
-  if (problems.length > 0) return { doc: null, isPublic, problems, okf: NO_OKF };
+  const routing: RawRouting = {};
+  for (const field of ROUTING_FIELDS) {
+    if (meta.has(field)) routing[field] = meta.get(field);
+  }
+
+  if (problems.length > 0) return { doc: null, isPublic, problems, okf: NO_OKF, routing: {} };
 
   return {
     okf,
+    routing,
     doc: {
       id: id as string,
       title: pyStrip(meta.get("title") as string),
@@ -228,6 +241,8 @@ export interface AssembleResult {
   wrong_case: string[];
   /** 不公開文件的識別片段（只在記憶體裡，用於產出自我檢查，不會寫出）。 */
   private_probes: PrivateProbe[];
+  /** 公開文件的語意分析表原始欄位（依路徑順序）；不公開文件一律不在裡面。內容由 routing.ts 檢查。 */
+  routing: { id: string; raw: RawRouting }[];
 }
 
 /**
@@ -245,6 +260,7 @@ export function assembleLibrary(files: RawFile[], options: AssembleOptions = {})
   const problems: [string, string][] = [];
   const wrongCase: string[] = [];
   const probes: PrivateProbe[] = [];
+  const routingRaw: { id: string; raw: RawRouting }[] = [];
   const seen = new Map<string, string>();
   let skippedPrivate = 0;
   let indexBytes: Uint8Array | null = null;
@@ -264,7 +280,7 @@ export function assembleLibrary(files: RawFile[], options: AssembleOptions = {})
     }
     if (kind !== "read") continue;
 
-    const { doc, isPublic, problems: fileProblems, okf } = parseFile(file.bytes, file.rel);
+    const { doc, isPublic, problems: fileProblems, okf, routing } = parseFile(file.bytes, file.rel);
     for (const p of fileProblems) problems.push([file.rel, p]);
     if (doc === null) {
       unusable.add(file.rel);
@@ -280,8 +296,10 @@ export function assembleLibrary(files: RawFile[], options: AssembleOptions = {})
     entries.push({ rel: file.rel, title: doc.title, isPublic, ...okf });
 
     // 防護 1 開始：不公開文件不載入，內文也不保留（只留識別片段，供建置結束前的自我檢查）
-    if (isPublic) loaded.push(doc);
-    else {
+    if (isPublic) {
+      loaded.push(doc);
+      routingRaw.push({ id: doc.id, raw: routing });
+    } else {
       skippedPrivate++; // 不載入，內文也不保留
       probes.push({ id: doc.id, title: doc.title, body_head: Array.from(doc.body).slice(0, 24).join("") });
     }
@@ -292,7 +310,7 @@ export function assembleLibrary(files: RawFile[], options: AssembleOptions = {})
   else if (options.requireIndex) problems.push([INDEX_FILE_NAME, "缺少 index.md（OKF 目錄）"]);
 
   const library: Library = problems.length > 0 ? { docs: [], skipped_private: 0 } : { docs: loaded, skipped_private: skippedPrivate };
-  return { library, problems, wrong_case: wrongCase, private_probes: probes };
+  return { library, problems, wrong_case: wrongCase, private_probes: probes, routing: problems.length > 0 ? [] : routingRaw };
 }
 
 /** index 檢查需要的文件資訊（只有檔頭合格、id 不重複的文件；不含內文）。 */
