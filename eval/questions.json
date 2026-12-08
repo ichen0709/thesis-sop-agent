@@ -767,12 +767,9 @@
       "stage": "口試前",
       "question": "企管碩士班修業要點中，抵免學分的上限是多少？",
       "expected_status": "answered",
-      "expected_docs": [
-  "ba-master-study-rules",
-  "ba-master-inservice-study-rules",
-  "gslm-master-study-rules",
-  "ba-phd-intl-study-rules"
-],
+            "expected_docs": [
+        "ba-master-study-rules"
+      ],
       "min_docs_cited": 1,
       "key_facts": [
         {
@@ -855,7 +852,10 @@
       "question": "抵免學分最多可以抵多少？",
       "expected_status": "answered",
       "expected_docs": [
-        "ba-master-study-rules"
+        "ba-master-study-rules",
+        "ba-master-inservice-study-rules",
+        "gslm-master-study-rules",
+        "ba-phd-intl-study-rules"
       ],
       "min_docs_cited": 1,
       "key_facts": [
