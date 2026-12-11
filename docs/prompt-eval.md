@@ -141,6 +141,7 @@ npx.cmd tsx scripts/eval-score.ts --run <run_id_A> --run <run_id_B> --yes   # �
 - **題庫：** 只讀 `eval/questions.json`；程式裡沒有保留驗證題庫的名稱，讀檔白名單只有四個檔案（`eval/questions.json`、`data/stages.json`、`data/contact.json`、`config.toml`），有測試。只計入 `confirmed: true` 的題；沒確認的只回報題數（`unconfirmed_not_scored`）。**程式不修改題庫，`confirmed` 由使用者自己改。**
 - **用法（在 `worker/` 資料夾，PowerShell）：**
   - `npx.cmd tsx --env-file=.dev.vars scripts/measure-selection.ts`：乾跑，只印計畫（題數、各模式的呼叫次數、預估時間、佔每日額度的比例、沒指定班別名單），不呼叫、不要求金鑰。`--dry-run` 同義。
+  - `--holdout <絕對路徑>`：改用 repo 外的保留驗證題庫（取代調整用題庫），可和乾跑、`--select-only`、`--e2e`、`--only`、`--repeat` 併用。格式同 `eval/questions.json`，每題 `split` 必須是 `"holdout"`，只計分 `confirmed: true`。相對路徑與 repo 內的路徑會被拒絕；**不寫任何結果檔**；題庫檢查失敗時印 `[題庫問題] qid=… code=…`（不帶任何值）。逐題輸出含 `expected` 文件代號，要保持題庫未曝光時只分享彙總行。這個選項和 `eval-gemini.ts` 的保留驗證題庫互不相干。
   - `--select-only --yes`：每題只做選文件那一次呼叫（召回、精確、成功率）。
   - `--e2e --yes`：同一題在開關關閉與打開下各跑一次完整的 `ask()`（每題 3 次呼叫）。**要明確寫 `--select-only` 或 `--e2e` 才會真的呼叫**（沒寫會被拒絕，`need_mode`）。
   - `--only t-01,t-02`、`--repeat 1~3`（預設 1）、`--gap 秒數`（5 到 600，預設 15，**每次呼叫之間**都等）、`--max-calls N`（預設上限 100；計畫次數超過時必須同時給 `--yes` 與明確的 `--max-calls`，絕對上限 400）。

@@ -7,20 +7,22 @@
 //   npx.cmd tsx --env-file=.dev.vars scripts/measure-selection.ts --e2e --yes          同一題在開關關閉與打開下各跑一次完整流程（呼叫次數約三倍）
 //   其他參數：--only t-01,t-02、--repeat 1~3（預設 1）、--gap 秒數（5~600，預設 15）、--dry-run、
 //             --max-calls N（預設上限 100；計畫次數超過時必須明確指定，絕對上限 400）
+//             --holdout <絕對路徑>  改用 repo 外的題庫檔（格式同 eval/questions.json，split 填 "holdout"）；不寫任何結果檔
 //
-// 只計入 eval/questions.json 裡 confirmed: true 的題目；沒確認的只回報題數。這個程式不修改題庫，也不讀保留驗證題庫。
+// 只計入 confirmed: true 的題目；沒確認的只回報題數。這個程式不修改題庫。
+// 預設只讀 eval/questions.json，不讀 repo 內的保留驗證題庫；只有明確給了 --holdout 且路徑在 repo 外才讀那一個檔。
 // 注意：.dev.vars 的金鑰如果與線上網站是同一把，會共用 Gemini 免費額度；展示或重要使用期間不要跑。
 // 金鑰由 Node 的 --env-file 載入環境變數 GEMINI_API_KEY（不放進 package.json 的指令，避免被自動執行）；
 // 這個程式不開 .dev.vars、不印金鑰、不寫金鑰。輸出與存檔只有數字、固定代號、題號與文件 id，沒有題目、回答、引文或文件內容。
 // 數字另存到 worker/.live-samples/clean/measure-selection.json（已被 git 忽略）。
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Send } from "../src/gemini-client";
 import { classifyFile } from "./library";
 import { type LiveIO, makeSafeWrite } from "./live-lib";
-import { runSelection } from "./selection-lib";
+import { type HoldoutRead, runSelection } from "./selection-lib";
 
 const WORKER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.resolve(WORKER_DIR, "..");
@@ -33,6 +35,24 @@ export function readProjectText(rel: string): string | null {
   if (!READABLE.has(rel)) throw new Error("不允許讀的檔案");
   const target = path.join(ROOT, ...rel.split("/"));
   return existsSync(target) ? readFileSync(target, "utf-8") : null;
+}
+
+const isInside = (base: string, target: string): boolean => {
+  const rel = path.relative(base, target); // Windows 上不分大小寫
+  return rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+};
+
+/** --holdout 的檔案：必須是絕對路徑且在 repo 外（解開 symlink／junction 後再比一次；hard link 偵測不到）。錯誤只回代號。 */
+export function readHoldoutFile(file: string): HoldoutRead {
+  if (!path.isAbsolute(file)) return { ok: false, code: "not_absolute" };
+  if (isInside(ROOT, path.resolve(file))) return { ok: false, code: "inside_repo" };
+  try {
+    const real = realpathSync.native(file);
+    if (isInside(realpathSync.native(ROOT), real)) return { ok: false, code: "inside_repo" };
+    return { ok: true, text: readFileSync(real, "utf-8").replace(/^\uFEFF/, "") };
+  } catch {
+    return { ok: false, code: "unreadable" }; // 例外訊息含路徑，不印
+  }
 }
 
 export function readLibrary() {
@@ -66,6 +86,7 @@ async function main(): Promise<number> {
     argv: process.argv.slice(2),
     env: process.env,
     readText: readProjectText,
+    readHoldout: readHoldoutFile,
     readLibrary,
     send,
     write: makeSafeWrite(io, apiKey),

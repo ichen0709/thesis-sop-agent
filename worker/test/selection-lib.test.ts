@@ -1,16 +1,16 @@
 // 選文件評測腳本（scripts/selection-lib.ts）的離線測試：模型全部是模擬的回應，不碰網路、不碰真實金鑰。
 // 文件庫用真實的 library/（公開文件，只讀）；題庫用測試裡自己造的（不讀 eval/holdout.json）。
 
-import { readFileSync } from "node:fs";
+import { readFileSync, symlinkSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import type { ModelClient, ModelOutcome, ModelRequest } from "../src/model";
 import { MAX_SELECTED_DOCS, parseSelection } from "../src/doc-select";
 import type { LibraryDoc } from "../src/selector";
 import { assembleLibrary } from "../scripts/library";
 import { buildRoutingTable } from "../scripts/routing";
-import { READABLE, readLibrary, readProjectText } from "../scripts/measure-selection";
+import { READABLE, readHoldoutFile, readLibrary, readProjectText } from "../scripts/measure-selection";
 import {
   DEFAULT_GAP_SEC,
   DEFAULT_MAX_CALLS,
@@ -35,6 +35,7 @@ import {
   type SelectionDeps,
 } from "../scripts/selection-lib";
 import { SENTINEL } from "./gemini-helpers";
+import { cleanup, makeProject } from "./helpers";
 
 // 環境變數名稱在執行時才拼出來（避免 no-secrets 的掃描把「名稱加值」的字面寫法當成金鑰設定；值是測試用的假哨兵）
 const KEY_NAME = "GEMINI" + "_API_KEY";
@@ -139,7 +140,7 @@ interface Run {
   reads: string[];
 }
 
-async function run(argv: string[], bank: string | null, model: Scripted | null = new Scripted(() => ids([A])), env: Record<string, string | undefined> = { [KEY_NAME]: SENTINEL }): Promise<Run> {
+async function run(argv: string[], bank: string | null, model: Scripted | null = new Scripted(() => ids([A])), env: Record<string, string | undefined> = { [KEY_NAME]: SENTINEL }, readHoldout?: SelectionDeps["readHoldout"]): Promise<Run> {
   const written = new Map<string, string>();
   const slept: number[] = [];
   const reads: string[] = [];
@@ -156,6 +157,7 @@ async function run(argv: string[], bank: string | null, model: Scripted | null =
       return read(rel);
     },
     readLibrary: () => FILES,
+    ...(readHoldout ? { readHoldout } : {}),
     send: async () => {
       throw new Error("測試中不該有對外連線");
     },
@@ -682,5 +684,98 @@ describe("評測腳本用的是正式的選文件模組", () => {
     expect(parseSelection('{"doc_ids":["a","a"]}', ["a", "b"])).toBeNull();
     expect(parseSelection('{"doc_ids":["a"],"x":1}', ["a", "b"])).toBeNull();
     expect(parseSelection('{"doc_ids":["c"]}', ["a", "b"])).toBeNull();
+  });
+});
+
+// ---- --holdout：repo 外的保留驗證題庫（全部用暫存資料夾裡的假資料，不讀任何真的題庫） ----
+describe("--holdout", () => {
+  afterAll(cleanup);
+  const holdoutText = (specs: Spec[], extra: Record<string, unknown> = {}) => {
+    const bank = JSON.parse(bankText(specs)) as { format: number; questions: Record<string, unknown>[] };
+    bank.questions = bank.questions.map((q) => ({ ...q, split: "holdout", ...extra }));
+    return JSON.stringify(bank);
+  };
+  const SECRET = "HOLDOUT_SENTINEL_TEXT";
+  const SPECS: Spec[] = [{ id: "h-01", docs: [A], text: `標記 h-01 ${SECRET}` }];
+  const tempFile = (text: string) => path.join(makeProject({ "bank.json": text }), "bank.json");
+  const runHoldout = (argv: string[], file: string) => run(["--holdout", file, ...argv], null, undefined, undefined, readHoldoutFile);
+
+  it("相對路徑被拒絕", async () => {
+    const r = await runHoldout([], "eval/whatever.json");
+    expect(r.code).toBe(1);
+    expect(r.stdout).toBe("[失敗] reason=holdout:not_absolute\n");
+  });
+
+  it.each([
+    ["eval/ 底下", path.join(ROOT, "eval", "questions.json")],
+    ["repo 根目錄本身", ROOT],
+    ["不存在的檔案", path.join(ROOT, "worker", "no-such.json")],
+    ["用 .. 繞回 repo", [ROOT, "worker", "..", "eval", "questions.json"].join(path.sep)],
+  ])("repo 內的路徑被拒絕：%s", async (_name, file) => {
+    const r = await runHoldout([], file);
+    expect(r.code).toBe(1);
+    expect(r.stdout).toBe("[失敗] reason=holdout:inside_repo\n");
+    expect(r.reads).toEqual([]);
+  });
+
+  it("repo 外指進 repo 的目錄連結也被拒絕", () => {
+    const link = path.join(makeProject({}), "link");
+    symlinkSync(path.join(ROOT, "data"), link, "junction");
+    try {
+      expect(readHoldoutFile(path.join(link, "stages.json"))).toEqual({ ok: false, code: "inside_repo" });
+    } finally {
+      unlinkSync(link); // 先拿掉連結，清暫存資料夾時才不會碰到 repo 的檔案
+    }
+  });
+
+  it("讀不到的檔案只回代號，不含路徑", async () => {
+    const r = await runHoldout([], path.join(makeProject({}), "PATH_SENTINEL.json"));
+    expect(r.stdout).toBe("[失敗] reason=holdout:unreadable\n");
+  });
+
+  it("不給選項時，讀 holdout 的函式一次都不呼叫", async () => {
+    let calls = 0;
+    const r = await run(["--select-only", "--yes"], bankText([{ id: "x-01", docs: [A] }]), undefined, undefined, () => (calls++, { ok: false, code: "unreadable" }));
+    expect(r.code).toBe(0);
+    expect(calls).toBe(0);
+    expect([...r.written.keys()]).toEqual(["clean/measure-selection.json"]);
+  });
+
+  it.each([[[] as string[]], [["--select-only", "--yes"]], [["--e2e", "--yes"]]])("不讀調整用題庫、不寫任何檔案、輸出沒有題目、key_facts 與路徑 %j", async (argv) => {
+    const file = tempFile(holdoutText(SPECS));
+    const r = await runHoldout(argv, file);
+    expect(r.code).toBe(0);
+    expect(r.reads).not.toContain("eval/questions.json");
+    expect(r.written.size).toBe(0);
+    expect(r.stdout).toContain("h-01");
+    for (const secret of [SECRET, cjkRun(A, 10), file, path.dirname(file), "bank.json"]) expect(r.stdout).not.toContain(secret);
+    for (const l of r.lines) expect(l, l).toMatch(/^\[[^\]]+\]( [A-Za-z0-9_]+=\S*)*$/);
+  });
+
+  it("--only 與 --repeat 照常可用", async () => {
+    const file = tempFile(holdoutText([...SPECS, { id: "h-02", docs: [A] }]));
+    const r = await runHoldout(["--select-only", "--yes", "--only", "h-02", "--repeat", "2"], file);
+    expect(find(r, "逐題").map((l) => field(l, "qid"))).toEqual(["h-02", "h-02"]);
+  });
+
+  it("強制「未指定班別」名單不套用到 holdout", () => {
+    expect(isUnspecifiedQuestion({ id: "t-30", question: "碩士", split: "holdout" })).toBe(false);
+    expect(isUnspecifiedQuestion({ id: "t-30", question: "碩士", split: "tune" })).toBe(true);
+  });
+
+  it.each([
+    ["split 是 tune", bankText(SPECS), "[題庫問題] qid=h-01 code=wrong_split"],
+    ["不認得的欄位", holdoutText(SPECS, { VALUE_SENTINEL_KEY: 1 }), "[題庫問題] qid=#1 code=unknown_key"],
+    ["不存在的文件代號", holdoutText(SPECS, { expected_docs: ["VALUE_SENTINEL_DOC"], key_facts: [] }), "[題庫問題] qid=h-01 code=doc_not_in_public_library"],
+    ["key_facts 不在文件裡", holdoutText(SPECS, { key_facts: [{ any_of: ["VALUE_SENTINEL_FACT"] }] }), "[題庫問題] qid=h-01 code=key_fact_not_in_docs"],
+    ["題號重複", holdoutText([...SPECS, ...SPECS]), "[題庫問題] qid=h-01 code=duplicate_id"],
+    ["不是 JSON", `${SECRET} {`, "[題庫問題] qid=- code=not_json"],
+  ])("題庫檢查失敗只印題號與代號：%s", async (_name, text, expected) => {
+    const r = await runHoldout(["--select-only", "--yes"], tempFile(text));
+    expect(r.code).toBe(1);
+    expect(r.lines).toContain(expected);
+    expect(r.stdout).not.toMatch(/SENTINEL/);
+    expect(r.made).toBe(0);
+    expect(r.written.size).toBe(0);
   });
 });

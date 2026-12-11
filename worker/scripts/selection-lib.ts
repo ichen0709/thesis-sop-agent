@@ -4,7 +4,9 @@
 // 這個檔案沒有任何檔案系統或網路呼叫：讀檔、寫檔、送請求、計時、等待都由呼叫端注入，所以可以用假模型測試。
 //
 // 規則：
-//   - 只讀 eval/questions.json（調整用題庫）。保留驗證題庫不在讀取白名單裡，這個檔案也沒有任何地方會去讀它。
+//   - 預設只讀 eval/questions.json（調整用題庫）。repo 內的保留驗證題庫不在讀取白名單裡，這個檔案也沒有任何地方會去讀它。
+//   - 只有明確傳入 --holdout <絕對路徑> 時，才改用呼叫端讀進來的 repo 外題庫（split 必須是 holdout），取代調整用題庫；
+//     這時不寫任何結果檔，題庫錯誤只印題號與固定代號。
 //   - 只計入 confirmed: true 的題目；沒確認的只回報題數，不進任何分數。這個程式不修改題庫。
 //   - 輸出與存檔不含題目、回答、引文、文件內容；文件 id 是文件庫檔頭的公開代號，不算內容。
 //   - 兩種模式：--select-only（每題只做選文件那一次呼叫）、--e2e（同一題在開關關閉與打開下各跑一次完整流程）。
@@ -56,7 +58,8 @@ export const isClassUnspecified = (question: string): boolean => !CLASS_KEYWORDS
  */
 export const FORCED_UNSPECIFIED: ReadonlySet<string> = new Set(["t-30", "t-31", "t-32", "t-33", "t-34", "t-35"]);
 
-export const isUnspecifiedQuestion = (q: { id: string; question: string }): boolean => FORCED_UNSPECIFIED.has(q.id) || isClassUnspecified(q.question);
+export const isUnspecifiedQuestion = (q: { id: string; question: string; split?: string }): boolean =>
+  (q.split !== "holdout" && FORCED_UNSPECIFIED.has(q.id)) || isClassUnspecified(q.question); // 強制名單只套用在調整用題庫
 
 /** 最終卡片類型對應的預期狀態（卡片 kind：answer、no_info、out_of_scope、unavailable…）。 */
 const EXPECTED_CARD: Record<ExpectedStatus, string> = { answered: "answer", not_in_documents: "no_info", out_of_scope: "out_of_scope" };
@@ -75,6 +78,8 @@ export interface SelectionOptions {
   maxCalls: number;
   /** 使用者有沒有明確寫 --max-calls（超過預設上限時一定要明確指定）。 */
   maxCallsExplicit: boolean;
+  /** --holdout 的值（repo 外題庫的絕對路徑）；沒有給就沒有這個屬性。路徑本身永遠不印出。 */
+  holdout?: string;
 }
 
 export type ParsedArgs = { ok: true; options: SelectionOptions } | { ok: false; reason: string };
@@ -94,7 +99,8 @@ export function parseSelectionArgs(argv: readonly string[]): ParsedArgs {
     } else {
       const value = argv[++i];
       if (value === undefined) return { ok: false, reason: "missing_value" };
-      if (flag === "--repeat") {
+      if (flag === "--holdout") o.holdout = value;
+      else if (flag === "--repeat") {
         const n = intOf(value);
         if (n === null || n < 1 || n > MAX_REPEAT) return { ok: false, reason: "repeat_range" };
         o.repeat = n;
@@ -137,15 +143,36 @@ export interface SelectionReader {
   readLibrary(): RawFile[];
 }
 
-export function loadSelectionProject(r: SelectionReader): SelectionProject | { error: string } {
-  const text = r.readText(QUESTIONS_PATH);
+/** 題庫的一個問題：只有題號與固定代號，不帶任何值。 */
+export interface BankProblem {
+  qid: string;
+  code: string;
+}
+
+export type LoadError = { error: string; problems?: BankProblem[] };
+
+/** 「題號:代號[:值]」→ 題號與代號；後面的值（可能是檔案裡的欄位名或文件代號）一律丟掉。 */
+const bankProblem = (message: string): BankProblem => {
+  const [first = "", second] = message.split(":");
+  return second === undefined ? { qid: "-", code: first } : { qid: first, code: second };
+};
+
+/** holdoutText 有值時用它當題庫（split 必須是 holdout），不讀調整用題庫。 */
+export function loadSelectionProject(r: SelectionReader, holdoutText?: string): SelectionProject | LoadError {
+  const holdout = holdoutText !== undefined;
+  const text = holdout ? holdoutText : r.readText(QUESTIONS_PATH);
   if (text === null) return { error: "bank:questions_missing" };
   let questions: Question[];
   try {
-    questions = parseBank(text, "tune");
+    questions = parseBank(text, holdout ? "holdout" : "tune");
   } catch (e) {
-    if (e instanceof BankError) return { error: `bank:${e.message}` };
-    throw e;
+    if (!(e instanceof BankError)) throw e;
+    return holdout ? { error: "bank_check:1", problems: [bankProblem(e.message)] } : { error: `bank:${e.message}` };
+  }
+  if (holdout) {
+    const seen = new Set<string>();
+    const duplicated = questions.filter((q) => seen.size === seen.add(q.id).size);
+    if (duplicated.length > 0) return { error: `bank_check:${duplicated.length}`, problems: duplicated.map((q) => ({ qid: q.id, code: "duplicate_id" })) };
   }
   const assembled = assembleLibrary(r.readLibrary(), { requireIndex: true });
   if (assembled.problems.length > 0) return { error: "library_problem" };
@@ -161,7 +188,7 @@ export function loadSelectionProject(r: SelectionReader): SelectionProject | { e
   const stageNames = parseStagesText(r.readText("data/stages.json")).names;
   if (stageNames.length === 0) return { error: "no_stages" };
   const problems = validateBank(questions, assembled.library, stageNames, maxPromptChars);
-  if (problems.length > 0) return { error: `bank_check:${problems.length}` };
+  if (problems.length > 0) return { error: `bank_check:${problems.length}`, ...(holdout ? { problems: problems.map(bankProblem) } : {}) };
   return {
     questions,
     library: assembled.library,
@@ -668,11 +695,15 @@ export interface SelectionDeps extends SelectionReader {
   out: (text: string) => void;
   sleep: (ms: number) => Promise<void>;
   nowMs: () => number;
+  /** 讀 --holdout 指定的檔案（路徑檢查在入口檔）。只有給了 --holdout 才會呼叫；失敗只回固定代號。 */
+  readHoldout?: (file: string) => HoldoutRead;
   /** 測試用：直接給模型客戶端。正式執行不傳。 */
   makeModel?: (apiKey: string, model: string) => ModelClient;
 }
 
 export type ExitCode = 0 | 1 | 2;
+
+export type HoldoutRead = { ok: true; text: string } | { ok: false; code: "not_absolute" | "inside_repo" | "unreadable" };
 
 export async function runSelection(deps: SelectionDeps): Promise<ExitCode> {
   const out = (l: string) => deps.out(l + "\n");
@@ -682,8 +713,18 @@ export async function runSelection(deps: SelectionDeps): Promise<ExitCode> {
     return 2;
   }
   const o = parsed.options;
-  const project = loadSelectionProject(deps);
+  let holdoutText: string | undefined;
+  if (o.holdout !== undefined) {
+    const loaded: HoldoutRead = deps.readHoldout?.(o.holdout) ?? { ok: false, code: "unreadable" };
+    if (!loaded.ok) {
+      out(line("失敗", { reason: `holdout:${loaded.code}` }));
+      return 1;
+    }
+    holdoutText = loaded.text;
+  }
+  const project = loadSelectionProject(deps, holdoutText);
   if ("error" in project) {
+    for (const p of project.problems ?? []) out(line("題庫問題", { qid: p.qid, code: p.code }));
     out(line("失敗", { reason: project.error }));
     return 1;
   }
@@ -707,7 +748,7 @@ export async function runSelection(deps: SelectionDeps): Promise<ExitCode> {
   }
   // 暫定的「沒指定班別」名單：讓人核對規則有沒有抓錯（全部調整用題目，不限已確認）
   const unspec = project.questions.filter(isUnspecifiedQuestion);
-  out(line("未指定班別名單", { rule: "keyword", questions: unspec.length, qids: ids(unspec.map((q) => q.id)), scored_qids: ids(unspec.filter((q) => q.confirmed).map((q) => q.id)), forced_ids: ids(project.questions.filter((q) => FORCED_UNSPECIFIED.has(q.id)).map((q) => q.id)) }));
+  out(line("未指定班別名單", { rule: "keyword", questions: unspec.length, qids: ids(unspec.map((q) => q.id)), scored_qids: ids(unspec.filter((q) => q.confirmed).map((q) => q.id)), forced_ids: ids(project.questions.filter((q) => q.split !== "holdout" && FORCED_UNSPECIFIED.has(q.id)).map((q) => q.id)) }));
 
   if (scored.length === 0) {
     out(line("用法", { reason: "no_confirmed_questions" }));
@@ -795,7 +836,8 @@ export async function runSelection(deps: SelectionDeps): Promise<ExitCode> {
 
   const summary = summarize(records, scored, unconfirmed);
   for (const l of formatSummary(summary)) out(l);
-  deps.write(RESULT_FILE, JSON.stringify({ format: 1, meta: { mode: o.mode, repeat: o.repeat, gap_sec: o.gapSec, max_calls: o.maxCalls, calls_sent: budget.sent, stopped }, summary, records }, null, 2));
+  // holdout：結果含每題的 expected_docs（標準答案），所以完全不寫檔
+  if (o.holdout === undefined) deps.write(RESULT_FILE, JSON.stringify({ format: 1, meta: { mode: o.mode, repeat: o.repeat, gap_sec: o.gapSec, max_calls: o.maxCalls, calls_sent: budget.sent, stopped }, summary, records }, null, 2));
   out(line("完成", { records: records.length, calls_sent: budget.sent, stopped }));
   return 0;
 }

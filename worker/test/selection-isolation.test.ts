@@ -47,9 +47,9 @@ describe("只由使用者手動執行", () => {
 });
 
 describe("不讀保留驗證題庫、不讀 .dev.vars", () => {
-  it("兩個檔案都沒有保留驗證題庫的名稱，也沒有用會載入它的函式", () => {
+  it("兩個檔案都沒有指向 repo 內的保留驗證題庫，也沒有用會載入它的函式", () => {
     for (const text of [LIB, ENTRY]) {
-      expect(text).not.toMatch(/holdout/i);
+      expect(text).not.toMatch(/eval[\\/]holdout|holdout\.json/i);
       expect(text).not.toContain("loadBanks");
       expect(text).not.toContain("loadProject");
       expect(text).not.toContain("HOLDOUT_FILE");
