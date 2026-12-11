@@ -7,6 +7,7 @@
 import type { AppLog, ErrorType, Step } from "./applog";
 import { type AnswerCard, type ContactBlock, type MessageCard, buildAnswerCard, cleanText, messageCard, overloadedCard } from "./cards";
 import { checkContent } from "./content-limits";
+import { namesClass } from "./class-gate";
 import { chooseDocuments } from "./doc-select";
 import { MIN_QUOTE_CHARS } from "./env";
 import type { ModelClient } from "./model";
@@ -76,6 +77,8 @@ export interface AskDeps {
    * 有給 = 先用分析表選文件再回答，每個問題多一次 Gemini 呼叫。
    */
   docSelection?: { routing: readonly RoutingEntry[] } | null;
+  /** 打開時（正式流程固定打開）：只有問題明確指定班別才選文件，否則放該階段全部文件。docSelection 沒開時沒有作用。 */
+  classGate?: boolean;
 }
 
 /**
@@ -103,7 +106,7 @@ export async function ask(deps: AskDeps, question: string, stage: string | null)
 
     // 選文件（只有開關打開、而且模型已接上時）。失敗或輸出無效一律退回「該階段全部放入」＝ 現有流程，
     // 等同這個問題多一次呼叫。紀錄只有固定代號（原因，再加 select_fallback），不含任何內容。
-    if (deps.docSelection && deps.model !== null) {
+    if (deps.docSelection && deps.model !== null && (!deps.classGate || namesClass(question))) {
       step = "select_call";
       const chosen = await chooseDocuments(deps.model, question, stage, selection.docs.map((d) => d.id), deps.docSelection.routing);
       if (chosen.kind === "fallback") {

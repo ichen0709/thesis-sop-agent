@@ -779,3 +779,52 @@ describe("--holdout", () => {
     expect(r.written.size).toBe(0);
   });
 });
+
+// ---- --class-gate：套用正式流程的班別判斷 ----
+describe("--class-gate", () => {
+  const BANK = () => bankText([
+    { id: "x-01", docs: [A], text: "標記 x-01 企管碩士班 SENTINEL_QUESTION_TEXT" },
+    { id: "x-02", docs: [A], text: "標記 x-02 SENTINEL_QUESTION_TEXT" },
+  ]);
+
+  it("乾跑：印分類名單（只有題數與題號），呼叫次數少算被擋下的題", async () => {
+    const r = await run(["--class-gate", "--select-only"], BANK());
+    expect(find(r, "班別判斷名單")).toEqual(["[班別判斷名單] named=1 named_qids=x-01 not_named=1 not_named_qids=x-02"]);
+    expect(field(find(r, "計畫")[0]!, "calls")).toBe("1");
+    expect(r.stdout).not.toContain("SENTINEL_QUESTION_TEXT");
+  });
+
+  it("沒給選項：不印名單，兩題都選文件", async () => {
+    const r = await run(["--select-only", "--yes"], BANK());
+    expect(find(r, "班別判斷名單")).toEqual([]);
+    expect(r.model!.calls).toHaveLength(2);
+    expect(r.stdout).not.toContain("no_class");
+  });
+
+  it("select-only：沒指定班別的題不呼叫，via=no_class，放全部候選", async () => {
+    const r = await run(["--class-gate", "--select-only", "--yes"], BANK());
+    expect(r.model!.calls).toHaveLength(1);
+    const second = find(r, "逐題")[1]!;
+    expect(field(second, "via")).toBe("no_class");
+    expect(Number(field(second, "n_sel"))).toBeGreaterThan(1);
+    expect(field(find(r, "選文件")[0]!, "calls")).toBe("1");
+    expect(field(find(r, "選文件")[0]!, "skipped_no_class")).toBe("1");
+  });
+
+  it("e2e：沒指定班別的題兩邊各只回答一次", async () => {
+    const r = await run(["--class-gate", "--e2e", "--yes", "--only", "x-02"], BANK());
+    expect(r.model!.calls).toHaveLength(2);
+    expect(r.model!.calls.every((c) => c.output_schema === undefined)).toBe(true);
+    expect(field(find(r, "逐題")[0]!, "via")).toBe("no_class");
+  });
+
+  it("搭配 --holdout：只印題數與題號", async () => {
+    const bank = JSON.parse(bankText([{ id: "h-01", docs: [A], text: "標記 h-01 HOLDOUT_SENTINEL_TEXT" }])) as { questions: Record<string, unknown>[] };
+    for (const q of bank.questions) q["split"] = "holdout";
+    const file = path.join(makeProject({ "bank.json": JSON.stringify({ format: 1, ...bank }) }), "bank.json");
+    const r = await run(["--holdout", file, "--class-gate"], null, undefined, undefined, readHoldoutFile);
+    expect(find(r, "班別判斷名單")).toEqual(["[班別判斷名單] named=0 named_qids=- not_named=1 not_named_qids=h-01"]);
+    expect(r.stdout).not.toContain("HOLDOUT_SENTINEL_TEXT");
+    cleanup();
+  });
+});

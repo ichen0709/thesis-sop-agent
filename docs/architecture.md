@@ -295,6 +295,7 @@ description: 一句話的摘要         # 新寫的摘要，只用在 index.md�
 
 - **OKF v0.3：** 文件庫最上層的 `index.md` 是目錄（`okf_version`、`title`、`description` 加條目 `- [標題](./檔名.md) - 描述`），只列公開文件，標題與描述必須和各文件檔頭一致，建置時檢查。`type`、`description` 不進登記表，所以不影響 prompt、字數預算與出處驗證。
 
+- **班別判斷（2026-12-11；`worker/src/class-gate.ts`）：** 開關打開時，問題文字明確指定班別（固定關鍵字清單）才做下面的選文件；沒指定或判斷不出來，就放該階段全部文件、不多呼叫模型。開關關閉時行為不變。
 - **選文件（階段 2，2026-12-08；開關 `DOC_SELECTION`，預設 `off`，見 `docs/cloudflare-plan.md` 17.20）：** 打開時，`ask()` 在 `selectDocuments(階段)` 之後多一步：第一次 Gemini 呼叫只送問題、階段與該階段候選文件的語意分析表（不含文件本文），輸出 `{"doc_ids": [...]}`（最多 `MAX_SELECTED_DOCS` 份，目前 4 份）；Worker 嚴格驗證（只有 `doc_ids` 一個欄位、1 到 `MAX_SELECTED_DOCS` 個（目前 4 個）、都在候選裡、不重複），通過才只把選中的文件放進回答用的 prompt；失敗或輸出無效一律退回「該階段全部放入」（等同這個問題多一次呼叫）。模組在 `worker/src/doc-select.ts`；選文件與回答走同一個 `ModelClient`（同一個 `GeminiClient`、同一個網路函式），沒有第二個對外送出點。選文件那次的輸出上限 256、逾時 15 秒（回答用 4096、60 秒）。出處驗證、聯絡資訊與字數預算不變（驗證用的是實際放進 prompt 的文件）。開關打開時全站每分鐘上限必須是 7（關閉時維持 8），由 `npm run check:config` 把關。
 - 三個必填欄位對應需求說明：`source`、`version_date`、`public`。
 - **檔頭是唯一的登記處。** 程式啟動時掃描 `library/`，建出登記表，不另外維護第二份清單，避免兩邊不一致。

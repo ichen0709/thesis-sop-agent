@@ -141,7 +141,7 @@ export function createHandler(deps: HandlerDeps): (request: Request, env: Env) =
         return json(messageCard("unavailable", contact));
       }
       const docSelection = docSelectionOn(env as Env & SelectionEnv) ? { routing: deps.routing ?? [] } : null; // 預設關閉；打開時每個問題多一次呼叫
-      const card = await ask({ library: deps.library, contact, model: deps.model, log, maxPromptChars: deps.maxPromptChars ?? 0, docSelection }, input.question, input.stage);
+      const card = await ask({ library: deps.library, contact, model: deps.model, log, maxPromptChars: deps.maxPromptChars ?? 0, docSelection, classGate: true }, input.question, input.stage);
       return json(card);
     }
     if (path.startsWith("/api/")) return json({ error: "not_found" }, 404);

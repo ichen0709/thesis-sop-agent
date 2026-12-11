@@ -17,9 +17,9 @@ import {
 } from "../src/doc-select";
 import { docSelectionOn, type Env } from "../src/env";
 import type { ModelClient, ModelFailureCode, ModelOutcome, ModelRequest } from "../src/model";
-import { SYSTEM_PROMPT } from "../src/prompt";
+import { SYSTEM_PROMPT, buildPrompt } from "../src/prompt";
 import type { RoutingEntry } from "../src/routing";
-import type { Library, LibraryDoc } from "../src/selector";
+import { type Library, type LibraryDoc, selectDocuments } from "../src/selector";
 import { RecordingModel, ask, logRecords, makeEnv, okOutcome, readJson, setup } from "./handler-helpers";
 
 const NO_USAGE = { input_tokens: null, output_tokens: null, thought_tokens: null };
@@ -95,7 +95,7 @@ class TwoStepModel implements ModelClient {
 
 const withSelection = (value: string | undefined) => makeEnv(value === undefined ? {} : ({ DOC_SELECTION: value } as never));
 
-async function run(model: ModelClient | null, env = withSelection("on"), question = "口試前要送什麼文件？", stage: string | null = "口試前", library: Library = LIB) {
+async function run(model: ModelClient | null, env = withSelection("on"), question = "企管碩士班口試前要送什麼文件？", stage: string | null = "口試前", library: Library = LIB) {
   const { handle, logs } = setup({ model, deps: { library, routing: ROUTING } });
   const response = await handle(ask(question, stage), env);
   return { status: response.status, card: await readJson(response), logs: logRecords(logs), env };
@@ -491,7 +491,7 @@ describe("開關打開：選文件失敗或無效 → 退回該階段全部放�
 
   it("分析表是空的（打開了開關但沒有表）：不呼叫選文件，記 select_fallback，照舊回答", async () => {
     const { handle, logs } = setup({ model: new TwoStepModel(idsOutcome(["d1"])), deps: { library: LIB, routing: [] } });
-    const response = await handle(ask("口試前要送什麼文件？", "口試前"), withSelection("on"));
+    const response = await handle(ask("企管碩士班口試前要送什麼文件？", "口試前"), withSelection("on"));
     expect((await readJson(response)).kind).toBe("answer");
     expect(logRecords(logs).map((l) => [l.error, l.step])).toEqual([["select_fallback", "select_call"]]);
   });
@@ -499,7 +499,7 @@ describe("開關打開：選文件失敗或無效 → 退回該階段全部放�
   it("沒給分析表（routing 沒傳）也一樣退回", async () => {
     const model = new TwoStepModel(idsOutcome(["d1"]));
     const { handle, logs } = setup({ model, deps: { library: LIB } });
-    await handle(ask("口試前要送什麼文件？", "口試前"), withSelection("on"));
+    await handle(ask("企管碩士班口試前要送什麼文件？", "口試前"), withSelection("on"));
     expect(model.selectCalls).toHaveLength(0);
     expect(logRecords(logs).map((l) => l.error)).toEqual(["select_fallback"]);
   });
@@ -516,7 +516,7 @@ describe("開關打開：選文件失敗或無效 → 退回該階段全部放�
 
 describe("紀錄不含任何內容", () => {
   it("選文件的紀錄只有固定的三欄位，問題文字、id、分析表內容都不會出現", async () => {
-    const question = "我的學號是 B12345678，口試前要送什麼文件？";
+    const question = "我的學號是 B12345678，企管碩士班口試前要送什麼文件？";
     const model = new TwoStepModel(okOutcome("d1 d2 摘要 d1 的一句摘要"));
     const { handle, logs } = setup({ model, deps: { library: LIB, routing: ROUTING } });
     await handle(ask(question, "口試前", {}), withSelection("on"));
@@ -566,6 +566,37 @@ describe("真實的文件庫與分析表（建置產物）", () => {
         const middle = d.body.slice(Math.floor(d.body.length / 2), Math.floor(d.body.length / 2) + 40);
         expect(prompt, `${stage}/${d.id}`).not.toContain(middle);
       }
+    }
+  });
+});
+
+describe("班別判斷：問題沒指定班別就不選文件；開關關閉時完全不受影響", () => {
+  const NAMED = "企管碩士班口試前要送什麼文件？";
+  const UNNAMED = "口試前要送什麼文件？";
+
+  it.each([UNNAMED, "碩士班一般組口試前要送什麼？", "國際組口試前要送什麼文件？"])("開關打開、沒指定班別：只呼叫一次，放該階段全部文件，沒有選文件紀錄（%s）", async (question) => {
+    const model = new TwoStepModel(idsOutcome(["d1"]));
+    const r = await run(model, withSelection("on"), question);
+    expect(model.calls).toHaveLength(1);
+    expect(model.selectCalls).toHaveLength(0);
+    for (const id of STAGE_IDS) expect(model.calls[0]!.prompt).toContain(`<document id="${id}"`);
+    expect(r.logs).toEqual([]);
+  });
+
+  it("開關打開、有指定班別：呼叫兩次", async () => {
+    const model = new TwoStepModel(idsOutcome(["d1"]));
+    await run(model, withSelection("on"), NAMED);
+    expect(model.selectCalls).toHaveLength(1);
+    expect(model.answerCalls).toHaveLength(1);
+  });
+
+  it.each([undefined, "off"])("DOC_SELECTION=%s：指定與沒指定班別送出的請求都是原本的那一個", async (value) => {
+    for (const question of [NAMED, UNNAMED]) {
+      const model = new TwoStepModel(idsOutcome(["d1"]));
+      const r = await run(model, withSelection(value), question);
+      const docs = selectDocuments(LIB, "口試前", 0).docs;
+      expect(model.calls).toEqual([{ system_prompt: SYSTEM_PROMPT, prompt: buildPrompt(question, "口試前", docs) }]);
+      expect(r.logs).toEqual([]);
     }
   });
 });

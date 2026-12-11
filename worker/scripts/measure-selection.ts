@@ -7,6 +7,7 @@
 //   npx.cmd tsx --env-file=.dev.vars scripts/measure-selection.ts --e2e --yes          同一題在開關關閉與打開下各跑一次完整流程（呼叫次數約三倍）
 //   其他參數：--only t-01,t-02、--repeat 1~3（預設 1）、--gap 秒數（5~600，預設 15）、--dry-run、
 //             --max-calls N（預設上限 100；計畫次數超過時必須明確指定，絕對上限 400）
+//             --class-gate  套用正式流程的班別判斷（問題沒指定班別就不選文件）；乾跑會多印分類名單
 //             --holdout <絕對路徑>  改用 repo 外的題庫檔（格式同 eval/questions.json，split 填 "holdout"）；不寫任何結果檔
 //
 // 只計入 confirmed: true 的題目；沒確認的只回報題數。這個程式不修改題庫。

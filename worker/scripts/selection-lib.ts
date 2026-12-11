@@ -13,6 +13,7 @@
 //   - 沒加 --yes 一律只印計畫（乾跑），不呼叫、不需要金鑰。呼叫總次數有上限，超過要明確指定 --max-calls。
 
 import { AppLog } from "../src/applog";
+import { namesClass } from "../src/class-gate";
 import { InputError, ask, validateInput } from "../src/ask";
 import { type ContactBlock, contactBlock } from "../src/cards";
 import { parseContactText } from "../src/contact";
@@ -80,6 +81,8 @@ export interface SelectionOptions {
   maxCallsExplicit: boolean;
   /** --holdout 的值（repo 外題庫的絕對路徑）；沒有給就沒有這個屬性。路徑本身永遠不印出。 */
   holdout?: string;
+  /** --class-gate：套用正式流程的班別判斷（只有問題指定班別才選文件）；沒給就沒有這個屬性。 */
+  classGate?: boolean;
 }
 
 export type ParsedArgs = { ok: true; options: SelectionOptions } | { ok: false; reason: string };
@@ -92,6 +95,7 @@ export function parseSelectionArgs(argv: readonly string[]): ParsedArgs {
     const flag = argv[i]!;
     if (flag === "--yes") o.yes = true;
     else if (flag === "--dry-run") o.dryRun = true;
+    else if (flag === "--class-gate") o.classGate = true;
     else if (flag === "--select-only" || flag === "--e2e") {
       const mode: Mode = flag === "--e2e" ? "e2e" : "select-only";
       if (o.mode !== null && o.mode !== mode) return { ok: false, reason: "two_modes" };
@@ -223,16 +227,16 @@ export function pickScored(all: readonly Question[], only: readonly string[] | n
   return { scored: pool.filter((q) => q.confirmed), unconfirmed: pool.filter((q) => !q.confirmed).length };
 }
 
-/** 一題需要幾次 Gemini 呼叫（候選不到 2 份時選文件不呼叫；該階段沒有文件時一次都不呼叫）。 */
-export function callsFor(mode: Mode, library: Library, stage: string, maxPromptChars: number): number {
+/** 一題需要幾次 Gemini 呼叫（候選不到 2 份或班別判斷擋下時選文件不呼叫；該階段沒有文件時一次都不呼叫）。 */
+export function callsFor(mode: Mode, library: Library, stage: string, maxPromptChars: number, named = true): number {
   const sel = selectDocuments(library, stage, maxPromptChars);
   if (sel.status !== "ok") return 0;
-  const select = sel.docs.length >= 2 ? 1 : 0;
+  const select = sel.docs.length >= 2 && named ? 1 : 0;
   return mode === "select-only" ? select : 1 + select + 1; // e2e：關閉 1 次；打開 選文件（0 或 1）加回答 1 次
 }
 
-export function plannedCalls(mode: Mode, questions: readonly Question[], library: Library, maxPromptChars: number, repeat: number): number {
-  return questions.reduce((n, q) => n + callsFor(mode, library, q.stage, maxPromptChars) * repeat, 0);
+export function plannedCalls(mode: Mode, questions: readonly Question[], library: Library, maxPromptChars: number, repeat: number, classGate = false): number {
+  return questions.reduce((n, q) => n + callsFor(mode, library, q.stage, maxPromptChars, !classGate || namesClass(q.question)) * repeat, 0);
 }
 
 // ---- 輸出格式 ----
@@ -314,7 +318,8 @@ export class MeteredModel implements ModelClient {
 
 // ---- 紀錄 ----
 
-export type Via = "selected" | "fallback" | "skipped";
+/** no_class：班別判斷擋下（只有 --class-gate 才會出現）。 */
+export type Via = "selected" | "fallback" | "skipped" | "no_class";
 export type Hit = "hit" | "partial" | "miss" | "none";
 
 export interface E2ESide {
@@ -387,6 +392,8 @@ export interface SelectionContext {
   /** 呼叫之間的間隔、總次數與計時，由 runner 組好。 */
   makeMetered: (inner: ModelClient) => MeteredModel;
   budget: Budget;
+  /** --class-gate。 */
+  classGate?: boolean;
 }
 
 function baseRecord(q: Question, run: number, project: SelectionProject): SelRecord {
@@ -444,7 +451,15 @@ export async function measureOne(q: Question, run: number, ctx: SelectionContext
     throw e;
   }
 
+  // 班別判斷擋下：和正式流程一樣，只有「本來會做選文件」（候選 2 份以上）時才算
+  const gated = ctx.classGate === true && rec.candidates.length >= 2 && !namesClass(question);
+
   if (ctx.mode === "select-only") {
+    if (gated) {
+      rec.via = "no_class";
+      rec.selected = [...rec.candidates];
+      return finish(rec, project, question, byId);
+    }
     const metered = ctx.makeMetered(ctx.model);
     const out = await chooseDocuments(metered, question, q.stage, rec.candidates, project.routing);
     rec.select_call = metered.stats.find((s) => s.kind === "select") ?? null;
@@ -464,7 +479,7 @@ export async function measureOne(q: Question, run: number, ctx: SelectionContext
     const lines: string[] = [];
     const metered = ctx.makeMetered(ctx.model);
     const card = await ask(
-      { library: project.library, contact: project.contact, model: metered, log: new AppLog((l) => lines.push(l)), maxPromptChars: project.maxPromptChars, docSelection: selectionOn ? { routing: project.routing } : null },
+      { library: project.library, contact: project.contact, model: metered, log: new AppLog((l) => lines.push(l)), maxPromptChars: project.maxPromptChars, docSelection: selectionOn ? { routing: project.routing } : null, classGate: ctx.classGate === true },
       question,
       q.stage,
     );
@@ -484,7 +499,7 @@ export async function measureOne(q: Question, run: number, ctx: SelectionContext
     return rec;
   }
   rec.selected = answerOn.doc_ids;
-  rec.via = rec.select_codes.includes("select_fallback") ? "fallback" : rec.candidates.length < 2 ? "skipped" : "selected";
+  rec.via = rec.select_codes.includes("select_fallback") ? "fallback" : rec.candidates.length < 2 ? "skipped" : gated ? "no_class" : "selected";
   return finish(rec, project, question, byId);
 }
 
@@ -496,7 +511,7 @@ export interface Summary {
   incomplete: number;
   recall: Record<"in_prompt" | "selection_only", { n: number; strict: number; strict_eff: number | null; partial: number | null; precision: number | null }>;
   candidates_missing_qids: string[];
-  select: { calls: number; ok: number; invalid: number; fallback: number; max_tokens: number; skipped: number; other: Record<string, number> };
+  select: { calls: number; ok: number; invalid: number; fallback: number; max_tokens: number; skipped: number; no_class?: number; other: Record<string, number> };
   docs_per_question: { mean: number | null; dist: string };
   at_cap: { qids: string[]; expected_ge_cap: string[]; miss: string[] };
   empty_expected: { runs: number; dist: string; by_doc: string };
@@ -546,7 +561,8 @@ export function summarize(records: readonly SelRecord[], scored: readonly Questi
       other[c] = (other[c] ?? 0) + 1;
     }
   }
-  const attempted = selectRecs.filter((r) => r.via !== "skipped");
+  const attempted = selectRecs.filter((r) => r.via !== "skipped" && r.via !== "no_class");
+  const noClass = selectRecs.filter((r) => r.via === "no_class").length;
   const count = (code: string) => failedSelect.filter((r) => r.select_codes.includes(code)).length;
 
   const full = done.filter((r) => r.via === "selected" && r.selected.length === MAX_SELECTED_DOCS);
@@ -593,7 +609,8 @@ export function summarize(records: readonly SelRecord[], scored: readonly Questi
       invalid: count("select_invalid"),
       fallback: count("select_fallback"),
       max_tokens: count("max_tokens"),
-      skipped: selectRecs.length - attempted.length,
+      skipped: selectRecs.length - attempted.length - noClass,
+      ...(noClass > 0 ? { no_class: noClass } : {}),
       other,
     },
     docs_per_question: { mean: mean(selectRecs.map((r) => r.selected.length)), dist: dist(selectRecs.map((r) => r.selected.length)) },
@@ -667,7 +684,7 @@ export function formatSummary(s: Summary): string[] {
   }
   out.push(line("候選不含預期", { questions: s.candidates_missing_qids.length, qids: ids(s.candidates_missing_qids) }));
   const c = s.select;
-  out.push(line("選文件", { calls: c.calls, ok: c.ok, success_rate: pct(c.ok, c.calls), select_invalid: c.invalid, select_fallback: c.fallback, max_tokens: c.max_tokens, skipped_single_candidate: c.skipped, other: Object.keys(c.other).length === 0 ? null : Object.entries(c.other).sort().map(([k, n]) => `${k}:${n}`).join(",") }));
+  out.push(line("選文件", { calls: c.calls, ok: c.ok, success_rate: pct(c.ok, c.calls), select_invalid: c.invalid, select_fallback: c.fallback, max_tokens: c.max_tokens, skipped_single_candidate: c.skipped, ...(c.no_class === undefined ? {} : { skipped_no_class: c.no_class }), other: Object.keys(c.other).length === 0 ? null : Object.entries(c.other).sort().map(([k, n]) => `${k}:${n}`).join(",") }));
   out.push(line("份數", { mean: fix(s.docs_per_question.mean, 2), dist: s.docs_per_question.dist }));
   out.push(line("選滿上限", { questions: s.at_cap.qids.length, qids: ids(s.at_cap.qids), expected_ge_cap: ids(s.at_cap.expected_ge_cap), with_miss: ids(s.at_cap.miss) }));
   out.push(line("空預期", { runs: s.empty_expected.runs, selected_count_dist: s.empty_expected.dist, by_doc: s.empty_expected.by_doc }));
@@ -739,7 +756,7 @@ export async function runSelection(deps: SelectionDeps): Promise<ExitCode> {
 
   // 計畫（乾跑也會印）：題數、呼叫次數、對額度的影響
   const modes: Mode[] = o.mode === null ? ["select-only", "e2e"] : [o.mode];
-  const calls = (m: Mode) => plannedCalls(m, scored, project.library, project.maxPromptChars, o.repeat);
+  const calls = (m: Mode) => plannedCalls(m, scored, project.library, project.maxPromptChars, o.repeat, o.classGate === true);
   const estMinutes = (n: number) => Math.ceil((Math.max(0, n - 1) * o.gapSec) / 60);
   out(line("題數", { confirmed: scored.length, effective: effectiveCount(scored), with_docs: withDocs.length, with_docs_effective: effectiveCount(withDocs), empty_expected: empty.length, empty_effective: effectiveCount(empty), unconfirmed_not_scored: unconfirmed }));
   for (const m of modes) {
@@ -749,6 +766,13 @@ export async function runSelection(deps: SelectionDeps): Promise<ExitCode> {
   // 暫定的「沒指定班別」名單：讓人核對規則有沒有抓錯（全部調整用題目，不限已確認）
   const unspec = project.questions.filter(isUnspecifiedQuestion);
   out(line("未指定班別名單", { rule: "keyword", questions: unspec.length, qids: ids(unspec.map((q) => q.id)), scored_qids: ids(unspec.filter((q) => q.confirmed).map((q) => q.id)), forced_ids: ids(project.questions.filter((q) => q.split !== "holdout" && FORCED_UNSPECIFIED.has(q.id)).map((q) => q.id)) }));
+
+  // --class-gate：正式流程的班別判斷怎麼分（全部題目，只印題號與分類）
+  if (o.classGate) {
+    const named = project.questions.filter((q) => namesClass(q.question));
+    const rest = project.questions.filter((q) => !namesClass(q.question));
+    out(line("班別判斷名單", { named: named.length, named_qids: ids(named.map((q) => q.id)), not_named: rest.length, not_named_qids: ids(rest.map((q) => q.id)) }));
+  }
 
   if (scored.length === 0) {
     out(line("用法", { reason: "no_confirmed_questions" }));
@@ -798,6 +822,7 @@ export async function runSelection(deps: SelectionDeps): Promise<ExitCode> {
     model,
     mode: o.mode,
     budget,
+    classGate: o.classGate === true,
     makeMetered: (inner) => new MeteredModel(inner, budget, o.gapSec * 1000, deps.sleep, deps.nowMs),
   };
 
@@ -837,7 +862,7 @@ export async function runSelection(deps: SelectionDeps): Promise<ExitCode> {
   const summary = summarize(records, scored, unconfirmed);
   for (const l of formatSummary(summary)) out(l);
   // holdout：結果含每題的 expected_docs（標準答案），所以完全不寫檔
-  if (o.holdout === undefined) deps.write(RESULT_FILE, JSON.stringify({ format: 1, meta: { mode: o.mode, repeat: o.repeat, gap_sec: o.gapSec, max_calls: o.maxCalls, calls_sent: budget.sent, stopped }, summary, records }, null, 2));
+  if (o.holdout === undefined) deps.write(RESULT_FILE, JSON.stringify({ format: 1, meta: { mode: o.mode, ...(o.classGate ? { class_gate: true } : {}), repeat: o.repeat, gap_sec: o.gapSec, max_calls: o.maxCalls, calls_sent: budget.sent, stopped }, summary, records }, null, 2));
   out(line("完成", { records: records.length, calls_sent: budget.sent, stopped }));
   return 0;
 }
