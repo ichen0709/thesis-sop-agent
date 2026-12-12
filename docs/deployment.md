@@ -381,3 +381,48 @@ npx wrangler logout
   - 論文上傳：第一次得到 `api_overloaded`（503），第二次成功。
   - 這是單次觀察，三題中有一次 503，**樣本太少，不代表 503 的頻率有改變**。
 - **限制（不變）：** 只檢查特定格式；姓名、地址、市話、居留證、刻意閃避擋不住；本機版沒有這項檢查；prompt 條文不是保證；**確認放行後，信箱、手機、學號會原樣送到 Google**。這次驗證只有單次觀察，**不得寫成「已防住個資」**。
+
+### 12.9 部署 G（住宿補助更正、分析表補齊、班別判斷；`DOC_SELECTION` 維持關閉）
+
+> **以下為使用者回報的單次觀察，照實記錄；沒有回報的寫「未回報」，不寫成已確認。**
+
+- **部署日期：** 2026-12-12
+- **部署版本 ID：** c75b2cb2-9d51-46be-9f97-f53bc30603de（回滾目標是部署 F：fb43dcea-0649-4a0f-8d32-749e0f480787）
+- **commit：** 6cfeb8d
+- **設定：** `worker/wrangler.jsonc` 自部署 F（4fec63a）以來沒有改動：placement 維持 `gcp:us-east4`、全站限流 8、每位使用者 3、`DOC_SELECTION` 沒寫（等於關閉）。
+- **部署是否被接受：** 是，部署成功。
+- **部署前檢查（Claude Code 做，2026-12-12）：** 工作區乾淨、HEAD 與 origin/cloudflare-backend 都是 6cfeb8d；`npm run check` 56 檔、1905 測試全過；`npm run check:config` 通過；wrangler.jsonc 自 4fec63a 無差異。
+- **部署前檢查（使用者端）：**
+  - `npm audit --omit=dev`：0 個漏洞。
+  - `wrangler whoami`：一開始顯示未登入；做 `wrangler login` 後授權成功（登入後未再跑 `whoami`）。
+  - `deploy:dry-run`：通過。Total Upload 1048.00 KiB（gzip 186.72 KiB）；13 份文件、口試前 27681／30000；分析表 2839／6000；輸出沒有 `DOC_SELECTION`；限流 3 與 8。
+  - `wrangler deploy --message` 是否支援：未回報。
+- **內容（自部署 F 以來）：**
+  - 生效：博士班學位考試文件住宿補助更正為 3000（4619113，系辦 2026-12-10 回覆）；碩士班學位考試文件納入在職專班（9964e0a）。
+  - 休眠（開關關閉時不執行）：選文件模組、語意分析表與 topics（上限 24）、班別判斷 class-gate、`gemini-client`／`model`／`env`／`applog`／`handler`／`index` 的對應改動。
+  - 選文件在正式環境**沒有測過**；17.20 的審核狀態是「待重審」，補表後尚未重新評測。
+- **部署後驗證（使用者回報，單次觀察，只寫通過／不通過與數字）：**
+
+| # | 項目 | 通過標準 | 結果 |
+|---|---|---|---|
+| T1 | 未登入打首頁、`/api/meta`、`/api/ask` | 都不是 200 | 通過：三個 curl 都回 302 |
+| T2 | 登入後 `/api/meta` | 4 個階段、`library_updated` 為 `2026-11-27`、`stages_placeholder` 為 `false` | 通過：4 個階段、`2026-11-27`、`false` |
+| T3 | 離校、口試後、論文上傳各一個一般問題 | 3 題都是回答卡、出處至少 1 個（503 重試次數另記） | 三題最後都有回答卡。離校：第一次 503、第二次回答卡。口試後：第一次 503，第二次是「查不到」卡（tail 出現 `verify_failed`），重問一次是回答卡。論文上傳：第一次回答卡。503 共 2 次、`verify_failed` 共 1 次。出處數：未回報 |
+| T4 | 博士班校外口試委員住宿補助上限問 2 次 | 2 次都出現 3000（或 3,000）、都沒有 2000（2,000）、出處含 `ba-phd-final-defense` | 通過：兩次都是回答卡，只出現 3000、沒有 2000，出處含 `ba-phd-final-defense` |
+| T5 | 碩士班學位考試問一題並寫明在職專班 | 回答卡、出處含 `master-final-defense-ba-gslm` | 通過：回答卡，出處含 `master-final-defense-ba-gslm` |
+| T6 | T3 到 T5 的 `wrangler tail` | `select_call`、`select_invalid`、`select_fallback` 出現 0 次 | 通過：0 次 |
+| T7 | 假信箱問一題 | 出現確認卡、tail 有 `personal_data_confirm_needed` | 通過：出現確認卡（tail 是否有該代號：未回報） |
+| T8 | 一分鐘內連送 4 題 | 第 4 題左右出現「提問太頻繁」（近似值） | **未驗證**（見下） |
+| T9 | 後台 Variables | 沒有 `DOC_SELECTION`；限流 8 與 3 | Variables 沒有 `DOC_SELECTION`；限流 3 與 8 是依 `deploy:dry-run` 的輸出，後台沒有直接看 |
+| T10（選用） | Google AI Studio 用量前後各記一次 | 問 N 題，請求數增加 N | 未做 |
+
+- **T8 未驗證的原因：** 正式環境的 UI 在等待回答時鎖住輸入框，無法一分鐘內送出 4 題；用個資確認這種立即回應的請求連送 5 次也沒有觸發限流（可能因個資確認在限流之前回應）。程式比對：`ratelimit.ts`、`cards.ts`、`daily-count.ts`、`guard.ts`、`wrangler.jsonc` 自 4fec63a 無差異；`handler.ts` 的限流（`checkRateLimit` 第 84 行、`checkDaily` 第 130 行）未改，`ask.ts` 的選文件分支在限流之後。有自動測試覆蓋，但真實 Cloudflare 限流綁定無自動測試；11/25 第一次部署後曾實測通過（見 12.1）。
+- **仍未確認：**
+  - 住宿補助是否為「一晚」：未確認（系辦尚未回覆）。
+  - `wrangler deploy --message` 是否支援：未回報。
+  - 真實限流綁定在部署 G 之後的行為：未確認（T8 未驗證）。
+  - 「開關關閉時不多呼叫模型」：成功的請求在 tail 沒有紀錄，T6 只能證明沒有選文件的失敗紀錄；請求內容與原本相同由自動測試證明。
+  - `wrangler logout` 未做；之後若還要部署，登入狀態保留。
+- **結論：** 部署 G 已上線，選文件開關關閉、行為同 F；選文件與班別判斷在正式環境沒有測過；17.20 仍是「待重審」。
+- **回滾：** `npx.cmd wrangler versions list`，再 `npx.cmd wrangler rollback fb43dcea-0649-4a0f-8d32-749e0f480787 --message "回滾到部署 F"`；G 沒有新的 Durable Object migration。回滾後住宿補助會變回舊內容（2,000 與 3000 並存），這是預期的。
+- **限制（不變）：** 只檢查特定格式的個資；姓名、地址、市話、居留證、刻意閃避擋不住；prompt 條文不是保證。這次驗證只有單次觀察，**不得寫成「已防住個資」或「已驗證選文件」**。
