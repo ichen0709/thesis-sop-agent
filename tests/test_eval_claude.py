@@ -85,7 +85,8 @@ def test_without_yes_prints_plan_only(project: Path):
     assert code == 0
     assert made == [] and runner.calls == 0
     assert not (project / "samples").exists()
-    assert lines[0] == ("[計畫] path=claude model=claude-sonnet-5-5 split=tune questions=32 repeat=3 calls=96 "
+    n = len(json.loads((project / "eval" / "questions.json").read_text(encoding="utf-8"))["questions"])
+    assert lines[0] == (f"[計畫] path=claude model=claude-sonnet-5-5 split=tune questions={n} repeat=3 calls={n * 3} "
                         "holdout_file=False yes=False")
     assert lines[1].startswith("[用法] reason=need_yes")
 

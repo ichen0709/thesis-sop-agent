@@ -72,6 +72,7 @@ Set-Location C:\Users\PC02\thesis-sop-agent\worker
 | 3-1 | 程式 | 在 `worker/wrangler.jsonc` 的 `vars` 填入三個值（另開一個 commit）：`ALLOWED_HOSTS` 是 `sop-agent.<帳號子網域>.workers.dev`（完全比對，不含 `https://` 與埠號）；`ACCESS_TEAM_DOMAIN` 是 `https://icy-violet-4e2b.cloudflareaccess.com`；`ACCESS_AUD` 是 A5 取得的值。**不得**出現 `ACCESS_LOCAL_BYPASS`；`GEMINI_API_KEY` 與 `DAILY_COUNTER_SALT` **不得**放在 `vars` | `git diff` 只有這三行 |
 | 3-2 | 終端機 | `npm run check:config` | 印出「部署前檢查通過：…都已填好，格式正確」。失敗會列出原因（只有鍵名，沒有值），**不要部署** |
 | 3-3 | 終端機 | `npm run typecheck`、`npx vitest run`（測試內部會做 `wrangler deploy --dry-run`，不登入、不上傳）、`npm audit --omit=dev` | 全部通過；audit 為 0 個漏洞 |
+| 3-3a | 終端機 | 回到專案根目錄執行 `uv run pytest`（本機版與 `web/` 網頁檔的測試；`web/` 的內容 `npm run check` 不檢查），完成後回到 `worker/` | 全部通過 |
 | 3-4 | 終端機 | `npx wrangler login`：開瀏覽器做 OAuth，把 token 存在本機的設定檔（預設是純文字；官方也有 `--use-keyring` 加密選項，https://developers.cloudflare.com/workers/wrangler/commands/general/ ，2026-11-23） | 瀏覽器顯示授權成功 |
 | 3-5 | 終端機 | `npx wrangler whoami` | 顯示帳號與 token 存放位置；**確認是有 Zero Trust 的那個帳號** |
 | 3-6 | 終端機 | `npm run deploy:dry-run`：先跑 `check:config`，再用 `library/`（空的）重新建置，再執行 `wrangler deploy -c wrangler.jsonc --dry-run`（只編譯，不上傳） | 看到打包成功、列出 `env.DAILY_COUNTER (DailyCounter) Durable Object`、兩個 ratelimit binding |
