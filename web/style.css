@@ -1,36 +1,52 @@
 :root {
-  --bg: #f6f7f9;
+  --bg: #ecf5e2; /* 容器外的頁面底色 */
   --surface: #ffffff;
   --text: #1c2430;
-  --muted: #5b6676;
-  --muted-strong: #444e5d; /* 比 --muted 深一階（對比度更高），用在個資提示與等待提示 */
-  --border: #d5dae1;
-  --accent: #1f5fbf;
+  --muted: #55606f;
+  --muted-strong: #404a59; /* 比 --muted 深一階（對比度更高），用在個資提示與等待提示 */
+  --border: #d3ddcb; /* 只用在裝飾分隔線 */
+  --border-strong: #6f8262; /* 需要辨識的框線（輸入框、選單） */
+  --accent: #0b63a8;
+  --accent-hover: #095490;
   --accent-text: #ffffff;
-  --warn-bg: #fff6e0;
-  --warn-border: #e0b84a;
+  --brand: #4c7a17;
+  --header-from: #f2f5c8; /* 頁首色帶：黃綠到綠 */
+  --header-to: #dcedc8;
+  --title: #2f5410;
+  --warn-bg: #fff4de;
+  --warn-border: #a86e14;
   --bad-bg: #fdeceb;
-  --bad-border: #d98782;
-  --notice-bg: #eaf1fb;
+  --bad-border: #c25048;
+  --notice-bg: #e8f2fb;
+  --quote-bg: #f1f6ea;
   --error: #b3261e;
+  --shadow: 0 2px 10px rgba(28, 36, 48, 0.1);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #14181f;
-    --surface: #1d232d;
+    --bg: #12181a;
+    --surface: #1b2326;
     --text: #e6eaf0;
-    --muted: #a0aab8;
-    --muted-strong: #c1cad6; /* 深色模式：更亮才是對比度更高 */
-    --border: #384050;
-    --accent: #6ea4f4;
-    --accent-text: #0b1220;
+    --muted: #a3aebb;
+    --muted-strong: #c3ccd7; /* 深色模式：更亮才是對比度更高 */
+    --border: #36443c;
+    --border-strong: #6f8674;
+    --accent: #6fb6ee;
+    --accent-hover: #8ac6f5;
+    --accent-text: #08131f;
+    --brand: #9cd05a;
     --warn-bg: #3a3118;
-    --warn-border: #8a7129;
+    --warn-border: #a88a32;
     --bad-bg: #3b1f1d;
-    --bad-border: #8e4540;
-    --notice-bg: #1f2c42;
+    --bad-border: #c0655e;
+    --notice-bg: #16293d;
+    --quote-bg: #1f2b22;
+    --header-from: #2c3316;
+    --header-to: #1c3022;
+    --title: #b5e07a;
     --error: #ff8a80;
+    --shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
   }
 }
 
@@ -51,17 +67,23 @@ body {
 .app {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto auto;
-  height: 100vh;
-  height: 100dvh;
+  height: calc(100vh - 24px);
+  height: calc(100dvh - 24px);
+  width: calc(100% - 24px);
   max-width: 760px;
-  margin: 0 auto;
+  margin: 12px auto;
   min-width: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
 }
 
 .top, .composer, .bottom { padding-left: 16px; padding-right: 16px; min-width: 0; }
 
-.top { padding-top: 12px; }
-h1 { font-size: 1.25rem; margin: 0 0 4px; }
+.top { padding-top: 16px; padding-bottom: 6px; background: linear-gradient(120deg, var(--header-from), var(--header-to)); }
+h1 { font-size: 1.6rem; font-weight: 800; line-height: 1.3; margin: 0 0 4px; color: var(--title); }
 .disclaimer { color: var(--muted); font-size: 0.85rem; margin: 0 0 8px; overflow-wrap: anywhere; }
 
 /* 問答紀錄：獨立捲動，不出現橫向捲軸 */
@@ -76,17 +98,37 @@ h1 { font-size: 1.25rem; margin: 0 0 4px; }
 
 .history { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .entry { min-width: 0; scroll-margin-top: 8px; }
-.entry .question { font-weight: 500; margin-bottom: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.entry .question {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 10px auto;
+  padding: 8px 14px;
+  background: var(--notice-bg);
+  border-radius: 16px 16px 4px 16px;
+  font-weight: 500;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* 空狀態引導：用 .history（裡面沒有任何節點時才算 empty） */
+.history:empty::before {
+  content: "先選擇目前階段，再輸入你的問題，例如：離校要辦哪些手續？";
+  padding: 32px 12px;
+  color: var(--muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
 .stage-tag { color: var(--muted); margin-left: 6px; font-weight: 400; }
 
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
   padding: 14px 16px;
   overflow-wrap: anywhere;
   min-width: 0;
 }
+.card.answer { border-left: 4px solid var(--brand); }
 .card.warn { background: var(--warn-bg); border-color: var(--warn-border); }
 .card.unavailable { background: var(--bad-bg); border-color: var(--bad-border); }
 .card .message { margin: 0; }
@@ -100,7 +142,7 @@ h1 { font-size: 1.25rem; margin: 0 0 4px; }
 .notice { background: var(--notice-bg); border-radius: 6px; padding: 8px 10px; margin: 0 0 10px; font-size: 0.92rem; }
 .answer-text { margin: 0 0 12px; white-space: pre-wrap; font-size: 1.02rem; }
 
-.field h3 { font-size: 0.95rem; margin: 14px 0 4px; color: var(--muted); }
+.field h3 { font-size: 0.95rem; margin: 14px 0 4px; color: var(--brand); }
 .field ul, .field ol { margin: 0; padding-left: 1.3em; }
 .field li { margin: 2px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .field li.missing { color: var(--muted); font-style: italic; }
@@ -109,8 +151,8 @@ h1 { font-size: 1.25rem; margin: 0 0 4px; }
 .sources blockquote {
   margin: 4px 0 8px;
   padding: 6px 10px;
-  border-left: 3px solid var(--border);
-  background: var(--bg);
+  border-left: 3px solid var(--brand);
+  background: var(--quote-bg);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: 0.93rem;
@@ -119,7 +161,7 @@ h1 { font-size: 1.25rem; margin: 0 0 4px; }
 /* 輸入區：固定在畫面下方 */
 .composer {
   border-top: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface);
   padding-top: 8px;
 }
 
@@ -130,7 +172,7 @@ select {
   padding: 4px 8px;
   max-width: 100%;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
 }
 
@@ -148,7 +190,7 @@ textarea {
   max-height: 30vh;
   padding: 8px 10px;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   resize: vertical;
 }
@@ -160,12 +202,22 @@ textarea {
 button {
   padding: 8px 20px;
   border: 0;
-  border-radius: 8px;
-  background: var(--accent);
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--accent), var(--accent-hover));
   color: var(--accent-text);
   cursor: pointer;
+  transition: transform 150ms, box-shadow 150ms, background-color 150ms;
 }
+button:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-1px); box-shadow: var(--shadow); }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
+/* 確認卡的兩個按鈕：外框樣式 */
+button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+button.secondary:hover:not(:disabled) { background: var(--surface); }
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none; }
+  button:hover:not(:disabled) { transform: none; }
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .waiting { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--muted); }
 .waiting-long { color: var(--muted-strong); font-size: 0.85rem; }
@@ -181,7 +233,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
 
 .bottom {
-  background: var(--bg);
+  background: var(--surface);
   color: var(--muted);
   font-size: 0.78rem;
   padding-top: 2px;
@@ -201,12 +253,15 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* 窄螢幕與矮螢幕：讓輸入區更緊湊，把空間留給問答紀錄 */
 @media (max-width: 480px) {
+  .app { height: 100vh; height: 100dvh; width: 100%; margin: 0; border: 0; border-radius: 0; }
   .top, .composer, .bottom { padding-left: 12px; padding-right: 12px; }
   .log { padding-left: 12px; padding-right: 12px; }
   .card { padding: 12px; }
   h1 { font-size: 1.1rem; }
 }
 @media (max-height: 600px) {
+  .app { height: 100vh; height: 100dvh; width: 100%; margin: 0 auto; border-radius: 0; }
+  .top { padding-top: 8px; padding-bottom: 2px; }
   textarea { max-height: 4.5em; }
   h1 { font-size: 1rem; margin-bottom: 0; }
 }

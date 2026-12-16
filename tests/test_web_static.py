@@ -341,3 +341,34 @@ def test_confirm_flag_is_only_sent_when_the_user_pressed_the_button():
     assert "confirm_personal_data: true" in APP_JS
     for word in ("localStorage", "sessionStorage", "indexedDB", "document.cookie"):
         assert word not in APP_JS
+
+
+# --- 配色：主要的文字／背景組合與框線對比度（淺色與深色） ---
+
+TEXT_PAIRS = [
+    *[(fg, bg) for fg in ("text", "muted", "muted-strong", "accent", "brand", "error") for bg in ("bg", "surface")],
+    *[(fg, bg) for fg in ("text", "muted", "accent") for bg in ("warn-bg", "bad-bg", "notice-bg", "quote-bg")],
+    ("accent-text", "accent"),
+    ("accent-text", "accent-hover"),
+    ("error", "bad-bg"),
+    *[(fg, bg) for fg in ("title", "text", "muted") for bg in ("header-from", "header-to")],
+]
+# 焦點框（--accent）與輸入框框線（--border-strong）
+NON_TEXT_PAIRS = [(fg, bg) for fg in ("accent", "border-strong") for bg in ("bg", "surface")]
+
+
+@pytest.mark.parametrize("mode", ["light", "dark"])
+def test_theme_colors_have_enough_contrast(mode):
+    split = CSS.index("@media (prefers-color-scheme: dark)")
+    theme = css_variables(CSS[CSS.index(":root"):split])
+    if mode == "dark":
+        dark_block = CSS[split:]
+        theme.update(css_variables(dark_block[: dark_block.index("* { box-sizing")]))
+    for pairs, minimum in ((TEXT_PAIRS, 4.5), (NON_TEXT_PAIRS, 3.0)):
+        for fg, bg in pairs:
+            ratio = contrast(theme[fg], theme[bg])
+            assert ratio >= minimum, f"{mode} {fg}／{bg}：{ratio:.2f} < {minimum}"
+    # 上面檢查的變數要真的用在焦點框與輸入框上
+    assert "var(--accent)" in css_rule(":focus-visible")
+    for selector in ("select", "textarea"):
+        assert "var(--border-strong)" in css_rule(selector), selector
