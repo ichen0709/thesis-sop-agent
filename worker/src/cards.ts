@@ -34,7 +34,7 @@ export const CONTACT_CHECKED_PREFIX = "聯絡資訊取自系所官網，查閱�
 // 但原因不變：我們目前用 Gemini 免費層，免費層的內容可能被 Google 用於改進產品或由人工審閱，
 // 所以「可能被用於改進產品或由人工審閱」這個揭露不能拿掉。若改用付費層，要重新檢視這句（見 docs/data-handling.md）。
 export const PRIVACY_HINT =
-  "請勿輸入姓名、學號、電話等個人資料。問題會送到 Google Gemini 處理，可能被用於改進產品或由人工審閱。";
+  "請勿輸入姓名、學號、電話等個人資料（含地址、身分證、居留證、護照號碼）。系統只會偵測部分格式，姓名與地址偵測不到，請自行留意。問題會送到 Google Gemini 處理，可能被用於改進產品或由人工審閱。";
 
 // 網頁上的固定文字，由 /api/meta 提供給前端。
 // 前 13 個鍵與本機版完全相同（由共用測試向量核對）；privacy_hint 與 waiting_long 是 Worker 版新增的。
@@ -160,7 +160,7 @@ export function personalDataCard(contact: ContactBlock | null = null): MessageCa
 }
 
 /** 個資檢查命中「可確認放行」的類型時的文字（固定文字：不回顯輸入、不說明是哪一種）。 */
-export const PERSONAL_DATA_CONFIRM_TEXT = "你的問題看起來含有個人資料（例如電子郵件、電話或學號）。如果仍要送出，這些內容會原樣送到 Google Gemini 處理，可能被用於改進產品或由人工審閱。你可以修改問題，或確認後仍要送出。";
+export const PERSONAL_DATA_CONFIRM_TEXT = "你的問題看起來含有個人資料（例如電子郵件、電話、學號或證件號碼）。如果仍要送出，這些內容會原樣送到 Google Gemini 處理，可能被用於改進產品或由人工審閱。你可以修改問題，或確認後仍要送出。";
 export const PERSONAL_DATA_EDIT_LABEL = "修改問題";
 export const PERSONAL_DATA_SEND_LABEL = "仍要送出";
 

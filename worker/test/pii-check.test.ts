@@ -96,10 +96,156 @@ describe("台灣手機", () => {
     }
   });
 
-  it("不擋：太短、太長、市話、其他數字", () => {
-    for (const q of ["0912", "09123456", "091234567", "09123456789", "03-890-3012", "03-111-0001", "電話 03-8903012", "分機 1234", "0812345678", "1912345678"]) {
+  it("不擋：太短、太長、其他數字（市話另外在下一組處理）", () => {
+    for (const q of ["0912", "09123456", "091234567", "09123456789", "分機 1234", "0812345678", "1912345678"]) {
       expect(containsPersonalData(q), q).toBe(false);
     }
+  });
+});
+
+// 市話、居留證、護照：只請使用者確認（confirm），不擋下。號碼都是明顯的假號碼（全 0）。
+const OFFICE_PHONES = ["03-890-3012", "03-111-0001"]; // 測試用的系辦公開電話（假的聯絡資料）
+
+describe("市話（只確認；區碼後要有分隔；系辦公開電話放行）", () => {
+  it("各種寫法都會被偵測：2 碼與 3 碼區碼、括號、分隔、國碼 886、全形、夾零寬字元", () => {
+    for (const q of [
+      "我的電話 03-000-0000",
+      "02-0000-0000",
+      "02 0000 0000",
+      "03.000.0000",
+      "03-0000000",
+      "(03)0000000",
+      "(03) 000-0000",
+      "037-000000",
+      "037-0000000",
+      "+886-3-000-0000",
+      "886-3-0000000",
+      "+886 (0)3 000 0000",
+      "０３－０００－００００", // 全形
+      "03-000-​0000", // 夾零寬字元
+      "請打 03-000-0000，謝謝",
+    ]) {
+      expect(classifyPersonalData(q), q).toBe("confirm");
+    }
+  });
+
+  it("不偵測：沒有區碼分隔的連續數字、位數不對、免付費、日期、金額、分機", () => {
+    for (const q of [
+      "0300000000", // 沒有分隔
+      "030000000",
+      "03-00000", // 太短
+      "03-000-00000000", // 太長
+      "0800-000-000", // 免付費
+      "0809-000-000",
+      "分機 3012",
+      "2026-12-05",
+      "2026.12.05",
+      "115/12/05",
+      "20261205",
+      "03-05 到 03-12",
+      "03-12-2026",
+      "新台幣 20,000 元",
+      "NT$ 3,500",
+      "1,234,567",
+      "第 03 條",
+    ]) {
+      expect(classifyPersonalData(q), q).toBe("none");
+    }
+  });
+
+  it("系辦的公開電話（來自聯絡資料）放行：只比對數字，格式不同、國碼、全形都一樣", () => {
+    const allow = { phones: OFFICE_PHONES };
+    for (const q of ["系辦電話 03-890-3012 的辦公時間？", "03-8903012", "(03)890-3012", "+886-3-890-3012", "886 3 8903012", "０３－８９０－３０１２", "請問 03-111-0001 是哪個班別的窗口？"]) {
+      expect(classifyPersonalData(q, allow), q).toBe("none");
+    }
+  });
+
+  it("公開電話與別的市話同時出現：照樣偵測；沒給放行清單時公開電話也偵測（比照信箱）", () => {
+    expect(classifyPersonalData("03-890-3012 與 03-000-0000", { phones: OFFICE_PHONES })).toBe("confirm");
+    expect(classifyPersonalData("03-890-3012")).toBe("confirm");
+    expect(classifyPersonalData("03-890-3012", { phones: [] })).toBe("confirm");
+  });
+
+  it("圖書館文件裡不在聯絡資料的電話（例如教務處櫃台）會被偵測：已知的誤判，只會出現確認卡", () => {
+    expect(classifyPersonalData("教務處第四櫃台 03-890-6114 一直打不通", { phones: OFFICE_PHONES })).toBe("confirm");
+  });
+
+  it("已知的邊界：看起來像市話的其他格式（例如 03-2026-1205）也會被偵測", () => {
+    expect(classifyPersonalData("03-2026-1205")).toBe("confirm");
+  });
+});
+
+describe("居留證格式（只確認；沒有檢查碼）", () => {
+  it("新式（第二碼 8 或 9）與舊式（第二個字母 A 到 D）都會被偵測（大小寫、全形、夾在句子裡）", () => {
+    for (const q of ["A800000000", "a900000000", "我的居留證 B800000000 要附嗎？", "AC00000000", "ab00000000", "Ａ８００００００００"]) {
+      expect(classifyPersonalData(q), q).toBe("confirm");
+    }
+  });
+
+  it("不偵測：位數不對、夾在更長的英數字裡、第二碼不是 8 9 或 A 到 D、課號與一般英數字", () => {
+    for (const q of ["A80000000", "A8000000000", "xA800000000", "A800000000x", "AE00000000", "A700000000", "BA5001", "BA500123", "115 學年度", "ABCD1234567"]) {
+      expect(classifyPersonalData(q), q).toBe("none");
+    }
+  });
+
+  it("身分證字號（檢查碼正確）仍然是 block，不受居留證規則影響", () => {
+    expect(classifyPersonalData(ID_A)).toBe("block");
+    expect(classifyPersonalData(`${ID_A} A800000000`)).toBe("block");
+  });
+});
+
+describe("護照號碼（只確認；只在關鍵字後面才偵測）", () => {
+  it("「護照」「護照號碼」「passport」加連接詞，緊跟 6 到 9 位英數字（至少一個數字）", () => {
+    for (const q of [
+      "我的護照號碼是 000000000",
+      "護照號碼 000000000",
+      "護照：000000000",
+      "護照 000000",
+      "護照 X00000000",
+      "passport no: 000000000",
+      "Passport number 00000000",
+      "PASSPORT: L00000000",
+      "passport 000000",
+      "passport #000000000",
+      "護照為 A0000000",
+    ]) {
+      expect(classifyPersonalData(q), q).toBe("confirm");
+    }
+  });
+
+  it("不偵測：沒有關鍵字的數字、沒有數字、太短、太長、像日期的 8 位數字、連接詞太長、關鍵字後面是別的字", () => {
+    for (const q of [
+      "000000000", // 沒有關鍵字
+      "我的號碼 000000000",
+      "護照影本要附嗎",
+      "護照過期了怎麼辦",
+      "護照要怎麼辦理",
+      "passport registration",
+      "passport renewal",
+      "護照 12345", // 5 位
+      "護照 0000000000", // 10 位
+      "護照:20261231", // 像日期
+      "passport 20261231",
+      "護照     000000000", // 連接詞 5 個字元
+      "護照有效期限 2027",
+      "護照 2027 年到期",
+      "護照號碼 9 位數",
+    ]) {
+      expect(classifyPersonalData(q), q).toBe("none");
+    }
+  });
+
+  it("關鍵字版護照與學號關鍵字互不影響：各自偵測", () => {
+    expect(classifyPersonalData("學號 410123456")).toBe("confirm");
+    expect(classifyPersonalData("護照 410123456")).toBe("confirm");
+    expect(classifyPersonalData("student number 410123456")).toBe("none");
+  });
+});
+
+describe("已知限制：10 位數字的文件字號會被當成手機（先記錄現況，不處理）", () => {
+  it("「第 0980040687 號」這類 09 開頭的 10 位數字目前會被偵測（confirm）；1 開頭的不會", () => {
+    expect(classifyPersonalData("教育部台高(二)字第 0980040687 號函是什麼？")).toBe("confirm");
+    expect(classifyPersonalData("教育部臺教高(二)字第 1080150213 號函是什麼？")).toBe("none");
   });
 });
 
@@ -201,25 +347,28 @@ describe("正常問題不能被誤擋", () => {
       "課號 BA5001 算幾學分？",
       "臺教高字第 1140012345 號令的內容是什麼？",
       "論文上傳要在口試後幾天內完成？",
-      "系辦電話 03-890-3012 的辦公時間？",
+      "系辦電話 03-890-3012 的辦公時間？", // 系辦公開電話：由 allow.phones 放行
       "請問 03-111-0001 是哪個班別的窗口？",
+      "護照影本要附嗎？",
+      "護照要在畢業前辦理嗎？",
+      "分機 3012 是哪位助理？",
       "How many credits do I need to graduate?",
       "What is the deadline for the thesis defense application? 14 days before the exam.",
       "第 3 條、第 12 條、第 2026 項",
       "",
       "   ",
     ];
-    for (const q of normal) expect(containsPersonalData(q, { emails: [CONTACT_EMAIL] }), q).toBe(false);
+    for (const q of normal) expect(containsPersonalData(q, { emails: [CONTACT_EMAIL], phones: OFFICE_PHONES }), q).toBe(false);
   });
 
   it("題庫（eval/questions.json 的 38 題）與人工驗證清單的題目全部不被擋", () => {
     const bank = JSON.parse(readFileSync(new URL("eval/questions.json", ROOT), "utf-8")) as { questions: { id: string; question: string }[] };
     expect(bank.questions.length).toBe(38);
-    for (const q of bank.questions) expect(containsPersonalData(q.question, { emails: [CONTACT_EMAIL] }), q.id).toBe(false);
+    for (const q of bank.questions) expect(containsPersonalData(q.question, { emails: [CONTACT_EMAIL], phones: OFFICE_PHONES }), q.id).toBe(false);
 
     const table = parseQuestionTable(readFileSync(new URL("docs/real-library-checks.md", ROOT), "utf-8"));
     expect(table.length).toBeGreaterThan(20);
-    for (const row of table) expect(containsPersonalData(row.question, { emails: [CONTACT_EMAIL] }), `no=${row.no}`).toBe(false);
+    for (const row of table) expect(containsPersonalData(row.question, { emails: [CONTACT_EMAIL], phones: OFFICE_PHONES }), `no=${row.no}`).toBe(false);
   });
 });
 
@@ -244,15 +393,16 @@ describe("分級：一律擋下（block）與可確認放行（confirm）", () =
     }
   });
 
-  it("電子郵件、台灣手機、學號關鍵字 → confirm", () => {
-    for (const q of [`信箱 ${EMAIL}`, "0912-345-678", "+886 912 345 678", "學號：410123456", "student ID 410123456", "我的學號是 410123456"]) {
+  it("電子郵件、台灣手機、學號關鍵字、市話、居留證格式、護照關鍵字 → confirm", () => {
+    for (const q of [`信箱 ${EMAIL}`, "0912-345-678", "+886 912 345 678", "學號：410123456", "student ID 410123456", "我的學號是 410123456", "03-000-0000", "A800000000", "護照號碼 000000000"]) {
       expect(classifyPersonalData(q), q).toBe("confirm");
     }
   });
 
-  it("沒有命中 → none；系辦公開信箱放行 → none", () => {
-    for (const q of ["碩士班畢業要修幾學分？", "學號是什麼", "03-890-3012", ""]) expect(classifyPersonalData(q), q).toBe("none");
+  it("沒有命中 → none；系辦公開信箱與公開電話放行 → none", () => {
+    for (const q of ["碩士班畢業要修幾學分？", "學號是什麼", ""]) expect(classifyPersonalData(q), q).toBe("none");
     expect(classifyPersonalData(`請問 ${CONTACT_EMAIL}`, { emails: [CONTACT_EMAIL] })).toBe("none");
+    expect(classifyPersonalData("請問 03-890-3012", { phones: OFFICE_PHONES })).toBe("none");
   });
 
   it("同時命中兩級 → 取較嚴格的 block（不論順序）", () => {

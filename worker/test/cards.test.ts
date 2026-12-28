@@ -85,10 +85,12 @@ describe("答案卡（共用向量）", () => {
 });
 
 describe("Worker 版新增的文字與卡片", () => {
-  it("個資提示用你指定的短版", () => {
+  it("個資提示：與實際偵測範圍一致（只偵測部分格式，姓名與地址偵測不到），不寫已防住", () => {
     expect(PRIVACY_HINT).toBe(
-      "請勿輸入姓名、學號、電話等個人資料。問題會送到 Google Gemini 處理，可能被用於改進產品或由人工審閱。",
+      "請勿輸入姓名、學號、電話等個人資料（含地址、身分證、居留證、護照號碼）。系統只會偵測部分格式，姓名與地址偵測不到，請自行留意。問題會送到 Google Gemini 處理，可能被用於改進產品或由人工審閱。",
     );
+    expect(PRIVACY_HINT).not.toContain("已防住");
+    expect(PRIVACY_HINT).not.toContain("已驗證");
     expect(UI_TEXT["privacy_hint"]).toBe(PRIVACY_HINT);
   });
 

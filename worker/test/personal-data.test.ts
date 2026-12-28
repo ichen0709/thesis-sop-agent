@@ -35,8 +35,11 @@ const CONFIRMABLE: [string, string][] = [
   ["學號關鍵字", `${MARK} 學號：410123456`],
   ["student ID 關鍵字", `${MARK} student ID 410123456`],
   ["學號是（連接詞）", `${MARK} 我的學號是 410123456`],
+  ["市話", `${MARK} 請打 03-000-0000 找我`],
+  ["居留證格式", `${MARK} 我的居留證 A800000000`],
+  ["護照關鍵字", `${MARK} 我的護照號碼是 000000000`],
 ];
-const PIECES = [MARK, "x@evil.test", "0912", "345-678", "4111", "410123456", "A123456789", fakeId()];
+const PIECES = [MARK, "x@evil.test", "0912", "345-678", "4111", "410123456", "A123456789", fakeId(), "03-000-0000", "A800000000", "000000000"];
 
 function confirmRequest(question: string, confirm: unknown) {
   return req("/api/ask", { method: "POST", body: JSON.stringify({ question, stage: "口試前", confirm_personal_data: confirm }) });
@@ -309,6 +312,22 @@ describe("沒有個資的問題照常通過", () => {
     await s.handle(ask("請問 a@example.test 是哪個單位的信箱？"), env);
     expect(s.model!.calls.length).toBe(1);
     expect(env.DAILY_COUNTER.calls.length).toBe(1);
+  });
+
+  it("問系辦公開的電話（聯絡資料裡的電話）不被偵測；別的市話照常偵測；沒有聯絡資料時公開電話也偵測", async () => {
+    const s = setup();
+    const env = makeEnv();
+    await s.handle(ask("請問 03-111-0001 是哪個班別的窗口？"), env);
+    expect(s.model!.calls.length).toBe(1);
+    expect(env.DAILY_COUNTER.calls.length).toBe(1);
+
+    const other = await s.handle(ask("請問 03-000-0000 是哪個班別的窗口？"), makeEnv());
+    expect((await readJson(other)).kind).toBe("confirm_personal_data");
+
+    const none = setup({ deps: { contact: null } });
+    const noContact = await none.handle(ask("請問 03-111-0001 是哪個班別的窗口？"), makeEnv());
+    expect((await readJson(noContact)).kind).toBe("confirm_personal_data");
+    expect(none.model!.calls).toEqual([]);
   });
 
   it("沒有聯絡資料時，任何信箱都偵測（回確認卡）", async () => {
