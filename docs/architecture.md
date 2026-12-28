@@ -67,7 +67,7 @@ flowchart LR
 | 後台 | `worker/src/`；靜態檔由 Workers 靜態資源提供（`run_worker_first`），安全標頭由 Worker 自己加 | 標頭一律在程式裡加，才能套用在 Worker 產生的回應 |
 | 登入 | Cloudflare Access 名單；Worker 自己驗證 `Cf-Access-Jwt-Assertion`（jose，只收 RS256） | 靜態資源模式下 Worker 拿不到 Access 的物件，所以自己驗 |
 | 模型 | Google Gemini API（Interactions，REST，用 `fetch`，不用 SDK），預設 `gemini-3.5-flash-lite`，免費額度，不啟用付費帳單 | 老師的建議與要求；需要 `GEMINI_API_KEY` |
-| 次數限制 | Workers Rate Limiting：每位使用者每分鐘 3 次、全站每分鐘 8 次 | 必須低於 Gemini 免費額度（第 12 節） |
+| 次數限制 | Workers Rate Limiting：每位使用者每分鐘 6 次、全站每分鐘 8 次 | 必須低於 Gemini 免費額度（第 12 節） |
 | 測試 | Vitest（假的模型與假的 `send`，不花額度）、tsc；與 pytest 共用測試向量 | 見第 15 節 |
 | 相依警告 | **已知的 dev-only 警告：** `npm audit` 在 `worker/` 列出 5 項高嚴重度，是同一個根因（picomatch 的 ReDoS，GHSA-fc5q-39xc-vjpf，目前沒有已修補版本）的傳遞，只在開發相依（vitest），`npm audit --omit=dev` 為 0，正式打包產物裡沒有 | 已知、已接受、定期重查，不是已解決；細節與重查指令見 `docs/cloudflare-plan.md` 第 17.11 節 |
 
@@ -435,7 +435,7 @@ log = "logs/app.log"
 | `MAX_QUESTION_CHARS` | 問題字數上限 | 500 |
 | `MAX_BODY_BYTES` | 請求本文上限（位元組） | 8192 |
 | `GEMINI_MODEL` | 模型名稱 | `gemini-3.5-flash-lite` |
-| `USER_LIMITER`、`GLOBAL_LIMITER` | 每分鐘次數限制 | 每位使用者 3 次／60 秒；全站 8 次／60 秒 |
+| `USER_LIMITER`、`GLOBAL_LIMITER` | 每分鐘次數限制 | 每位使用者 6 次／60 秒（2026-12-28 由 3 調高）；全站 8 次／60 秒 |
 | `DAILY_COUNTER`（Durable Object binding，類別 `DailyCounter`，SQLite） | 每日次數上限 | 每人每日 30 次、全站每日 200 次，寫成程式常數（`worker/src/daily-count.ts`），不在 `vars`；日界線是台灣時間 |
 | `DAILY_COUNTER_SALT`（secret，不在 `vars`） | 每日計數的雜湊鹽值 | 至少 16 字元；本機放 `worker/.dev.vars`，部署放 Cloudflare Worker secret；由使用者自己填；沒設就拒絕並記 `config_missing` |
 | `observability` | Workers Logs | 關閉 |
@@ -508,8 +508,8 @@ log = "logs/app.log"
 
 ### Worker 版（本 branch）
 
-- 使用 Google Gemini API 的免費額度，**不啟用付費帳單**。預設模型 `gemini-3.5-flash-lite`；AI Studio 顯示的免費額度（使用者提供；官方文件沒有公開）：每分鐘 15 次、每天 500 次、每分鐘 250K token。`gemini-3.6-flash` 每天只有 20 次，所以不當預設。
-- 我們自己的限制必須低於免費額度：每位使用者每分鐘 3 次、全站每分鐘 8 次（Workers Rate Limiting，各資料中心各自計算，是近似值）；被限制時顯示「提問太頻繁，請等約一分鐘再試」。
+- 使用 Google Gemini API 的免費額度，**不啟用付費帳單**。預設模型 `gemini-3.5-flash-lite`；AI Studio 顯示的免費額度（使用者提供；官方文件沒有公開）：每分鐘 15 次、每天 300 次（2026-12-28 使用者提供的 AI Studio 截圖；先前記的是 500）、每分鐘 250K token。`gemini-3.6-flash` 每天只有 20 次，所以不當預設。
+- 我們自己的限制必須低於免費額度：每位使用者每分鐘 6 次（2026-12-28 由 3 調高）、全站每分鐘 8 次（Workers Rate Limiting，各資料中心各自計算，是近似值）；被限制時顯示「提問太頻繁，請等約一分鐘再試」。
 - 每次請求的輸入要小於約 31,250 token（250K ÷ 全站每分鐘 8 次）；真實文件庫進來後要用 `countTokens` 量過。
 - 每個問題只送出一次請求，逾時 60 秒，**不自動重試**；回應本文上限 2 MB。
 - 額度用盡（429）時顯示「現在無法回答」；服務忙線（503）時顯示「服務暫時忙線，請稍等一分鐘後再試，或直接洽系辦。」，紀錄只記固定代號。

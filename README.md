@@ -65,7 +65,7 @@ npm run dev:sample    # 真的 Gemini ＋ 範例文件庫（tests/fixtures/libra
 
 **`npm run dev:sample`（展示用）：** `library/` 已放入系辦的公開文件（repo 已是 13 份（含運籌所修業要點，系辦 2026-12-03 來信確認為公開文件），線上仍是 12 份，待部署；見 `docs/real-library-checks.md`），`npm run dev` 用的是這些真文件；`dev:sample` 用 `tests/fixtures/library_ok` 的範例文件（假資料，`public: false` 的那份會被自動排除）建置到 `worker/sample/generated/`（被 git 忽略），模型是真的 Gemini。
 - 啟動時會印出 `*** 使用範例文件庫，非系辦文件 ***`。網頁上的畫面沒有另外的警示，卡片下方仍是 `data/contact.json` 的真實系所聯絡方式。
-- Host／Origin 檢查、每分鐘限流（3／8 次）、每日限流（每人 30 次、全站 200 次）都和正式版相同，所以展示與彩排的每一題都會用掉 Gemini 的免費額度與每日計數；本機計數存在 `worker/.wrangler/`，刪掉就重設。
+- Host／Origin 檢查、每分鐘限流（每人 6 次、全站 8 次）、每日限流（每人 30 次、全站 200 次）都和正式版相同，所以展示與彩排的每一題都會用掉 Gemini 的免費額度與每日計數；本機計數存在 `worker/.wrangler/`，刪掉就重設。
 - 需要 `worker/.dev.vars` 裡的 `GEMINI_API_KEY` 與 `DAILY_COUNTER_SALT`（至少 16 字元），由你自己填。
 - **它不會被部署帶走：** `npm run deploy` 先用 `library/` 重新建置到 `src/generated/`，再用 `wrangler.jsonc` 部署；範例檔案在 `worker/sample/`，`src/` 沒有任何引用，正式的打包輸出也找不到它（`worker/test/sample-config.test.ts`、`worker/test/bundle-production.test.ts`）。
 

@@ -120,8 +120,8 @@ describe("範例設定與正式設定沒有分歧", () => {
     expect(new Set(ids).size).toBe(ids.length); // 本機的限流計數不共用
   });
 
-  it("限流與每日計數都在：每分鐘 3／8、Durable Object binding 與 SQLite migration", () => {
-    expect(sample.ratelimits.map((r: { simple: { limit: number } }) => r.simple.limit)).toEqual([3, 8]);
+  it("限流與每日計數都在：每分鐘 6／8（與正式設定相同）、Durable Object binding 與 SQLite migration", () => {
+    expect(sample.ratelimits.map((r: { simple: { limit: number } }) => r.simple.limit)).toEqual([6, 8]);
     expect(sample.durable_objects.bindings).toEqual([{ name: "DAILY_COUNTER", class_name: "DailyCounter" }]);
     expect(sample.migrations).toEqual([{ tag: "v1", new_sqlite_classes: ["DailyCounter"] }]);
   });

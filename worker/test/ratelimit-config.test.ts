@@ -1,6 +1,6 @@
 // 次數限制的設定：針對預設模型 gemini-3.5-flash-lite 的免費額度
-// （AI Studio 顯示每分鐘 15 次、每天 500 次、每分鐘 250K token）。
-// 我們自己的限制必須低於它：每位使用者 3 次／60 秒、全站 8 次／60 秒。
+// （AI Studio 顯示每分鐘 15 次、每天 300 次、每分鐘 250K token；每天 300 次是使用者 2026-12-28 的 AI Studio 截圖，之前記的是 500）。
+// 我們自己的限制必須低於它：每位使用者 6 次／60 秒（2026-12-28 由 3 調高）、全站 8 次／60 秒。
 // gemini-3.6-flash 每分鐘 5 次、每天只有 20 次，不適合當預設；若用它，全站次數要降到 4 以下。
 
 import { readFileSync } from "node:fs";
@@ -16,16 +16,16 @@ const stripJsoncComments = (text: string) => text.split(/\r?\n/).filter((line) =
 
 // 免費層的數字（AI Studio 顯示，使用者提供）
 const FREE_TIER = {
-  "gemini-3.5-flash-lite": { rpm: 15, rpd: 500, tpm: 250_000 },
+  "gemini-3.5-flash-lite": { rpm: 15, rpd: 300, tpm: 250_000 },
   "gemini-3.6-flash": { rpm: 5, rpd: 20, tpm: 250_000 },
 } as const;
 
 describe("wrangler.jsonc 的次數限制", () => {
   const config = JSON.parse(read("wrangler.jsonc"));
 
-  it("每位使用者 3 次／60 秒、全站 8 次／60 秒（針對 gemini-3.5-flash-lite）", () => {
+  it("每位使用者 6 次／60 秒、全站 8 次／60 秒（針對 gemini-3.5-flash-lite）", () => {
     expect(config.ratelimits).toEqual([
-      { name: "USER_LIMITER", namespace_id: "1001", simple: { limit: 3, period: 60 } },
+      { name: "USER_LIMITER", namespace_id: "1001", simple: { limit: 6, period: 60 } },
       { name: "GLOBAL_LIMITER", namespace_id: "1002", simple: { limit: 8, period: 60 } },
     ]);
   });
@@ -62,11 +62,11 @@ describe("說明文件有同步更新", () => {
   const plan = readFileSync(path.join(WORKER, "..", "docs", "cloudflare-plan.md"), "utf-8");
 
   it("寫明新的數字、預設模型與原因，以及 3.6 Flash 的限制", () => {
-    expect(plan).toContain("每位使用者每分鐘 3 次");
+    expect(plan).toContain("每位使用者每分鐘 6 次");
     expect(plan).toContain("全站每分鐘 8 次");
     expect(plan).toContain("預設：`gemini-3.5-flash-lite`");
     expect(plan).toContain("每分鐘 15 次");
-    expect(plan).toContain("每天 500 次");
+    expect(plan).toContain("每天 300 次");
     expect(plan).toContain("每天只有 20 次");
     expect(plan).toContain("250K");
   });

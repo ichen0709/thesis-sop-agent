@@ -46,7 +46,7 @@
   - **可確認放行的類型（信箱、手機、學號）：** 第一次請求回一張**確認卡**（新的卡片類型 `confirm_personal_data`，固定文字，不回顯輸入、不說明是哪一種），有兩個按鈕「修改問題」「仍要送出」。這一次**不扣每日次數、不呼叫模型**，紀錄只有固定代號 `personal_data_confirm_needed`（步驟 `request_check`）。學生按「仍要送出」時，前端用同一個問題與階段重送，請求多帶布林欄位 `confirm_personal_data: true`（非布林值回 400 `bad_confirm`）；這一次請求仍通過所有限流與輸入驗證，照常扣每日次數、呼叫模型，紀錄 `personal_data_confirmed`。確認欄位只對那一次請求有效，不保存、不傳給模型。**這是提醒與確認，不是阻擋：確認後問題裡的個資會原樣送到 Google。**
   - **一律擋下的類型（身分證字號、信用卡號）：** 沿用 `unavailable` 卡片類型，固定文字「你的問題看起來含有身分證字號或卡號，所以沒有送出，也無法確認後送出。請刪除這些資料後重新提問。」，不回顯輸入；紀錄 `personal_data_blocked`；不扣每日次數、不呼叫模型；帶 `confirm_personal_data: true` 也一樣擋下。
   - 同時命中兩種時，取較嚴格的一律擋下。
-  - **每分鐘次數的代價：** 每個請求都先過每分鐘限流（每人 3 次／60 秒）。被偵測到的一題要送兩次請求（偵測一次、確認一次），**會用掉每分鐘 2 次**；一分鐘內只剩 1 次可用。一律擋下的請求也算 1 次。
+  - **每分鐘次數的代價：** 每個請求都先過每分鐘限流（每人 6 次／60 秒，2026-12-28 由 3 調高）。被偵測到的一題要送兩次請求（偵測一次、確認一次），**會用掉每分鐘 2 次**；一分鐘內（調高前上限 3 次時）只剩 1 次可用，調高為 6 次後剩 4 次。一律擋下的請求也算 1 次。
   - 前端只在頁面記憶體保留原問題（不用 localStorage、sessionStorage、cookie、indexedDB）；按鈕按過一次就失效；「修改問題」會把原問題放回輸入框。
   【設計】`worker/src/pii-check.ts`（分級函式 `classifyPersonalData`）、`worker/src/handler.ts`、`worker/src/ask.ts`、`worker/src/cards.ts`、`web/app.js`；測試 `worker/test/pii-check.test.ts`、`worker/test/personal-data.test.ts`、`tests/test_web_static.py`。
 - **system prompt 第 11 條（已採用縮小版）：** 「11. 學生的問題可能含有個人資料，不要在 answer 或任何欄位重複這些資料。」Worker 與本機版逐字相同；不含「引用」，也沒有「回 out_of_scope」。它只是對模型的請求，**不是保證**；主要防護是 Worker 端的送出前檢查（本節上方）。
@@ -171,7 +171,7 @@
 
 | C4 | Durable Objects 定價（免費方案） | https://developers.cloudflare.com/durable-objects/platform/pricing/ （查閱日期 2026-11-23） | 免費方案可用，但只限 SQLite 儲存後端（KV 後端要付費）；免費額度每日 100,000 次請求、500 萬列讀、10 萬列寫；總儲存 5 GB | 備份、保留與刪除行為（頁面沒寫） |
 | C5 | Workers KV 限制 | https://developers.cloudflare.com/kv/platform/limits/ （查閱日期 2026-11-23） | 免費方案每日 1,000 次寫入、同一個 key 每秒 1 次寫入（所以我們沒有用 KV 做每日計數） | 寫入的傳播延遲（頁面沒寫） |
-| G5 | Gemini API rate limits | https://aistudio.google.com/docs/rate-limits （查閱日期 2026-11-23） | 每日額度（RPD）按專案計算、太平洋時間午夜重置 | 預設模型（gemini-3.5-flash-lite）的免費額度數字（官方頁這次查不到；500 次來自使用者從 AI Studio 取得的數字） |
+| G5 | Gemini API rate limits | https://aistudio.google.com/docs/rate-limits （查閱日期 2026-11-23） | 每日額度（RPD）按專案計算、太平洋時間午夜重置 | 預設模型（gemini-3.5-flash-lite）的免費額度數字（官方頁這次查不到；每天 300 次來自使用者 2026-12-28 提供的 AI Studio 截圖，使用者已確認；先前記的 500 次作廢） |
 
 ## 10. 目前的使用範圍
 
@@ -188,5 +188,5 @@
 5. Cloudflare 請求層級紀錄能否由客戶完全關閉，以及保留期限。
 6. Cloudflare Rate Limiting 機制內部的保留方式。
 7. Cloudflare 對 Durable Object 儲存資料（每日計數）的備份與刪除行為（第 5 節）。
-8. 預設模型 gemini-3.5-flash-lite 的免費額度，官方頁面查不到數字（目前採用使用者從 AI Studio 取得的 15 次／分鐘、500 次／天）。
+8. 預設模型 gemini-3.5-flash-lite 的免費額度，官方頁面查不到數字（目前採用使用者從 AI Studio 取得的 15 次／分鐘、300 次／天；每天由 500 更正為 300，依 2026-12-28 的截圖）。
 9. 以上全部都以官方頁面的現況為準，**查閱日期 2026-11-18（第 9 節 C4、C5、G5 為 2026-11-23）之後可能改變**。

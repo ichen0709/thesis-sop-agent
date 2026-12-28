@@ -156,7 +156,7 @@
 - 語言與環境：TypeScript，Cloudflare Workers；用 npm 管理（版本固定）。
 - agent：後台呼叫 Google Gemini API（Interactions，REST），使用免費額度，需要 API 金鑰（老師的要求）；金鑰只放 `worker/.dev.vars`（被 git 忽略）與 Cloudflare Worker 的 secret。
 - 網頁：與本機版共用 `web/`，由 Worker 提供；登入由 Cloudflare Access 的名單負責。
-- 次數限制：每位使用者每分鐘 3 次、全站每分鐘 8 次。
+- 次數限制：每位使用者每分鐘 6 次（2026-12-28 由 3 調高）、全站每分鐘 8 次。
 - 理由與細節：`docs/cloudflare-plan.md`。
 
 **本機版（main）：**

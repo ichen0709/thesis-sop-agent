@@ -25,11 +25,11 @@ const FREE_TIER_RPM = 15;
 
 describe("正式的 wrangler.jsonc：開關關閉，全站每分鐘上限維持 8", () => {
   const c = current();
-  it("沒有寫 DOC_SELECTION（等於關閉），全站 8 次／60 秒、每位使用者 3 次／60 秒，沒有改變", () => {
+  it("沒有寫 DOC_SELECTION（等於關閉），全站 8 次／60 秒維持不變、每位使用者 6 次／60 秒（2026-12-28 由 3 調高）", () => {
     expect(c.vars.DOC_SELECTION).toBeUndefined();
     const limits = Object.fromEntries(c.ratelimits.map((r: Cfg) => [r.name, r.simple]));
     expect(limits.GLOBAL_LIMITER).toEqual({ limit: 8, period: 60 });
-    expect(limits.USER_LIMITER).toEqual({ limit: 3, period: 60 });
+    expect(limits.USER_LIMITER).toEqual({ limit: 6, period: 60 });
   });
   it("現行檔通過部署前檢查", () => {
     expect(checkConfig(c, read("wrangler.jsonc")).problems).toEqual([]);
@@ -81,8 +81,10 @@ describe("為什麼是 7：每個問題打開開關後送兩次 Gemini 呼叫", 
     expect(GLOBAL_LIMIT_WHEN_SELECTING).toBe(7);
     expect(GLOBAL_LIMIT_WHEN_SELECTING * 2).toBeLessThan(FREE_TIER_RPM);
   });
-  it("打開時全站上限 7 仍不小於每位使用者的 3 次", () => {
-    expect(GLOBAL_LIMIT_WHEN_SELECTING).toBeGreaterThanOrEqual(3);
+  it("打開時全站上限 7 仍不小於每位使用者的次數（目前 6 次）", () => {
+    const user = current().ratelimits.find((r: Cfg) => r.name === "USER_LIMITER").simple.limit;
+    expect(user).toBe(6);
+    expect(GLOBAL_LIMIT_WHEN_SELECTING).toBeGreaterThanOrEqual(user);
   });
 });
 
