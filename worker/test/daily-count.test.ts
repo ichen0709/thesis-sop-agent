@@ -24,11 +24,12 @@ import { TEST_SALT, fakeCounter, memorySql } from "./daily-helpers";
 const WORKER = fileURLToPath(new URL("..", import.meta.url));
 const read = (rel: string) => readFileSync(path.join(WORKER, rel), "utf-8");
 const HEX = (n: number) => n.toString(16).padStart(64, "0");
-const LIMITS = { user: 30, global: 200 };
+const LIMITS = { user: 30, global: 120 };
 
 describe("上限（程式常數，不是 vars）", () => {
-  it("每人每日 30 次、全站每日 200 次", () => {
-    expect([DAILY_USER_LIMIT, DAILY_GLOBAL_LIMIT]).toEqual([30, 200]);
+  it("每人每日 30 次、全站每日 120 次（2026-12-29 由 200 調降；Google 每天 300 次，兩輪 2 × 120 = 240，留 60 次給腳本）", () => {
+    expect([DAILY_USER_LIMIT, DAILY_GLOBAL_LIMIT]).toEqual([30, 120]);
+    expect(DAILY_GLOBAL_LIMIT * 2).toBeLessThan(300); // Google 一天內最壞兩輪，要低於每天 300 次（不是保證）
   });
   it("卡片文字固定", () => {
     expect(DAILY_LIMIT_TEXT).toBe("今天的提問次數已用完，請明天再試，或直接洽系辦。");
@@ -99,18 +100,18 @@ describe("計數邏輯（真的 SQLite）", () => {
     ]);
   });
 
-  it("全站 200 次通過、第 201 次被擋（用 7 個使用者湊）；被擋的不增加任何人的計數", () => {
+  it("全站 120 次通過、第 121 次被擋（用 4 個使用者湊）；被擋的不增加任何人的計數", () => {
     const { sql, rows } = memorySql();
     let used = 0;
-    for (let u = 1; used < 200; u++) {
-      for (let i = 0; i < 30 && used < 200; i++, used++) expect(consumeDaily(sql, DAY, HEX(u), LIMITS)).toBe("ok");
+    for (let u = 1; used < 120; u++) {
+      for (let i = 0; i < 30 && used < 120; i++, used++) expect(consumeDaily(sql, DAY, HEX(u), LIMITS)).toBe("ok");
     }
     expect(consumeDaily(sql, DAY, HEX(99), LIMITS)).toBe("global_limit");
     const before = rows();
     expect(consumeDaily(sql, DAY, HEX(99), LIMITS)).toBe("global_limit");
     expect(rows()).toEqual(before);
     expect(rows().find((r) => r["k"] === HEX(99))).toBeUndefined();
-    expect(rows().find((r) => r["k"] === "global")).toEqual({ day: DAY, k: "global", n: 200 });
+    expect(rows().find((r) => r["k"] === "global")).toEqual({ day: DAY, k: "global", n: 120 });
   });
 
   it("使用者自己用完時不影響別人，也不增加全站計數", () => {
@@ -184,7 +185,7 @@ describe("checkDaily（呼叫端）", () => {
   it("交給計數器的只有雜湊、日期與兩個上限（沒有信箱）", async () => {
     const counter = fakeCounter();
     await checkDaily(env({ DAILY_COUNTER: counter }), "Student@Example.edu.tw", "2026-11-23", LIMITS);
-    expect(counter.calls).toEqual([{ userKey: await userKeyOf(TEST_SALT, "student@example.edu.tw"), day: "2026-11-23", userLimit: 30, globalLimit: 200 }]);
+    expect(counter.calls).toEqual([{ userKey: await userKeyOf(TEST_SALT, "student@example.edu.tw"), day: "2026-11-23", userLimit: 30, globalLimit: 120 }]);
     expect(JSON.stringify(counter.calls)).not.toContain("tudent@");
   });
 
@@ -233,11 +234,11 @@ describe("放進處理函式：順序、卡片與紀錄", () => {
     expect(logRecords(logs).map((l) => l.error)).toEqual(["daily_limit_global"]);
   });
 
-  it("沒有給 dailyLimits 時用的是程式常數（30 與 200）", async () => {
+  it("沒有給 dailyLimits 時用的是程式常數（30 與 120）", async () => {
     const { handle } = setup();
     const env = makeEnv();
     await post(handle, env);
-    expect(env.DAILY_COUNTER.calls[0]).toMatchObject({ userLimit: 30, globalLimit: 200 });
+    expect(env.DAILY_COUNTER.calls[0]).toMatchObject({ userLimit: 30, globalLimit: 120 });
   });
 
   it("日界線：台灣 23:59:59 用完的人，00:00:00 又有額度", async () => {

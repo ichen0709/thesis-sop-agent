@@ -114,7 +114,7 @@
 
 - **不保存學生的問題、階段、回答或個人資料。** 沒有資料庫、沒有 KV、沒有檔案；瀏覽器端也不存任何東西（沒有 localStorage、Cookie）；重新整理頁面就清空。**唯一例外是下一條的每日計數**，它只有雜湊、次數、日期。
   【設計】`worker/wrangler.jsonc` 沒有任何 KV、D1、R2 等儲存綁定（只有靜態檔、次數限制，以及下一條的每日計數用的 Durable Object）；`tests/test_web_static.py` 有「前端不存任何東西」的檢查；`worker/test/daily-count.test.ts` 確認設定檔沒有 KV、D1、R2、queues、vectorize。
-- **每日計數（唯一會保存的東西）：只存雜湊、次數、日期，兩天後刪除。** 為了限制每人每日 30 次、全站每日 200 次，Worker 在一個 Durable Object（SQLite 儲存）裡存一張表 `daily(day, k, n)`：
+- **每日計數（唯一會保存的東西）：只存雜湊、次數、日期，兩天後刪除。** 為了限制每人每日 30 次、全站每日 120 次（2026-12-29 由 200 調降），Worker 在一個 Durable Object（SQLite 儲存）裡存一張表 `daily(day, k, n)`：
   - `day`：台灣時間的日期（`2026-11-23` 這種格式）。
   - `k`：使用者信箱的 **HMAC-SHA256 雜湊**（64 個十六進位字元），或固定字串 `global`（全站計數）。鹽值是 Worker secret `DAILY_COUNTER_SALT`（至少 16 字元，由使用者自己填，不進 repo）。加鹽是因為這個值會被存起來，校內信箱的格式固定、可以被猜；不加鹽的雜湊可以用字典反推。信箱先轉小寫、去頭尾空白。
   - `n`：當天的次數。

@@ -246,7 +246,7 @@ claude -p
 
 沒過時**只把該條目的 term 當成沒有**：畫面上省略「適用」那一段，期限本身、版本日期、回答、出處都照常顯示，不會變成查不到卡。term 是 `null` 或空白視為沒有 term，不算錯誤，不記錄。紀錄檔只記固定代號 `term_not_a_semester` 或 `term_not_in_document`（步驟 `verify`），每個被拿掉的 term 記一次，**不記 term 的內容**。
 
-**Worker 版的每日次數上限**（`worker/src/daily-count.ts`）：每人每日 30 次、全站每日 200 次，日界線是台灣時間（UTC+8）。順序是每分鐘限流 → 輸入驗證 → 個資檢查（只檢查特定格式，見 `docs/data-handling.md` 1.1：身分證字號與信用卡號一律擋下；信箱、手機、學號回確認卡，使用者確認後重送才放行（2026-12-28 程式另加市話、居留證格式、護照關鍵字，同樣只回確認卡，尚未部署）；偵測與擋下時不扣次數、不呼叫模型）→ 每日計數 → 呼叫模型；被分鐘限流擋下、輸入不合格或被個資檢查擋下／要求確認的請求不扣次數（被偵測到的一題會用掉每分鐘 2 次），模型失敗（含 503）仍算一次。計數存在 Durable Object（SQLite），只存信箱的 HMAC-SHA256 雜湊、次數、日期，兩天後刪除。達上限顯示 unavailable 卡，文字為「今天的提問次數已用完，請明天再試，或直接洽系辦。」，附聯絡方式。細節、數字的理由與 workers.dev＋Access 的做法見 `docs/cloudflare-plan.md` 17.13。
+**Worker 版的每日次數上限**（`worker/src/daily-count.ts`）：每人每日 30 次、全站每日 120 次（2026-12-29 由 200 調降），日界線是台灣時間（UTC+8）。順序是每分鐘限流 → 輸入驗證 → 個資檢查（只檢查特定格式，見 `docs/data-handling.md` 1.1：身分證字號與信用卡號一律擋下；信箱、手機、學號回確認卡，使用者確認後重送才放行（2026-12-28 程式另加市話、居留證格式、護照關鍵字，同樣只回確認卡，尚未部署）；偵測與擋下時不扣次數、不呼叫模型）→ 每日計數 → 呼叫模型；被分鐘限流擋下、輸入不合格或被個資檢查擋下／要求確認的請求不扣次數（被偵測到的一題會用掉每分鐘 2 次），模型失敗（含 503）仍算一次。計數存在 Durable Object（SQLite），只存信箱的 HMAC-SHA256 雜湊、次數、日期，兩天後刪除。達上限顯示 unavailable 卡，文字為「今天的提問次數已用完，請明天再試，或直接洽系辦。」，附聯絡方式。細節、數字的理由與 workers.dev＋Access 的做法見 `docs/cloudflare-plan.md` 17.13。
 
 **Worker 版另有回答內容限制**（出處驗證之後）：回答太長（answer 800 字、項目 200 字；answer 依 2026-12-01 的量測調整，項目仍是暫定值）、含程式碼區塊、含不在引用文件或聯絡資料裡的網址（只偵測 `http(s)://` 與 `www.`），任一項都改顯示查不到卡。細節與已知限制見 `docs/cloudflare-plan.md` 17.12。
 
@@ -436,7 +436,7 @@ log = "logs/app.log"
 | `MAX_BODY_BYTES` | 請求本文上限（位元組） | 8192 |
 | `GEMINI_MODEL` | 模型名稱 | `gemini-3.5-flash-lite` |
 | `USER_LIMITER`、`GLOBAL_LIMITER` | 每分鐘次數限制 | 每位使用者 6 次／60 秒（2026-12-28 由 3 調高）；全站 8 次／60 秒 |
-| `DAILY_COUNTER`（Durable Object binding，類別 `DailyCounter`，SQLite） | 每日次數上限 | 每人每日 30 次、全站每日 200 次，寫成程式常數（`worker/src/daily-count.ts`），不在 `vars`；日界線是台灣時間 |
+| `DAILY_COUNTER`（Durable Object binding，類別 `DailyCounter`，SQLite） | 每日次數上限 | 每人每日 30 次、全站每日 120 次（2026-12-29 由 200 調降），寫成程式常數（`worker/src/daily-count.ts`），不在 `vars`；日界線是台灣時間 |
 | `DAILY_COUNTER_SALT`（secret，不在 `vars`） | 每日計數的雜湊鹽值 | 至少 16 字元；本機放 `worker/.dev.vars`，部署放 Cloudflare Worker secret；由使用者自己填；沒設就拒絕並記 `config_missing` |
 | `observability` | Workers Logs | 關閉 |
 | `placement` | 執行位置 | `{ "region": "gcp:us-east4" }`（指定區域，2026-12-05 加入，已部署（部署 D，見 docs/deployment.md 12.6））。目的：避開從香港資料中心（HKG）連出時 Google 回 400；兩者的因果**未確認**，見 `docs/cloudflare-plan.md` 17.17。可回復：刪除設定後重新部署，或 `wrangler rollback`（回復後 placement 是否解除：**未確認**）。部署前檢查只接受 `{ region }` 或 `{ mode: "targeted", region }` |
